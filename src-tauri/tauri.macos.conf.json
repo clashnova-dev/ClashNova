@@ -2,7 +2,7 @@
   "bundle": {
     "macOS": {
       "files": {
-        "macos/remove-quarantine.command": "Resources/remove-quarantine.command"
+        "Resources/remove-quarantine.command": "macos/remove-quarantine.command"
       }
     }
   },
