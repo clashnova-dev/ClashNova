@@ -1,4 +1,11 @@
 {
+  "bundle": {
+    "macOS": {
+      "files": {
+        "macos/remove-quarantine.command": "Resources/remove-quarantine.command"
+      }
+    }
+  },
   "app": {
     "windows": [
       {

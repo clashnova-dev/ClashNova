@@ -50,7 +50,9 @@ def main():
         if not icon_name.endswith('.icns'):
             icon_name += '.icns'
         assert (contents / 'Resources' / icon_name).read_bytes() == (ROOT / 'src-tauri/icons/icon.icns').read_bytes()
-        print('Verified macOS application name, version, executable and ClashNova icon')
+        script = ROOT / 'src-tauri/macos/remove-quarantine.command'
+        assert (contents / 'Resources' / 'remove-quarantine.command').read_bytes() == script.read_bytes(), 'macOS quarantine script missing from the app bundle'
+        print('Verified macOS application name, version, executable, ClashNova icon and quarantine script')
     patterns = ['nsis/*-setup.exe'] if 'windows' in args.target else ['deb/*.deb', 'appimage/*.AppImage'] if 'linux' in args.target else ['dmg/*.dmg']
     records = []
     for pattern in patterns:
