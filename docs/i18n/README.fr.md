@@ -97,10 +97,10 @@ Pour prévisualiser l'interface sans installer Rust ni Go, lancez le frontend se
 
 ## 🍎 Exécution sur macOS
 
-Les versions de distribution ne sont ni signées ni notarisées (il n'y a pas de certificat de développeur Apple), donc macOS peut refuser d'ouvrir une version téléchargée (« ClashNova est endommagé… » ou un avertissement de développeur non identifié). Supprimez l'indicateur de quarantaine, puis ouvrez l'application normalement — adaptez le chemin si vous l'avez installée ailleurs :
+Les versions de distribution ne sont ni signées ni notarisées (il n'y a pas de certificat de développeur Apple), donc macOS peut refuser d'ouvrir une version téléchargée (« ClashNova est endommagé… » ou un avertissement de développeur non identifié). Après avoir copié ClashNova dans Applications, exécutez le script fourni `remove-quarantine.command`, ou supprimez vous-même l'indicateur de quarantaine. Adaptez le chemin si vous l'avez installée ailleurs :
 
 ```sh
-sudo xattr -rd com.apple.quarantine "/Applications/ClashNova.app"
+xattr -dr com.apple.quarantine /Applications/ClashNova.app
 ```
 
 ## ⚙️ Configuration

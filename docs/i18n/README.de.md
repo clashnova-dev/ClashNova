@@ -97,10 +97,10 @@ Um die Oberfläche ohne Rust oder Go anzusehen, läuft das Frontend auch allein 
 
 ## 🍎 Unter macOS ausführen
 
-Release-Builds sind nicht signiert oder notariell beglaubigt (es gibt kein Apple-Entwicklerzertifikat), daher kann macOS die heruntergeladene App ablehnen („ClashNova ist beschädigt …" oder eine Entwicklerwarnung). Entferne das Quarantäne-Flag und öffne die App dann normal – passe den Pfad an, falls du sie woanders installiert hast:
+Release-Builds sind nicht signiert oder notariell beglaubigt (es gibt kein Apple-Entwicklerzertifikat), daher kann macOS die heruntergeladene App ablehnen („ClashNova ist beschädigt …" oder eine Entwicklerwarnung). Kopiere ClashNova nach „Programme" und führe danach das mitgelieferte `remove-quarantine.command` aus, oder entferne das Quarantäne-Flag selbst. Passe den Pfad an, falls du sie woanders installiert hast:
 
 ```sh
-sudo xattr -rd com.apple.quarantine "/Applications/ClashNova.app"
+xattr -dr com.apple.quarantine /Applications/ClashNova.app
 ```
 
 ## ⚙️ Konfiguration

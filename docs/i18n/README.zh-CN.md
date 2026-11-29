@@ -97,10 +97,10 @@ pnpm tauri build                       # 打包发布版本
 
 ## 🍎 在 macOS 上运行
 
-发布版未做代码签名与公证(没有 Apple 开发者证书),下载后 macOS 可能拒绝打开(提示「ClashNova 已损坏」或开发者无法验证)。先解除隔离标记再正常打开,若安装在其它位置请相应修改路径:
+发布版未做代码签名与公证(没有 Apple 开发者证书),下载后 macOS 可能拒绝打开(提示「ClashNova 已损坏」或开发者无法验证)。把 ClashNova 拷到「应用程序」后,运行安装包自带的 `remove-quarantine.command`,或自行解除隔离标记。若安装在其它位置请相应修改路径:
 
 ```sh
-sudo xattr -rd com.apple.quarantine "/Applications/ClashNova.app"
+xattr -dr com.apple.quarantine /Applications/ClashNova.app
 ```
 
 ## ⚙️ 配置

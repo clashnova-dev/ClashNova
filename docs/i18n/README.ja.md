@@ -97,10 +97,10 @@ Rust や Go を入れずに UI だけを確認したい場合は、`pnpm dev` �
 
 ## 🍎 macOS で実行する
 
-リリースビルドはコード署名も公証(notarization)も行われていないため(Apple Developer 証明書がないため)、ダウンロードしたビルドの起動を macOS が拒否することがあります(「ClashNova は壊れています…」や開発元を確認できない旨の警告)。隔離フラグを解除してから通常どおり開いてください。別の場所にインストールした場合はパスを調整してください:
+リリースビルドはコード署名も公証(notarization)も行われていないため(Apple Developer 証明書がないため)、ダウンロードしたビルドの起動を macOS が拒否することがあります(「ClashNova は壊れています…」や開発元を確認できない旨の警告)。ClashNova を「アプリケーション」にコピーしたあと、同梱の `remove-quarantine.command` を実行するか、隔離フラグを自分で解除してください。別の場所にインストールした場合はパスを調整してください:
 
 ```sh
-sudo xattr -rd com.apple.quarantine "/Applications/ClashNova.app"
+xattr -dr com.apple.quarantine /Applications/ClashNova.app
 ```
 
 ## ⚙️ 設定

@@ -96,10 +96,10 @@ To preview the UI without installing Rust or Go, run the frontend on its own wit
 
 ## 🍎 Running on macOS
 
-Release builds are not code-signed or notarized (there is no Apple Developer certificate), so macOS may refuse to open a downloaded build ("ClashNova is damaged…" or an unidentified-developer warning). Clear the quarantine flag, then open the app normally — adjust the path if you installed it elsewhere:
+Release builds are not code-signed or notarized (there is no Apple Developer certificate), so macOS may refuse to open a downloaded build ("ClashNova is damaged…" or an unidentified-developer warning). After copying ClashNova to Applications, run the included `remove-quarantine.command`, or clear the quarantine flag yourself. Adjust the path if you installed it elsewhere:
 
 ```sh
-sudo xattr -rd com.apple.quarantine "/Applications/ClashNova.app"
+xattr -dr com.apple.quarantine /Applications/ClashNova.app
 ```
 
 ## ⚙️ Configuration

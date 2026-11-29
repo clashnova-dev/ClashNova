@@ -97,10 +97,10 @@ Rust나 Go를 설치하지 않고 UI만 미리 보려면 `pnpm dev`로 프런트
 
 ## 🍎 macOS에서 실행
 
-릴리스 빌드는 코드 서명과 공증(notarization)이 되어 있지 않아(Apple 개발자 인증서가 없음), 내려받은 빌드를 macOS가 실행 거부할 수 있습니다(「ClashNova이(가) 손상되었습니다…」 또는 확인되지 않은 개발자 경고). 격리 플래그를 제거한 뒤 정상적으로 여세요. 다른 위치에 설치했다면 경로를 바꾸세요:
+릴리스 빌드는 코드 서명과 공증(notarization)이 되어 있지 않아(Apple 개발자 인증서가 없음), 내려받은 빌드를 macOS가 실행 거부할 수 있습니다(「ClashNova이(가) 손상되었습니다…」 또는 확인되지 않은 개발자 경고). ClashNova를 응용 프로그램 폴더에 복사한 뒤, 포함된 `remove-quarantine.command`를 실행하거나 격리 플래그를 직접 제거하세요. 다른 위치에 설치했다면 경로를 바꾸세요:
 
 ```sh
-sudo xattr -rd com.apple.quarantine "/Applications/ClashNova.app"
+xattr -dr com.apple.quarantine /Applications/ClashNova.app
 ```
 
 ## ⚙️ 설정
