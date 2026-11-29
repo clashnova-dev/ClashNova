@@ -59,20 +59,21 @@
   .base-field {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-8);
     min-width: 0;
   }
   .base-field-label {
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: 550;
     color: var(--text);
   }
   .base-input {
     width: 100%;
-    min-height: 44px;
-    padding: 10px 12px;
+    height: var(--control-height);
+    min-height: var(--control-height);
+    padding: 0 var(--space-12);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--bg);
     color: inherit;
     font-weight: 400;
@@ -91,11 +92,11 @@
     cursor: not-allowed;
   }
   .base-field-hint {
-    font-size: 13px;
+    font-size: var(--font-body);
     color: var(--muted);
   }
   .base-field-error {
-    font-size: 13px;
+    font-size: var(--font-body);
     color: var(--danger);
   }
 </style>

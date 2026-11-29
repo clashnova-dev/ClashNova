@@ -1,6 +1,8 @@
 import type zhCN from "./zh-CN.ts";
 
 const ko: Record<keyof typeof zhCN, string> = {
+  "subscriptions.skippedSsrNodes": "sing-box는 SSR을 지원하지 않습니다. 실행 설정에서 노드 {count}개를 제외했습니다: {names}. 원본 구독은 그대로 보존됩니다.",
+  "error.subscriptionRuleUnsupported": "구독 규칙 또는 정책을 변환할 수 없습니다: {detail}. sing-box 형식을 사용하세요. 이전 설정은 유지됩니다.",
   "confirmation.portTitle": "포트 사용 중",
   "confirmation.portBody":
     "포트 {port}를 아래 프로세스가 사용 중입니다. 종료하면 해당 앱과 연결이 중단될 수 있습니다. 포트를 비우고 연결할까요?",
@@ -252,14 +254,12 @@ const ko: Record<keyof typeof zhCN, string> = {
   "app.signOut": "로그아웃",
   "app.maximizeOrRestore": "최대화 또는 복원",
   "app.closeAddSubscription": "구독 추가 닫기",
-  "app.addASubscriptionUrlOr": "구독 URL을 추가하거나 로컬 구성을 가져오세요.",
   "app.subscriptionName": "구독 이름",
   "app.forExampleEveryday": "예: 일상용",
   "app.subscriptionUrl": "구독 URL",
   "app.orImportALocalFile": "또는 로컬 파일 가져오기",
   "app.chooseFile": "파일 선택",
   "app.useAUrlInstead": "대신 URL 사용",
-  "app.supportsSingBoxJsonClash": "sing-box JSON, Clash YAML, 공유 링크를 지원합니다. 변환은 로컬에서 이루어집니다.",
   "app.importing": "가져오는 중…",
   "app.importUse": "가져와서 사용",
   "deepLink.importTitle": "구독 가져오기 확인",
@@ -283,7 +283,6 @@ const ko: Record<keyof typeof zhCN, string> = {
   "overview.quickAccess": "빠른 실행",
   "overview.stopping": "중지하는 중…",
   "overview.addASubscription": "구독 추가",
-  "overview.proxyRunning": "프록시 실행 중",
   "overview.clickToDisconnect": "클릭하여 연결 끊기",
   "overview.routing": "트래픽 라우팅",
   "overview.latencyPending": "지연 측정 대기",
@@ -382,10 +381,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "subscriptions.updateSubscription": "구독 업데이트",
   "subscriptions.removeSubscription": "구독 제거",
   "subscriptions.editTitle": "파일 편집",
-  "subscriptions.editHint": "「{name}」 설정을 직접 편집합니다. 저장하면 즉시 적용됩니다.",
-  "subscriptions.editRemoteHint":
-    "「{name}」 설정을 편집합니다. 이 구독에는 업데이트 소스가 있어 새로 고치면 로컬 변경이 덮어쓰입니다.",
-  "subscriptions.editNamed": "{name} 편집",
+  "subscriptions.editNamed": "원본 편집 · {name}",
   "subscriptions.editPaste": "클립보드에서 붙여넣기",
   "subscriptions.editFormat": "서식 정리",
   "subscriptions.editExpand": "전체 화면",
@@ -801,7 +797,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "mixed 포트 {address}:{port}에서 프록시를 시작했습니다",
   "native.coreSpawnFailed": "sing-box를 찾거나 시작할 수 없습니다: {error}",
   "native.coreStartFailed": "sing-box 시작에 실패했습니다: {status}",
-  "native.coreListenTimeout": "sing-box가 5초 안에 로컬 포트에서 수신을 시작하지 않았습니다",
+  "native.coreListenTimeout": "sing-box가 {seconds}초 안에 로컬 포트 {port}에서 수신을 시작하지 않았습니다. 코어 로그를 확인하세요",
   "native.egressCheckFailed":
     "노드 연결 확인에 실패했습니다: {error}. 시스템 프록시는 변경되지 않았습니다. 노드의 서버 프로토콜과 키를 확인하세요.",
   "native.coreExitedReconnecting": "코어가 종료되었습니다. 다시 연결하는 중…",
@@ -835,6 +831,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "테스트 코어를 시작할 수 없습니다",
   "native.probeConfigRejected": "노드 구성이 거부되었습니다",
   "native.probeCoreStartTimeout": "테스트 서비스 시작이 너무 오래 걸렸습니다",
+  "native.probeInvalidTransfer": "속도 테스트 서버가 유효한 전송을 확인하지 못했습니다. 다시 시도하거나 다른 노드를 선택하세요.",
   "native.probeTimedOut": "핸드셰이크 또는 요청이 시간 내에 끝나지 않았습니다. 테스트를 다시 시도하거나 연결해 보세요.",
   "native.probeFailed": "테스트 실패: {error}",
   "native.openUnsupported": "이 링크를 열 수 없습니다",

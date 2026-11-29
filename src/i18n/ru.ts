@@ -1,6 +1,8 @@
 import type zhCN from "./zh-CN.ts";
 
 const ru: Record<keyof typeof zhCN, string> = {
+  "subscriptions.skippedSsrNodes": "sing-box не поддерживает SSR. Из рабочего профиля исключено узлов: {count} ({names}). Исходная подписка сохранена полностью.",
+  "error.subscriptionRuleUnsupported": "Невозможно преобразовать правило или политику без потерь: {detail}. Используйте подписку sing-box. Предыдущий профиль сохранён.",
   "confirmation.portTitle": "Порт занят",
   "confirmation.portBody":
     "Порт {port} занят указанными процессами. Их завершение может прервать работу приложений и соединений. Освободить порт и подключиться?",
@@ -258,15 +260,12 @@ const ru: Record<keyof typeof zhCN, string> = {
   "app.signOut": "Выйти",
   "app.maximizeOrRestore": "Развернуть или восстановить",
   "app.closeAddSubscription": "Закрыть добавление подписки",
-  "app.addASubscriptionUrlOr": "Добавьте URL подписки или импортируйте локальную конфигурацию.",
   "app.subscriptionName": "Название подписки",
   "app.forExampleEveryday": "Например: Повседневная",
   "app.subscriptionUrl": "URL подписки",
   "app.orImportALocalFile": "Или импортируйте локальный файл",
   "app.chooseFile": "Выбрать файл",
   "app.useAUrlInstead": "Использовать URL вместо файла",
-  "app.supportsSingBoxJsonClash":
-    "Поддерживаются sing-box JSON, Clash YAML и ссылки-подписки. Преобразование выполняется локально.",
   "app.importing": "Импорт…",
   "app.importUse": "Импортировать и использовать",
   "deepLink.importTitle": "Подтвердите импорт подписки",
@@ -290,7 +289,6 @@ const ru: Record<keyof typeof zhCN, string> = {
   "overview.quickAccess": "Быстрый доступ",
   "overview.stopping": "Остановка…",
   "overview.addASubscription": "Добавить подписку",
-  "overview.proxyRunning": "Прокси работает",
   "overview.clickToDisconnect": "Нажмите, чтобы отключиться",
   "overview.routing": "Маршрутизация трафика",
   "overview.latencyPending": "Задержка не измерена",
@@ -389,10 +387,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "subscriptions.updateSubscription": "Обновить подписку",
   "subscriptions.removeSubscription": "Удалить подписку",
   "subscriptions.editTitle": "Редактировать файл",
-  "subscriptions.editHint": "Измените конфигурацию «{name}». Изменения вступят в силу после сохранения.",
-  "subscriptions.editRemoteHint":
-    "Измените конфигурацию «{name}». У этой подписки есть источник обновления — обновление перезапишет локальные правки.",
-  "subscriptions.editNamed": "Редактировать {name}",
+  "subscriptions.editNamed": "Редактировать исходник · {name}",
   "subscriptions.editPaste": "Вставить из буфера обмена",
   "subscriptions.editFormat": "Форматировать",
   "subscriptions.editExpand": "Полный экран",
@@ -817,7 +812,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "Прокси запущен на порту mixed {address}:{port}",
   "native.coreSpawnFailed": "Не удалось найти или запустить sing-box: {error}",
   "native.coreStartFailed": "sing-box не запустился: {status}",
-  "native.coreListenTimeout": "sing-box не начал слушать локальный порт в течение 5 секунд",
+  "native.coreListenTimeout": "sing-box не начал слушать локальный порт {port} в течение {seconds} секунд. Проверьте журнал ядра",
   "native.egressCheckFailed":
     "Проверка связи сервера не удалась: {error}. Системный прокси не изменён. Проверьте протокол и ключ сервера.",
   "native.coreExitedReconnecting": "Ядро завершило работу. Переподключение…",
@@ -852,6 +847,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "Не удалось запустить ядро для проверки",
   "native.probeConfigRejected": "Конфигурация сервера отклонена",
   "native.probeCoreStartTimeout": "Служба проверки запускалась слишком долго",
+  "native.probeInvalidTransfer": "Сервер тестирования не подтвердил передачу данных. Повторите попытку или выберите другой узел.",
   "native.probeTimedOut": "Истекло время рукопожатия или запроса. Повторите проверку или попробуйте подключиться.",
   "native.probeFailed": "Проверка не удалась: {error}",
   "native.openUnsupported": "Не удалось открыть эту ссылку",

@@ -5,12 +5,12 @@
 .help-back {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 24px;
+  gap: var(--space-8);
+  margin-bottom: var(--space-24);
 }
 .help-search {
   display: grid;
-  gap: 8px;
+  gap: var(--space-8);
   max-width: 560px;
   font-weight: 600;
 }
@@ -19,13 +19,14 @@
   min-width: 0;
   appearance: none;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius-field);
   background: var(--bg);
   color: var(--text);
   font: inherit;
   font-weight: 400;
-  min-height: 40px;
-  padding: 9px 12px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 var(--space-12);
 }
 .help-search input:focus-visible {
   outline: 2px solid var(--focus);
@@ -37,8 +38,8 @@
 .help-topics {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 18px;
+  gap: var(--space-8);
+  margin-top: var(--space-18);
 }
 .help-topics button[aria-pressed="true"] {
   border-color: var(--accent-text);
@@ -47,15 +48,15 @@
 }
 .help-count {
   color: var(--muted);
-  font-size: 13px;
-  margin: 18px 0;
+  font-size: var(--font-body);
+  margin: var(--space-18) 0;
 }
 .desktop-help details {
   border-top: 1px solid var(--line);
-  padding-bottom: 4px;
+  padding-bottom: var(--space-4);
 }
 .desktop-help summary {
-  padding: 18px 2px;
+  padding: var(--space-18) var(--space-2);
   font-weight: 600;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -63,7 +64,7 @@
 .desktop-help details p {
   max-width: 75ch;
   line-height: 1.85;
-  margin: 0 0 18px;
+  margin: 0 0 var(--space-18);
   overflow-wrap: anywhere;
 }
 .desktop-help summary:focus-visible {

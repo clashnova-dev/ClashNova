@@ -1,4 +1,294 @@
+// 紧凑桌面概览：一个主控区与两列信息区，缩放时保持操作顺序。
+.ov {
+  // 禁止内容最小高度反向撑大网格；长节点列表在卡片内部滚动，低窗口由主区域承接溢出。
+  flex: 1 1 0px;
+  display: grid;
+  grid-template-rows: auto minmax(var(--overview-traffic-min), 1fr) minmax(var(--overview-details-min), 1fr);
+  gap: var(--card-gap);
+  min-height: 0;
+}
+.ov-row {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--card-gap);
+}
+.ov-hero {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  padding: var(--space-24) var(--space-16);
+}
+.ov-hero-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-16);
+}
+.ov-power {
+  width: var(--connect-button-size);
+  height: var(--connect-button-size);
+  min-height: var(--connect-button-size);
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.ov-power:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--on-accent);
+}
+.ov-power.active {
+  background: var(--connect-on);
+}
+.ov-power.active:hover:not(:disabled) {
+  background: var(--connect-on-hover);
+  color: var(--on-accent);
+}
 .ov-power.pending {
   opacity: 1;
   cursor: progress;
+}
+.ov-state {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--space-2);
+}
+.ov-state strong {
+  font-size: var(--font-heading);
+  font-weight: 650;
+}
+.ov-state > span {
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.ov-node {
+  margin-left: auto;
+  min-width: 0;
+  width: 240px;
+  max-width: 45%;
+  text-align: left;
+  justify-content: space-between;
+  border: 0;
+  background: var(--surface);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-field);
+}
+.ov-node-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ov-node-text small {
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.ov-node-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+.ov-node-sub {
+  font-size: var(--font-caption);
+  color: var(--muted);
+}
+.ov-node > svg {
+  flex: none;
+  color: var(--muted);
+}
+.ov-ms {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ov-ms.good {
+  color: var(--success);
+}
+.ov-ms.fair {
+  color: var(--warn);
+}
+.ov-ms.bad {
+  color: var(--danger);
+}
+.ov-band {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-12);
+}
+.ov-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: var(--space-6);
+}
+.ov-label {
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.ov-chain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+.ov-group {
+  min-width: 160px;
+}
+.ov-sub {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-12) var(--space-16);
+  min-height: 0;
+}
+.ov-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+}
+.ov-card-head > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+.ov-card-head h2 {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: var(--font-body);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-card-head > div:first-child h2,
+.ov-card-head > h2 + div,
+.ov-card-head > .link-button {
+  flex: none;
+}
+.ov-card-head .pill {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-card-head .link-button {
+  min-height: 24px;
+  padding: 0;
+  font-size: var(--font-body);
+  white-space: nowrap;
+}
+.ov-sub-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin-top: auto;
+}
+.ov-sub-value strong {
+  font-size: var(--font-heading);
+  line-height: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.ov-sub-value span {
+  font-size: var(--font-body);
+  color: var(--muted);
+}
+.ov-sub-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  margin-top: var(--space-6);
+  font-size: var(--font-body);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ov-quick {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-16);
+}
+.ov-quick .ov-card-head {
+  padding: 0 var(--space-6);
+}
+.ov-quick .ov-card-head > div {
+  gap: var(--space-12);
+}
+.ov-quick .probe-home-status {
+  margin: var(--space-6) var(--space-6) 0;
+}
+.ov-quick-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  margin-top: var(--space-6);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+.ov-quick-list button {
+  flex: none;
+  justify-content: flex-start;
+  gap: var(--space-10);
+  min-height: 30px;
+  padding: var(--space-3) var(--space-6);
+  border-color: transparent;
+  border-radius: var(--radius-field);
+  background: transparent;
+  text-align: left;
+}
+.ov-quick-list button:focus-visible {
+  outline-offset: -2px;
+}
+.ov-quick-list button.selected,
+.ov-quick-list button.selected:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--selected);
+}
+.ov-quick-list .region-chip {
+  width: 30px;
+  height: 22px;
+  border-radius: var(--radius-control);
+  font-size: var(--font-caption);
+  letter-spacing: 0.02em;
+}
+.ov-quick-list strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-body);
+  font-weight: 400;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-quick-list .ov-ms {
+  flex: none;
+  font-size: var(--font-body);
+  color: var(--muted);
+}
+.ov-quick-list .ov-ms.good {
+  color: var(--success);
+}
+.ov-quick-list .ov-ms.fair {
+  color: var(--warn);
+}
+.ov-quick-list .ov-ms.bad {
+  color: var(--danger);
+}
+.ov-quick .empty-note {
+  padding: var(--space-10) var(--space-6) 0;
+  font-size: var(--font-body);
 }

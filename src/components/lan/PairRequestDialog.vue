@@ -48,9 +48,9 @@
 
 <style scoped lang="scss">
   .pair-desc {
-    margin: 16px 0 20px;
+    margin: var(--space-16) 0 var(--space-20);
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
     line-height: 1.6;
   }
 </style>

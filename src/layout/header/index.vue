@@ -2,9 +2,7 @@
   <header class="app-head" data-tauri-drag-region>
     <h1 data-tauri-drag-region>{{ t(title) }}</h1>
     <div class="app-head-right">
-      <span class="pill status-chip" :class="phaseTone" role="status"
-        ><span class="status-dot" aria-hidden="true" /><span>{{ statusChipText }}</span></span
-      >
+      <StatusIndicator :label="statusChipText" :tone="phaseTone" />
       <div v-if="enableLogin" class="account-wrap">
         <BaseButton class="account" @click="accountMenu = !accountMenu">
           <CircleUserRound :size="23" :stroke-width="1.6" /><span>{{ email || t("subscriptions.generic") }}</span
@@ -41,6 +39,7 @@
 </template>
 <script setup lang="ts">
   import { Minus, X, Square, CircleUserRound, ChevronDown } from "@lucide/vue";
+  import StatusIndicator from "../../components/ui/StatusIndicator.vue";
   import { useApp } from "../../composables/useApp";
   import BaseButton from "../../components/ui/BaseButton.vue";
 

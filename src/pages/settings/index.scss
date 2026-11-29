@@ -2,38 +2,38 @@
   width: 100%;
   max-width: 1000px;
   margin-inline: auto;
-  gap: 16px;
-  padding-bottom: 10px;
+  gap: var(--card-gap);
+  padding-bottom: var(--space-10);
 }
 .network-settings-form {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--card-gap);
   min-width: 0;
 }
 .settings-card {
   min-width: 0;
-  padding: 18px 22px 4px;
+  padding: var(--space-16);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--bg);
   box-shadow: none;
 }
 .settings-card h2,
 .settings-card :deep(.shortcut-settings h2) {
-  margin: 0 0 6px;
-  font-size: 14px;
+  margin: 0 0 var(--space-6);
+  font-size: var(--font-body);
   line-height: 22px;
   font-weight: 650;
   color: var(--strong);
 }
 .settings-card .setting-row,
 .settings-card :deep(.shortcut-settings .setting-row) {
-  min-height: 58px;
-  gap: 20px;
-  padding: 12px 0;
+  min-height: 48px;
+  gap: var(--space-20);
+  padding: var(--space-12) 0;
   border-top: 1px solid var(--line);
-  font-size: 14px;
+  font-size: var(--font-body);
   line-height: 1.5;
 }
 .settings-card h2 + .setting-row,
@@ -63,23 +63,23 @@
 .settings-card :deep(.setting-description) {
   max-width: 540px;
   line-height: 1.6;
-  font-size: 12px;
-  margin-top: 3px;
+  font-size: var(--font-caption);
+  margin-top: var(--space-3);
 }
 .settings-card .setting-row > button:not(.toggle-switch),
 .settings-head > button,
 .update-item > button {
-  height: 34px;
-  min-height: 34px;
-  padding: 0 12px;
-  font-size: 13px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 var(--space-12);
+  font-size: var(--font-body);
   flex: none;
 }
 .settings-card .port-input {
   width: 200px;
-  height: 34px;
-  border-radius: 8px;
-  font-size: 13px;
+  height: var(--control-height);
+  border-radius: var(--radius-field);
+  font-size: var(--font-body);
   flex: none;
 }
 .settings-card :deep(.select-menu) {
@@ -88,22 +88,22 @@
   min-width: 0;
 }
 .settings-card :deep(.select-trigger) {
-  height: 34px;
-  min-height: 34px;
-  border-radius: 8px;
-  font-size: 13px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  border-radius: var(--radius-field);
+  font-size: var(--font-body);
 }
 .settings-card .seg {
-  padding: 3px;
-  border-radius: 8px;
+  padding: var(--space-3);
+  border-radius: var(--radius-field);
   max-width: 100%;
 }
 .settings-card .seg > button {
   min-height: 28px;
-  padding: 3px 10px;
-  border-radius: 6px;
-  font-size: 13px;
-  gap: 6px;
+  padding: var(--space-3) var(--space-10);
+  border-radius: var(--radius-control);
+  font-size: var(--font-body);
+  gap: var(--space-6);
 }
 .settings-card :deep(.toggle-switch) {
   width: 38px;
@@ -124,7 +124,7 @@
   max-width: 55%;
   min-height: 78px;
   flex: none;
-  border-radius: 8px;
+  border-radius: var(--radius-field);
 }
 .settings-card .tun-exclude-row {
   align-items: flex-start;
@@ -133,7 +133,7 @@
   align-items: center;
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .settings-card :deep(.tun-service-row > span:first-child) {
   flex: 1 1 240px;
@@ -141,36 +141,36 @@
 .settings-card :deep(.tun-service-actions) {
   align-self: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-8);
   max-width: 100%;
   flex-shrink: 1;
   margin-inline-start: auto;
 }
 .settings-card :deep(.tun-service-actions button) {
   min-height: 32px;
-  padding: 5px 10px;
-  font-size: 12px;
+  padding: var(--space-5) var(--space-10);
+  font-size: var(--font-caption);
 }
 .settings-card :deep(.shortcut-settings) {
   margin: 0;
   padding-bottom: 0;
 }
 .settings-card :deep(.shortcut-actions) {
-  padding: 12px 0 14px;
+  padding: var(--space-12) 0 var(--space-14);
   margin-top: 0;
   border-top: 1px solid var(--line);
 }
 .settings-card :deep(.shortcut-actions button) {
-  height: 34px;
-  min-height: 34px;
-  padding: 0 12px;
-  font-size: 13px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 var(--space-12);
+  font-size: var(--font-body);
   flex: none;
 }
 .settings-card .form-error,
 .settings-card :deep(.shortcut-error) {
-  padding: 0 0 10px;
-  font-size: 12px;
+  padding: 0 0 var(--space-10);
+  font-size: var(--font-caption);
   line-height: 1.6;
 }
 .network-save-bar {
@@ -179,81 +179,81 @@
   z-index: 4;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-6);
   margin-top: -2px;
-  padding: 12px 0 10px;
+  padding: var(--space-12) 0 var(--space-10);
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
 .network-settings-actions {
   padding: 0;
-  gap: 16px;
+  gap: var(--card-gap);
   min-height: 36px;
 }
 .network-settings-actions .muted {
-  font-size: 12px;
+  font-size: var(--font-caption);
   line-height: 1.6;
 }
 .network-settings-actions button {
-  height: 34px;
-  min-height: 34px;
-  padding: 0 14px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 var(--space-14);
   flex: none;
-  font-size: 13px;
-  color: #fff;
+  font-size: var(--font-body);
+  color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
 }
 .network-settings-actions button:hover:not(:disabled) {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
-  color: #fff;
+  color: var(--on-accent);
 }
 .network-save-bar .form-error {
   padding: 0;
-  font-size: 12px;
+  font-size: var(--font-caption);
   line-height: 1.6;
 }
 .settings-head {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-8);
   align-items: center;
 }
 .settings-head h2 {
   margin: 0;
 }
 .settings-note {
-  font-size: 13px;
+  font-size: var(--font-body);
   line-height: 1.7;
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-12);
 }
 .update-item {
-  padding: 14px 0;
+  padding: var(--space-14) 0;
   align-items: flex-start;
   color: var(--text);
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
 .about-card {
-  padding: 22px;
+  padding: var(--space-22);
 }
 .about-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .about-logo {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
+  border-radius: var(--radius-field);
   flex: none;
 }
 .about-identity {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2);
 }
 .about-identity strong {
-  font-size: 18px;
+  font-size: var(--font-heading);
   line-height: 1.4;
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -261,22 +261,22 @@
 .about-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 22px;
+  gap: var(--space-8);
+  margin-top: var(--space-22);
 }
 .about-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 34px;
-  min-height: 34px;
-  padding: 0 12px;
+  gap: var(--space-8);
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 var(--space-12);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-field);
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-body);
   cursor: pointer;
 }
 .about-link:hover {
@@ -294,14 +294,14 @@
 .help-link {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   width: 100%;
   min-height: 38px;
-  padding: 14px 0 0;
-  margin: 18px 0 0;
+  padding: var(--space-14) 0 0;
+  margin: var(--space-18) 0 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
-  font-size: 13px;
+  font-size: var(--font-body);
   justify-content: flex-start;
 }
 .help-link > svg:last-child {
@@ -309,14 +309,14 @@
 }
 @media (max-width: 900px) {
   .settings-card {
-    padding-inline: 18px;
+    padding-inline: var(--space-18);
   }
   .settings-card .setting-row,
   .settings-card :deep(.shortcut-settings .setting-row) {
-    gap: 14px;
+    gap: var(--space-14);
   }
   .settings-card .seg > button {
-    padding-inline: 8px;
+    padding-inline: var(--space-8);
   }
   .settings-card .seg svg {
     display: none;

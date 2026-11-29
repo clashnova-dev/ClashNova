@@ -1,10 +1,16 @@
+import { openDialog } from "../lib/dialog-focus";
 import { defineStore, storeToRefs } from "pinia";
-import { ref, computed, watch, nextTick } from "vue";
+import { ref, computed, watch, nextTick, onScopeDispose } from "vue";
 import { type SubscriptionDownload, parseSubscriptionUsage } from "../lib/subscription-info";
 import { type ExternalProfile, type ActiveSubscription } from "../types";
 import { msg, type Text } from "../i18n";
 import { confirmation } from "../lib/confirmation";
+import { providerRefreshInterval } from "../lib/clash-providers";
+import { normalizeSubscription } from "../lib/subscription-normalize";
+import { notifications } from "../lib/notifications";
 import { parseSingBoxProfile } from "../lib/profiles";
+import { openSettingsStore } from "../lib/settings-store";
+import { saveActiveSubscription } from "../lib/subscriptions-store";
 import { AUTOMATIC_NODE_ID } from "../lib/automatic-selection";
 import { parseDeepLink, redeemedSubscription } from "../lib/deep-link";
 import { useCoreStore } from "./core";
@@ -59,24 +65,77 @@ export const useSubscriptionsStore = defineStore(
         : activeSub.value?.planName || "overview.noActiveSubscription"
     );
 
-    async function normalizeExternalRaw(raw: string): Promise<string> {
+    async function normalizeExternalRaw(raw: string, force = true): Promise<string> {
       const { bridge } = useConnectionStore();
+      return normalizeSubscription(
+        raw,
+        async text => (await bridge()).subscription.convert(text),
+        names => {
+          if (!force) return;
+          const notice = msg("subscriptions.skippedSsrNodes", { count: names.length, names: names.join("、") });
+          useLogsStore().addActivity(notice);
+          void notifications.show({ body: useI18nStore().tx(notice), kind: "info", native: false });
+        },
+        async request =>
+          (await bridge()).subscription.fetchProvider(request.url, request.headers, request.interval, force)
+      );
+    }
+
+    let providerTimer: ReturnType<typeof setTimeout> | undefined;
+    let providerStopped = false;
+    function scheduleProviders() {
+      clearTimeout(providerTimer);
+      if (providerStopped) return;
+      const source = currentExternal.value?.providerAutoUpdate === false ? undefined : currentExternal.value?.sourceRaw;
+      const delay = source ? providerRefreshInterval(source) : 0;
+      if (delay) providerTimer = setTimeout(refreshProviders, Math.max(1000, delay));
+    }
+    async function refreshProviders() {
+      const profile = currentExternal.value;
+      const core = useCoreStore();
+      if (
+        !profile?.sourceRaw ||
+        profile.providerAutoUpdate === false ||
+        core.busy ||
+        profileKind.value !== "external"
+      ) {
+        scheduleProviders();
+        return;
+      }
+      core.busy = true;
       try {
-        parseSingBoxProfile(raw);
-        return raw;
-      } catch {
-        const converted = await (await bridge()).convertSubscription(raw);
-        parseSingBoxProfile(converted);
-        return converted;
+        const raw = await normalizeExternalRaw(profile.sourceRaw, false);
+        // 下载期间的退出、订阅删除或切换不能被迟到结果覆盖。
+        if (providerStopped || currentExternal.value !== profile || raw === profile.raw) return;
+        const updated = { ...profile, raw, updatedAt: new Date().toISOString() };
+        const profiles = externalProfiles.value.map(item => (item.id === profile.id ? updated : item));
+        await persistExternal(profiles);
+        externalProfiles.value = profiles;
+        // 只在集合内容变化时重载；未变化的周期检查不会重启代理。
+        await activateExternal(updated, true);
+      } catch (error) {
+        useLogsStore().addActivity(error instanceof Error ? error.message : String(error));
+      } finally {
+        core.busy = false;
+        scheduleProviders();
       }
     }
+    watch(() => currentExternal.value, scheduleProviders);
+    onScopeDispose(() => {
+      providerStopped = true;
+      clearTimeout(providerTimer);
+    });
 
     async function persistExternal(profiles = externalProfiles.value) {
       const { bridge } = useConnectionStore();
-      await (await bridge()).saveSubscriptions(JSON.stringify(profiles));
+      await (await bridge()).subscription.save(JSON.stringify(profiles));
     }
 
-    async function activateExternal(profile: ExternalProfile) {
+    async function persistActiveProfile(id: string) {
+      await saveActiveSubscription(await openSettingsStore(), id);
+    }
+
+    async function activateExternal(profile: ExternalProfile, resume = false) {
       const connection = useConnectionStore();
       const { bridge, applySnapshot, buildProfileConfig, cachedNode, cachedChain, cachedChainGroups } = connection;
       const core = useCoreStore();
@@ -90,7 +149,9 @@ export const useSubscriptionsStore = defineStore(
       const { addActivity } = useLogsStore();
       const parsed = parseSingBoxProfile(profile.raw);
       const client = await bridge();
-      if (connected.value) applySnapshot(await client.disconnect());
+      const wasConnected = connected.value;
+      const mode = core.connectionMode;
+      if (wasConnected) applySnapshot(await client.connection.disconnect());
       localMode.value = true;
       profileKind.value = "external";
       activeExternalId.value = profile.id;
@@ -105,7 +166,10 @@ export const useSubscriptionsStore = defineStore(
       probeStates.value = {};
       probeSummary.value = "";
       cancelProbes();
-      await client.saveProfile(buildProfileConfig());
+      await client.profile.save(buildProfileConfig());
+      // 配置成功落盘后再记住启用项，重启不依赖 WebView 的存储目录。
+      await persistActiveProfile(profile.id);
+      if (resume && wasConnected) applySnapshot(await client.connection.connect(mode));
       message.value = msg("subscriptions.nowUsing", { name: profile.name });
       addActivity(msg("log.subscriptionSwitched", { name: profile.name }));
     }
@@ -143,7 +207,7 @@ export const useSubscriptionsStore = defineStore(
     }
     async function openProfileDialog() {
       profileError.value = "";
-      profileDialog.value?.showModal();
+      openDialog(profileDialog.value);
       await nextTick();
       profileNameInput.value?.focus();
     }
@@ -257,13 +321,15 @@ export const useSubscriptionsStore = defineStore(
           return;
         const downloaded: SubscriptionDownload = selectedFile.value
           ? { raw: await selectedFile.value.text(), userinfo: null }
-          : await (await bridge()).fetchSubscriptionDetails(url);
+          : await (await bridge()).subscription.fetchDetails(url);
         const raw = await normalizeExternalRaw(downloaded.raw);
         const profile = {
           id: crypto.randomUUID(),
           name,
           url: selectedFile.value ? "" : url,
           raw,
+          sourceRaw: downloaded.raw,
+          providerAutoUpdate: true,
           updatedAt: new Date().toISOString(),
           usage: parseSubscriptionUsage(downloaded.userinfo),
         };
@@ -291,7 +357,7 @@ export const useSubscriptionsStore = defineStore(
       const { bridge } = useConnectionStore();
       const core = useCoreStore();
       const { busy, connected, message } = storeToRefs(core);
-      if (!profile.url || busy.value) return;
+      if ((!profile.url && !profile.sourceRaw) || busy.value) return;
       busy.value = true;
       try {
         if (
@@ -304,18 +370,22 @@ export const useSubscriptionsStore = defineStore(
           }))
         )
           return;
-        const downloaded = await (await bridge()).fetchSubscriptionDetails(profile.url);
+        const downloaded: SubscriptionDownload = profile.url
+          ? await (await bridge()).subscription.fetchDetails(profile.url)
+          : { raw: profile.sourceRaw!, userinfo: null };
         const raw = await normalizeExternalRaw(downloaded.raw);
         const updated = {
           ...profile,
           raw,
-          usage: parseSubscriptionUsage(downloaded.userinfo),
+          sourceRaw: downloaded.raw,
+          providerAutoUpdate: true,
+          usage: profile.url ? parseSubscriptionUsage(downloaded.userinfo) : profile.usage,
           updatedAt: new Date().toISOString(),
         };
         const profiles = externalProfiles.value.map(item => (item.id === profile.id ? updated : item));
         await persistExternal(profiles);
         externalProfiles.value = profiles;
-        if (activeExternalId.value === profile.id) await activateExternal(updated);
+        if (activeExternalId.value === profile.id) await activateExternal(updated, true);
         message.value =
           downloaded.metadataSupported === false
             ? "subscriptions.updatedRestartForUsage"
@@ -353,10 +423,11 @@ export const useSubscriptionsStore = defineStore(
           return;
         const client = await bridge();
         if (activeExternalId.value === profile.id) {
-          if (connected.value) applySnapshot(await client.disconnect());
-          await client.clearProfile();
+          if (connected.value) applySnapshot(await client.connection.disconnect());
+          await client.profile.clear();
           cancelProbes();
           probeStates.value = {};
+          await persistActiveProfile("");
           activeExternalId.value = "";
           rawProfile.value = "";
           nodes.value = [];
@@ -366,7 +437,7 @@ export const useSubscriptionsStore = defineStore(
           profileKind.value = "airport";
         }
         const remaining = externalProfiles.value.filter(item => item.id !== profile.id);
-        await client.saveSubscriptions(JSON.stringify(remaining));
+        await client.subscription.save(JSON.stringify(remaining));
         externalProfiles.value = remaining;
         dropSelectedNode(profile.id);
         persistPreferences();
@@ -379,8 +450,7 @@ export const useSubscriptionsStore = defineStore(
       }
     }
 
-    // Subscription editing: treat the edited text as the new subscription content — first normalize (sing-box JSON passes through, YAML/share links go through the converter)
-    // and validate, then update the locally saved raw; if this subscription is in use, re-activate it to refresh the nodes and push the config again.
+    // 原始编辑文本保留空白、注释与格式；校验成功后同时保存源文件和生成的运行配置。
     async function saveExternalEdit(id: string, edited: string) {
       const { busy } = storeToRefs(useCoreStore());
       if (busy.value) throw new Error("native.connectionBusy");
@@ -388,12 +458,18 @@ export const useSubscriptionsStore = defineStore(
       if (!profile) throw new Error("error.subscriptionGone");
       busy.value = true;
       try {
-        const raw = await normalizeExternalRaw(edited.trim());
-        const updated = { ...profile, raw, updatedAt: new Date().toISOString() };
+        const raw = await normalizeExternalRaw(edited);
+        const updated = {
+          ...profile,
+          sourceRaw: edited,
+          providerAutoUpdate: true,
+          raw,
+          updatedAt: new Date().toISOString(),
+        };
         const profiles = externalProfiles.value.map(item => (item.id === id ? updated : item));
         await persistExternal(profiles);
         externalProfiles.value = profiles;
-        if (activeExternalId.value === id) await activateExternal(updated);
+        if (activeExternalId.value === id) await activateExternal(updated, true);
       } finally {
         busy.value = false;
       }
@@ -411,10 +487,11 @@ export const useSubscriptionsStore = defineStore(
       if (!nextName) throw new Error("subscriptions.formIncomplete");
       busy.value = true;
       try {
-        let { raw, usage, updatedAt } = profile;
+        let { raw, usage, updatedAt, sourceRaw } = profile;
         if (nextUrl && nextUrl !== profile.url) {
-          const downloaded = await (await bridge()).fetchSubscriptionDetails(nextUrl);
+          const downloaded = await (await bridge()).subscription.fetchDetails(nextUrl);
           raw = await normalizeExternalRaw(downloaded.raw);
+          sourceRaw = downloaded.raw;
           usage = parseSubscriptionUsage(downloaded.userinfo);
           updatedAt = new Date().toISOString();
         }
@@ -423,13 +500,15 @@ export const useSubscriptionsStore = defineStore(
           name: nextName,
           url: nextUrl,
           raw,
+          sourceRaw,
+          providerAutoUpdate: nextUrl !== profile.url ? true : profile.providerAutoUpdate,
           usage,
           updatedAt,
         };
         const profiles = externalProfiles.value.map(item => (item.id === id ? updated : item));
         await persistExternal(profiles);
         externalProfiles.value = profiles;
-        if (activeExternalId.value === id && raw !== profile.raw) await activateExternal(updated);
+        if (activeExternalId.value === id && raw !== profile.raw) await activateExternal(updated, true);
       } finally {
         busy.value = false;
       }
@@ -458,11 +537,11 @@ export const useSubscriptionsStore = defineStore(
         const others = outbounds.filter(o => !isNode(o));
         config.outbounds = [...kept, ...added, ...others];
         const raw = await normalizeExternalRaw(JSON.stringify(config));
-        const updated = { ...profile, raw, updatedAt: new Date().toISOString() };
+        const updated = { ...profile, raw, providerAutoUpdate: false, updatedAt: new Date().toISOString() };
         const profiles = externalProfiles.value.map(item => (item.id === id ? updated : item));
         await persistExternal(profiles);
         externalProfiles.value = profiles;
-        if (activeExternalId.value === id) await activateExternal(updated);
+        if (activeExternalId.value === id) await activateExternal(updated, true);
       } finally {
         busy.value = false;
       }
@@ -487,11 +566,11 @@ export const useSubscriptionsStore = defineStore(
         config.route = config.route && typeof config.route === "object" ? config.route : {};
         config.route.rules = rules;
         const raw = await normalizeExternalRaw(JSON.stringify(config));
-        const updated = { ...profile, raw, updatedAt: new Date().toISOString() };
+        const updated = { ...profile, raw, providerAutoUpdate: false, updatedAt: new Date().toISOString() };
         const profiles = externalProfiles.value.map(item => (item.id === id ? updated : item));
         await persistExternal(profiles);
         externalProfiles.value = profiles;
-        if (activeExternalId.value === id) await activateExternal(updated);
+        if (activeExternalId.value === id) await activateExternal(updated, true);
       } finally {
         busy.value = false;
       }
@@ -508,11 +587,11 @@ export const useSubscriptionsStore = defineStore(
       if (!subUrl.value) return;
       busy.value = true;
       try {
-        rawProfile.value = await (await bridge()).fetchSubscription(subUrl.value);
-        await (await bridge()).saveProfile(buildProfileConfig());
+        rawProfile.value = await (await bridge()).subscription.fetch(subUrl.value);
+        await (await bridge()).profile.save(buildProfileConfig());
         message.value = "subscriptions.imported";
         addActivity("log.subscriptionImported");
-        logs.value = await (await bridge()).logs();
+        logs.value = await (await bridge()).log.read();
       } catch (error) {
         message.value = failure(error, "error.importFailed");
       } finally {
@@ -546,7 +625,7 @@ export const useSubscriptionsStore = defineStore(
       const dialog = importDialog.value;
       if (!dialog) return;
       if (value) {
-        if (!dialog.open) dialog.showModal();
+        openDialog(dialog);
       } else if (dialog.open) dialog.close();
     });
 
@@ -590,6 +669,7 @@ export const useSubscriptionsStore = defineStore(
         if (existing) {
           existing.name = s.name || existing.name;
           existing.raw = raw;
+          existing.sourceRaw = s.content;
           existing.updatedAt = new Date().toISOString();
         } else {
           byKey.set(keyOf(s), {
@@ -597,6 +677,7 @@ export const useSubscriptionsStore = defineStore(
             name: s.name || s.url || "sub",
             url: s.url || "",
             raw,
+            sourceRaw: s.content,
             updatedAt: new Date().toISOString(),
           });
         }
@@ -625,7 +706,7 @@ export const useSubscriptionsStore = defineStore(
             chain.value = sel.chain.filter((t: unknown) => typeof t === "string" && ids.has(t));
           }
           const connection = useConnectionStore();
-          await (await connection.bridge()).saveProfile(connection.buildProfileConfig());
+          await (await connection.bridge()).profile.save(connection.buildProfileConfig());
         } catch {
           /* 覆盖选择失败：订阅已同步，忽略 */
         }
@@ -654,6 +735,7 @@ export const useSubscriptionsStore = defineStore(
       profileLabel,
       normalizeExternalRaw,
       persistExternal,
+      persistActiveProfile,
       activateExternal,
       selectProfile,
       resetProfileDialog,

@@ -1,17 +1,17 @@
 .scope-note {
-  margin: 8px 0;
+  margin: var(--space-8) 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-caption);
   line-height: 1.65;
 }
 .dns-path {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 12px 0;
+  gap: var(--space-8) var(--space-12);
+  padding: var(--space-12) 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-caption);
 }
 .dns-path strong {
   font-weight: 500;
@@ -21,28 +21,28 @@
 .dns-path button {
   margin-left: auto;
   min-height: 32px;
-  font-size: 12px;
+  font-size: var(--font-caption);
 }
 .manual-checks {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 12px;
+  gap: var(--space-8);
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--muted);
 }
 .manual-checks button {
   min-height: 32px;
-  padding: 0 10px;
-  gap: 6px;
-  font-size: 12px;
+  padding: 0 var(--space-10);
+  gap: var(--space-6);
+  font-size: var(--font-caption);
 }
 .checked-time {
-  font-size: 11px;
+  font-size: var(--font-caption);
   color: var(--muted);
-  margin: 12px 0 0;
+  margin: var(--space-12) 0 0;
   font-variant-numeric: tabular-nums;
 }
 .check-item strong {
@@ -52,7 +52,7 @@
 .check-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-12);
   min-width: 0;
 }
 .check-page {
@@ -68,11 +68,11 @@
 }
 .check-page h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--font-body);
   font-weight: 600;
 }
 .check-label {
-  font-size: 15px;
+  font-size: var(--font-body);
   font-weight: 400;
 }
 .check-health,
@@ -80,40 +80,40 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-16);
 }
 .check-health button {
   flex: none;
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: var(--control-height);
+  padding: 0 var(--space-16);
 }
 .check-health-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   flex: none;
 }
 .check-speed-btn {
-  gap: 6px;
+  gap: var(--space-6);
 }
 .check-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 16px 28px;
-  margin-top: 14px;
+  gap: var(--space-16) var(--space-28);
+  margin-top: var(--space-14);
 }
 .check-item span {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-body);
   font-weight: 400;
 }
 .check-item strong {
   display: block;
-  margin-top: 4px;
-  font-size: 16px;
+  margin-top: var(--space-4);
+  font-size: var(--font-title);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -125,12 +125,12 @@
 }
 .check-split {
   height: 1px;
-  margin: 22px 0 18px;
+  margin: var(--space-22) 0 var(--space-18);
   background: var(--line);
 }
 .check-row {
   align-items: center;
-  padding: 10px 0;
+  padding: var(--space-10) 0;
 }
 .check-row .pill {
   max-width: 46%;
@@ -148,22 +148,22 @@
 .privacy-repair {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 12px;
-  padding-top: 12px;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
 }
 .privacy-repair p {
   flex: 1;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--muted);
   line-height: 1.5;
 }
 .privacy-repair button {
   flex: none;
   min-height: 32px;
-  font-size: 12px;
+  font-size: var(--font-caption);
 }
 .check-row .pill.bad {
   background: var(--danger-bg);
@@ -178,7 +178,7 @@
   display: flex;
   align-items: center;
   gap: 13px;
-  padding-bottom: 8px;
+  padding-bottom: var(--space-8);
 }
 .secnet-badge {
   display: inline-flex;
@@ -186,37 +186,37 @@
   justify-content: center;
   flex: none;
   width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  height: var(--control-height);
+  border-radius: var(--radius-card);
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
 }
 .secnet-headtext h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--font-title);
   font-weight: 600;
 }
 .secnet-headtext p {
-  margin: 4px 0 0;
+  margin: var(--space-4) 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-body);
   line-height: 1.5;
 }
 .secnet-field {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 0 16px;
+  gap: var(--space-10);
+  padding: var(--space-14) 0 var(--space-16);
 }
 .secnet-field > label {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  font-size: 15px;
+  font-size: var(--font-body);
   font-weight: 500;
 }
 .secnet-sub {
-  padding: 2px 0 14px;
+  padding: var(--space-2) 0 var(--space-14);
 }
 .secnet-sub :deep(.select-menu) {
   width: 100%;
@@ -228,7 +228,7 @@
 }
 .sr-icon {
   flex: none;
-  margin-right: 10px;
+  margin-right: var(--space-10);
   color: var(--muted);
 }
 .secnet .seg {
@@ -245,14 +245,14 @@
 .secnet-repair {
   flex: none;
   min-height: 34px;
-  padding: 0 18px;
+  padding: 0 var(--space-18);
 }
 .secnet-guard {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 10px 0 0;
-  font-size: 13px;
+  margin: var(--space-10) 0 0;
+  font-size: var(--font-body);
   font-weight: 500;
   line-height: 1.5;
 }
@@ -274,29 +274,29 @@
 .secnet-dialog {
   width: min(420px, calc(100vw - 48px));
   border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 20px 22px;
+  border-radius: var(--radius-card);
+  padding: var(--space-20) var(--space-22);
   background: var(--bg);
   color: var(--text);
   box-shadow: var(--shadow-card);
 }
 .secnet-dialog::backdrop {
-  background: #0b162880;
+  background: var(--overlay);
 }
 .secnet-dialog h3 {
-  margin: 0 0 10px;
-  font-size: 16px;
+  margin: 0 0 var(--space-10);
+  font-size: var(--font-title);
   font-weight: 600;
 }
 .secnet-dialog-desc {
   margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-body);
   line-height: 1.6;
 }
 .secnet-result {
-  margin: 12px 0 0;
-  font-size: 14px;
+  margin: var(--space-12) 0 0;
+  font-size: var(--font-body);
   font-weight: 500;
 }
 .secnet-result.ok {
@@ -308,12 +308,12 @@
 .secnet-dialog-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 20px;
+  gap: var(--space-10);
+  margin-top: var(--space-20);
 }
 .repair-list {
   list-style: none;
-  margin: 16px 0 0;
+  margin: var(--space-16) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -322,7 +322,7 @@
 .repair-list li {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-12);
   padding: 11px 0;
   border-top: 1px solid var(--line);
 }
@@ -331,11 +331,11 @@
 }
 .repair-name {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--font-body);
 }
 .repair-status {
   flex: none;
-  font-size: 13px;
+  font-size: var(--font-body);
   font-weight: 500;
 }
 .repair-status.ok,
@@ -353,8 +353,8 @@
 .repair-fix {
   flex: none;
   min-height: 30px;
-  padding: 0 14px;
-  font-size: 13px;
+  padding: 0 var(--space-14);
+  font-size: var(--font-body);
 }
 @media (max-width: 720px) {
   .check-grid {

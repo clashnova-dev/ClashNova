@@ -1,6 +1,9 @@
 <script setup lang="ts">
   import { computed, ref, watch } from "vue";
   import { useApp } from "../../composables/useApp";
+  import VirtualList from "../../components/ui/VirtualList.vue";
+  import SearchField from "../../components/ui/SearchField.vue";
+  import EmptyState from "../../components/ui/EmptyState.vue";
   import SelectMenu from "../../components/ui/SelectMenu.vue";
   import BaseButton from "../../components/ui/BaseButton.vue";
   import {
@@ -18,6 +21,7 @@
   } from "@lucide/vue";
   const {
     t,
+    locale,
     tx,
     tab,
     nodes,
@@ -212,14 +216,12 @@
 <template>
   <div class="nodes-page">
     <div class="nodes-tools">
-      <label class="search-box"
-        ><Search :size="16" /><input
-          v-model="query"
-          type="text"
-          :aria-label="t('nodes.searchNodes')"
-          :placeholder="t('nodes.searchByNameOrRegion')"
-          @keyup="query = ($event.target as HTMLInputElement).value"
-      /></label>
+      <SearchField
+        v-model="query"
+        :locale="locale"
+        :label="t('nodes.searchNodes')"
+        :placeholder="t('nodes.searchByNameOrRegion')"
+      />
       <SelectMenu
         v-model="nodeSort"
         :icon="ArrowDownWideNarrow"
@@ -252,77 +254,81 @@
           ><progress v-if="testing" :value="probeProgress" :max="probeTotal" :aria-label="t('nodes.nodeTestProgress')"
         /></span>
       </div>
-      <div
-        v-if="showAutomatic || visibleNodes.length"
-        class="node-grid"
+      <VirtualList
         role="radiogroup"
-        :aria-label="t('nodes.availableNodes')"
+        v-if="showAutomatic || visibleNodes.length"
+        :items="showAutomatic ? [null, ...visibleNodes] : visibleNodes"
+        :item-key="node => node?.id ?? AUTOMATIC_NODE_ID"
+        :columns="2"
+        :item-height="56"
+        :gap="8"
+        :label="t('nodes.availableNodes')"
       >
-        <BaseButton
-          v-if="showAutomatic"
-          class="node-card"
-          role="radio"
-          :aria-checked="selectedNode === AUTOMATIC_NODE_ID"
-          :class="{ selected: selectedNode === AUTOMATIC_NODE_ID }"
-          :disabled="busy || !onlineCount"
-          :title="t('nodes.checksEvery3MinutesAnd')"
-          @click="selectNode(AUTOMATIC_NODE_ID)"
-        >
-          <span class="region-chip" aria-hidden="true"><Zap :size="16" /></span>
-          <span class="node-card-text"
-            ><strong>{{ t("nodes.automatic") }}</strong
-            ><small
-              >{{
-                selectedNode === AUTOMATIC_NODE_ID && connected
-                  ? automaticNodeName || t("nodes.selectingANode")
-                  : t("nodes.autoSwitch")
-              }}{{ selectedNode === AUTOMATIC_NODE_ID ? " · " + t("common.inUse") : "" }}</small
-            ></span
+        <template #default="{ item: node }">
+          <BaseButton
+            v-if="!node"
+            class="node-card"
+            role="radio"
+            :aria-checked="selectedNode === AUTOMATIC_NODE_ID"
+            :class="{ selected: selectedNode === AUTOMATIC_NODE_ID }"
+            :disabled="busy || !onlineCount"
+            :title="t('nodes.checksEvery3MinutesAnd')"
+            @click="selectNode(AUTOMATIC_NODE_ID)"
           >
-          <span class="pill" :class="latencyTone(AUTOMATIC_NODE_ID)">{{ tx(latencyLabel(AUTOMATIC_NODE_ID)) }}</span>
-          <Check v-if="selectedNode === AUTOMATIC_NODE_ID" class="node-check" :size="18" :stroke-width="2.4" />
-        </BaseButton>
-        <BaseButton
-          v-for="node in visibleNodes"
-          :key="node.id"
-          class="node-card"
-          role="radio"
-          :aria-checked="selectedNode === node.id"
-          :class="{ selected: selectedNode === node.id }"
-          :disabled="!node.agentOnline"
-          @click="selectNode(node.id)"
-        >
-          <span class="region-chip" aria-hidden="true">{{ regionCode(node.region, node.name) || "··" }}</span>
-          <span class="node-card-text"
-            ><strong :title="node.name">{{ node.name }}</strong
-            ><small>{{ node.protocol }}{{ selectedNode === node.id ? " · " + t("common.inUse") : "" }}</small></span
+            <span class="region-chip" aria-hidden="true"><Zap :size="16" /></span>
+            <span class="node-card-text"
+              ><strong>{{ t("nodes.automatic") }}</strong
+              ><small
+                >{{
+                  selectedNode === AUTOMATIC_NODE_ID && connected
+                    ? automaticNodeName || t("nodes.selectingANode")
+                    : t("nodes.autoSwitch")
+                }}{{ selectedNode === AUTOMATIC_NODE_ID ? " · " + t("common.inUse") : "" }}</small
+              ></span
+            >
+            <span class="pill" :class="latencyTone(AUTOMATIC_NODE_ID)">{{ tx(latencyLabel(AUTOMATIC_NODE_ID)) }}</span>
+            <Check v-if="selectedNode === AUTOMATIC_NODE_ID" class="node-check" :size="18" :stroke-width="2.4" />
+          </BaseButton>
+          <BaseButton
+            v-else
+            class="node-card"
+            role="radio"
+            :aria-checked="selectedNode === node.id"
+            :class="{ selected: selectedNode === node.id }"
+            :disabled="!node.agentOnline"
+            @click="selectNode(node.id)"
           >
-          <span
-            v-if="showLatency(node.id)"
-            class="pill"
-            :class="latencyTone(node.id)"
-            :title="
-              tx(probeErrors[node.id]) ||
-              (coldLatencies[node.id]
-                ? t(
-                    warmedLatencies[node.id]
-                      ? 'nodes.requestTimeAfterConnectionSetup'
-                      : 'nodes.firstConnectionMsSecondTest',
-                    { delay: coldLatencies[node.id] }
-                  )
-                : t('nodes.requestLatencyThroughTheNode'))
-            "
-            >{{ tx(latencyLabel(node.id)) }}</span
-          >
-          <Check v-if="selectedNode === node.id" class="node-check" :size="18" :stroke-width="2.4" />
-        </BaseButton>
-      </div>
-      <div v-else class="empty-note">{{ t("nodes.noMatchingNodes") }}</div>
+            <span class="region-chip" aria-hidden="true">{{ regionCode(node.region, node.name) || "··" }}</span>
+            <span class="node-card-text"
+              ><strong :title="node.name">{{ node.name }}</strong
+              ><small>{{ node.protocol }}{{ selectedNode === node.id ? " · " + t("common.inUse") : "" }}</small></span
+            >
+            <span
+              v-if="showLatency(node.id)"
+              class="pill"
+              :class="latencyTone(node.id)"
+              :title="
+                tx(probeErrors[node.id]) ||
+                (coldLatencies[node.id]
+                  ? t(
+                      warmedLatencies[node.id]
+                        ? 'nodes.requestTimeAfterConnectionSetup'
+                        : 'nodes.firstConnectionMsSecondTest',
+                      { delay: coldLatencies[node.id] }
+                    )
+                  : t('nodes.requestLatencyThroughTheNode'))
+              "
+              >{{ tx(latencyLabel(node.id)) }}</span
+            >
+            <Check v-if="selectedNode === node.id" class="node-check" :size="18" :stroke-width="2.4" />
+          </BaseButton>
+        </template>
+      </VirtualList>
+      <EmptyState v-else :title="t('nodes.noMatchingNodes')" />
     </template>
-    <div v-else class="card empty-card">
-      <p>{{ t("nodes.thisSubscriptionHasNoAvailable") }}</p>
+    <EmptyState v-else class="card" :title="t('nodes.thisSubscriptionHasNoAvailable')" :icon="Wifi">
       <BaseButton variant="primary" @click="tab = 'sub'">{{ t("nodes.manageSubscriptions") }}</BaseButton>
-    </div>
+    </EmptyState>
 
     <div v-if="chainOpen" class="chain-overlay" @click.self="closeChain">
       <div class="chain-dialog" role="dialog" aria-modal="true" aria-label="Proxy chain">

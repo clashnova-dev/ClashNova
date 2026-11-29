@@ -65,7 +65,7 @@
   .notice-settings-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-12);
     flex-shrink: 0;
   }
 </style>

@@ -10,7 +10,6 @@
       <h2 id="lan-sync-title">{{ t("lan.sync") }}</h2>
       <BaseButton variant="icon" :aria-label="t('common.close')" @click="close"><X :size="20" /></BaseButton>
     </div>
-    <p class="dialog-description">{{ t("lan.syncDesc") }}</p>
     <div v-if="devices.length" class="lan-sync-list">
       <div v-for="d in devices" :key="d.fingerprint" class="lan-sync-row">
         <span class="lan-sync-meta"
@@ -22,15 +21,17 @@
         </BaseButton>
       </div>
     </div>
-    <p v-else class="hint">{{ t("lan.syncNoDevices") }}</p>
+    <EmptyState v-else :icon="Inbox" :title="t('lan.syncNoDevices')" />
   </dialog>
 </template>
 <script setup lang="ts">
+  import { openDialog } from "../lib/dialog-focus";
   import { ref, onBeforeUnmount } from "vue";
   import { useApp } from "../composables/useApp";
   import { useSubscriptionsStore } from "../stores/subscriptions";
   import BaseButton from "./ui/BaseButton.vue";
-  import { X } from "@lucide/vue";
+  import EmptyState from "./ui/EmptyState.vue";
+  import { Inbox, X } from "@lucide/vue";
   import { notifications } from "../lib/notifications";
   import type { LanDiscoveredDevice } from "../lib/lan-transfer";
 
@@ -45,24 +46,23 @@
   async function open() {
     const b = await bridge();
     try {
-      await b.lanStart();
+      await b.lan.start();
     } catch {
       /* 已在运行 */
     }
     // 先订阅设备变化，再触发刷新：lanRefreshDevices 只触发后端重新广播，
     // 设备列表经 onLanDevices 事件回来（其本身返回 void）。
     stop?.();
-    stop =
-      (await b.onLanDevices?.(list => {
-        devices.value = list;
-      })) ?? null;
+    stop = await b.lan.onDevices(list => {
+      devices.value = list;
+    });
     try {
-      await b.lanRefreshDevices();
+      await b.lan.refreshDevices();
     } catch {
       /* ignore */
     }
-    void b.lanScanSubnet?.().catch(() => {});
-    dialog.value?.showModal();
+    void b.lan.scanSubnet().catch(() => {});
+    openDialog(dialog.value);
   }
   function close() {
     dialog.value?.close();
@@ -75,7 +75,7 @@
     if (syncing.value) return;
     syncing.value = fp;
     try {
-      const payload = await (await bridge()).lanSyncPull(fp);
+      const payload = await (await bridge()).lan.syncPull(fp);
       const count = await subs.applyLanSyncPayload(payload);
       notifications.show({ body: t("lan.synced", { count }), kind: "success", native: false });
       close();
@@ -94,8 +94,8 @@
   .lan-sync-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin-top: 4px;
+    gap: var(--space-8);
+    margin-top: var(--space-16);
     max-height: 360px;
     overflow-y: auto;
   }
@@ -103,21 +103,21 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 10px 12px;
+    gap: var(--space-12);
+    padding: var(--space-10) var(--space-12);
     border: 1px solid var(--border, rgba(127, 127, 127, 0.2));
-    border-radius: 10px;
+    border-radius: var(--radius-field);
   }
   .lan-sync-meta {
     display: flex;
     flex-direction: column;
     min-width: 0;
     strong {
-      font-size: 14px;
+      font-size: var(--font-body);
     }
     small {
-      color: var(--muted, #888);
-      font-size: 12px;
+      color: var(--muted, var(--muted));
+      font-size: var(--font-caption);
     }
   }
 </style>

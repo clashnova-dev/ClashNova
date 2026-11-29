@@ -4,14 +4,14 @@ import { prepareConnection } from "../lib/connection-startup";
 import { resolveProxyPort } from "../lib/port-conflict";
 import { confirmation } from "../lib/confirmation";
 import { restoreCrashConnection } from "../lib/crash-recovery";
-import { createBridge } from "../lib/bridge";
+import { createBridge } from "../bridge";
 import { type Snapshot, type ExternalProfile, type ChainGroup } from "../types";
 import { notifications, loadNotificationPreference, prepareNotifications, dismissNotice } from "../lib/notifications";
 import { ensureTunService, refreshTunService, tunServiceBusy } from "../lib/tun-service";
 import { AUTOMATIC_NODE_ID, activeChain, configureSelection, outboundTag } from "../lib/automatic-selection";
 import { preferencesKey } from "../lib/preferences";
 import { PREFS_MIGRATED_KEY } from "../constants/storage";
-import { loadExternalSubscriptions } from "../lib/subscriptions-store";
+import { loadExternalSubscriptions, loadActiveSubscription } from "../lib/subscriptions-store";
 import {
   appPoliciesStoreKey,
   loadStoredPreferences,
@@ -30,6 +30,7 @@ import { liveAppPolicyRules, parseAppPolicies, type AppPolicy } from "../lib/app
 import { parseProfileConfig, parseSingBoxProfile } from "../lib/profiles";
 import { msg } from "../i18n";
 import { builtinRouteRules } from "../lib/routing-rules";
+import { mergeProfileRuleSets } from "../lib/profile-routing";
 import { ruleSetConfig } from "../lib/rule-sets";
 import { isNative, currentPlatform } from "../lib/platform";
 import { useCoreStore } from "./core";
@@ -112,7 +113,7 @@ export const useConnectionStore = defineStore(
     }
 
     // Core transport layer: desktop goes through Tauri IPC, preview uses an in-memory mock (with app-policy reads and log-line generation injected).
-    const { bridge, browserBridge } = createBridge({
+    const { bridge } = createBridge({
       appPolicies: () => appPolicies.value,
       logLine,
     });
@@ -319,7 +320,7 @@ export const useConnectionStore = defineStore(
       const chainExit = applyChain(cfg, external);
       configureSelection(cfg, chainExit ?? selectedNode.value, nodes.value, external);
       cfg.route ??= {};
-      cfg.route.final = "select";
+      if (routeMode.value === "global" || !external || !cfg.route.final) cfg.route.final = "select";
       const ruleToggles = {
         chinaGeosite: chinaGeosite.value,
         adBlock: adBlock.value,
@@ -327,15 +328,12 @@ export const useConnectionStore = defineStore(
       cfg.route.rules =
         routeMode.value === "rule"
           ? [
-              ...builtinRouteRules(true, ruleToggles),
+              ...mergeProfileRuleSets(cfg.route, builtinRouteRules(true, ruleToggles), ruleSetConfig(ruleToggles).defs),
               ...(profileKind.value === "external" && Array.isArray(cfg.route.rules) ? cfg.route.rules : []),
             ]
           : [];
       // Process-level policy: inject per-app process rules at the very front, taking priority over the default and China-direct rules.
       cfg.route.rules = [...liveAppPolicyRules(appPolicies.value), ...cfg.route.rules];
-      const ruleDefs = routeMode.value === "rule" ? ruleSetConfig(ruleToggles).defs : [];
-      if (ruleDefs.length) cfg.route.rule_set = ruleDefs;
-      else delete cfg.route.rule_set;
       cfg.inbounds = [
         {
           type: "mixed",
@@ -349,7 +347,7 @@ export const useConnectionStore = defineStore(
 
     async function reconcileConnectionError(error: unknown) {
       try {
-        applySnapshot(await (await bridge()).state());
+        applySnapshot(await (await bridge()).connection.state());
       } catch (stateError) {
         addActivity(msg("log.stateReadFailed", { error: String(stateError) }));
       }
@@ -361,10 +359,10 @@ export const useConnectionStore = defineStore(
       const next = buildProfileConfig();
       const client = await bridge();
       const wasConnected = connected.value;
-      if (wasConnected) applySnapshot(await client.disconnect());
-      await client.saveProfile(next);
-      if (wasConnected) applySnapshot(await client.connect(connectionMode.value));
-      logs.value = await client.logs();
+      if (wasConnected) applySnapshot(await client.connection.disconnect());
+      await client.profile.save(next);
+      if (wasConnected) applySnapshot(await client.connection.connect(connectionMode.value));
+      logs.value = await client.log.read();
     }
 
     // Flip the exit node on the already-running core via the Clash API selector, keeping the
@@ -376,10 +374,10 @@ export const useConnectionStore = defineStore(
       if (!connected.value || selectedNode.value === AUTOMATIC_NODE_ID || chainActive.value) return false;
       const client = await bridge();
       const external = profileKind.value === "external";
-      await client.selectNode(outboundTag(selectedNode.value, external));
+      await client.connection.selectNode(outboundTag(selectedNode.value, external));
       // Mirror the choice to the on-disk config so a core restart (crash recovery) keeps this node.
       // Fire-and-forget: the live switch already took effect, so this must not block the UI.
-      void client.saveProfile(buildProfileConfig()).catch(() => {});
+      void client.profile.save(buildProfileConfig()).catch(() => {});
       return true;
     }
 
@@ -427,15 +425,15 @@ export const useConnectionStore = defineStore(
     async function updateMode() {
       const client = await bridge();
       if (!rawProfile.value) {
-        await client.setConnectionMode(connectionMode.value);
+        await client.connection.setMode(connectionMode.value);
         return;
       }
       const wasConnected = connected.value;
-      if (wasConnected) applySnapshot(await client.disconnect());
-      await client.setConnectionMode(connectionMode.value);
-      await client.saveProfile(buildProfileConfig());
-      if (wasConnected) applySnapshot(await client.connect(connectionMode.value));
-      logs.value = await client.logs();
+      if (wasConnected) applySnapshot(await client.connection.disconnect());
+      await client.connection.setMode(connectionMode.value);
+      await client.profile.save(buildProfileConfig());
+      if (wasConnected) applySnapshot(await client.connection.connect(connectionMode.value));
+      logs.value = await client.log.read();
     }
     async function setConnectionMode(value: "system" | "tun" | "manual") {
       if (connectionMode.value === value || busy.value || tunServiceBusy.value) return;
@@ -444,12 +442,12 @@ export const useConnectionStore = defineStore(
       const reconnect = connected.value;
       try {
         if (value === "tun") {
-          if (connected.value) applySnapshot(await (await bridge()).disconnect());
+          if (connected.value) applySnapshot(await (await bridge()).connection.disconnect());
           await ensureTunService(locale.value);
         }
         connectionMode.value = value;
         await updateMode();
-        if (value === "tun" && reconnect) applySnapshot(await (await bridge()).connect(value));
+        if (value === "tun" && reconnect) applySnapshot(await (await bridge()).connection.connect(value));
         addActivity(
           msg("log.connectionMode", {
             mode: value === "tun" ? "TUN" : msg(value === "manual" ? "settings.manualProxy" : "common.systemProxy"),
@@ -519,7 +517,7 @@ export const useConnectionStore = defineStore(
       if (busy.value) return;
       busy.value = true;
       try {
-        applySnapshot(await (await bridge()).disconnect());
+        applySnapshot(await (await bridge()).connection.disconnect());
         dismissNotice();
       } catch (error) {
         showError(error instanceof Error ? error.message : String(error));
@@ -542,12 +540,12 @@ export const useConnectionStore = defineStore(
           await prepareConnection({
             prepareNotifications,
             ensureTunnel: () => (connectionMode.value === "tun" ? ensureTunService(locale.value) : Promise.resolve()),
-            saveProfile: () => apiBridge.saveProfile(buildProfileConfig()),
+            saveProfile: () => apiBridge.profile.save(buildProfileConfig()),
           });
           if (
             !(await resolveProxyPort({
-              inspect: () => apiBridge.inspectProxyPort(),
-              release: token => apiBridge.releaseProxyPort(token),
+              inspect: () => apiBridge.network.inspectProxyPort(),
+              release: token => apiBridge.network.releaseProxyPort(token),
               confirm: async conflict => {
                 await revealMain();
                 return confirmation.request({
@@ -562,14 +560,16 @@ export const useConnectionStore = defineStore(
           )
             return;
         }
-        const snapshot = disconnecting ? await apiBridge.disconnect() : await apiBridge.connect(connectionMode.value);
+        const snapshot = disconnecting
+          ? await apiBridge.connection.disconnect()
+          : await apiBridge.connection.connect(connectionMode.value);
         applySnapshot(snapshot);
         addActivity(msg("log.connectionState", { state: msg(label.value) }));
-        logs.value = snapshot.logs || (await apiBridge.logs());
+        logs.value = snapshot.logs || (await apiBridge.log.read());
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         try {
-          applySnapshot(await (await bridge()).state());
+          applySnapshot(await (await bridge()).connection.state());
         } catch {
           /* Keep the original connection error visible. */
         }
@@ -596,6 +596,7 @@ export const useConnectionStore = defineStore(
       }
       if (migrated) {
         hadStoredPrefs = true;
+        preferenceStoreStatus.useStore = true;
         return;
       }
       const savedPrefs = await loadStoredPreferences(
@@ -637,21 +638,21 @@ export const useConnectionStore = defineStore(
       // later init step cannot leave the UI without live state updates — it would otherwise freeze
       // on a stale "connected"/intermediate phase and never reflect drops, reconnects or recovery.
       try {
-        if (apiBridge.onState) stopListen = await apiBridge.onState(applySnapshot);
+        stopListen = await apiBridge.connection.onState(applySnapshot);
       } catch (error) {
         addActivity(msg("log.stateReadFailed", { error: String(error) }));
       }
       try {
-        if (apiBridge.onProgress)
-          stopProgressListen = await apiBridge.onProgress(stage => {
-            connectionProgress.value = stage;
-          });
+        stopProgressListen = await apiBridge.connection.onProgress(stage => {
+          connectionProgress.value = stage;
+        });
       } catch {
         /* The progress bar is cosmetic; its listener failing must not abort bootstrap. */
       }
       void watchWindowSize().catch(() => {
         /* The window still works without size memory. */
       });
+      const webviewSelection = readLegacyClientValue("airport.subscriptions");
       settingsStore = await openSettingsStore();
       try {
         await migrateLegacyPreferences();
@@ -689,15 +690,15 @@ export const useConnectionStore = defineStore(
         })(),
         (async () => {
           try {
-            applySnapshot(await apiBridge.state());
-            logs.value = await apiBridge.logs();
+            applySnapshot(await apiBridge.connection.state());
+            logs.value = await apiBridge.log.read();
           } catch (error) {
             addActivity(msg("log.stateReadFailed", { error: String(error) }));
           }
         })(),
         (async () => {
           try {
-            const nativeNetwork = await apiBridge.loadNetworkSettings();
+            const nativeNetwork = await apiBridge.network.loadSettings();
             const chosen = await rememberStored(
               settingsStore,
               networkSettingsStoreKey,
@@ -706,7 +707,7 @@ export const useConnectionStore = defineStore(
               preferenceStoreStatus
             );
             applyNetworkSettings(
-              sameNetwork(chosen, nativeNetwork) ? chosen : await apiBridge.saveNetworkSettings(chosen)
+              sameNetwork(chosen, nativeNetwork) ? chosen : await apiBridge.network.saveSettings(chosen)
             );
             networkLoaded.value = true;
           } catch (error) {
@@ -732,7 +733,11 @@ export const useConnectionStore = defineStore(
             message.value = core.failure(error, "error.preferencesNotSaved");
           }
           try {
-            const nativeList = await loadExternalSubscriptions(apiBridge, settingsStore, preferenceStoreStatus);
+            const nativeList = await loadExternalSubscriptions(
+              apiBridge.subscription,
+              settingsStore,
+              preferenceStoreStatus
+            );
             const profiles = nativeList.filter(
               (item: any): item is ExternalProfile =>
                 typeof item?.id === "string" &&
@@ -743,7 +748,7 @@ export const useConnectionStore = defineStore(
             );
             externalProfiles.value = profiles;
             if (JSON.stringify(profiles) !== JSON.stringify(nativeList))
-              await apiBridge.saveSubscriptions(JSON.stringify(profiles));
+              await apiBridge.subscription.save(JSON.stringify(profiles));
           } catch (error) {
             message.value = msg("error.subscriptionListFailed", {
               error: String(error),
@@ -753,14 +758,16 @@ export const useConnectionStore = defineStore(
       ]);
       try {
         // Migrate an existing installation with saved subscriptions once; explicit logout stays logged out.
-        const profile = hadStoredPrefs
-          ? externalProfiles.value.find(item => item.id === activeExternalId.value)
-          : externalProfiles.value[0];
+        const restoredId = await loadActiveSubscription(settingsStore, webviewSelection, activeExternalId.value);
+        const profile = restoredId !== null
+          ? externalProfiles.value.find(item => item.id === restoredId)
+          : hadStoredPrefs ? undefined : externalProfiles.value[0];
+        activeExternalId.value = profile?.id ?? "";
         if (profile) {
           await activateExternal(profile);
           message.value = "subscriptions.restored";
         }
-        await apiBridge.setConnectionMode(connectionMode.value);
+        await apiBridge.connection.setMode(connectionMode.value);
       } catch (error) {
         message.value = msg("error.restoreFailed", { error: String(error) });
       }
@@ -795,8 +802,8 @@ export const useConnectionStore = defineStore(
               connect: async () => {
                 busy.value = true;
                 try {
-                  await apiBridge.saveProfile(buildProfileConfig());
-                  applySnapshot(await apiBridge.connect(connectionMode.value));
+                  await apiBridge.profile.save(buildProfileConfig());
+                  applySnapshot(await apiBridge.connection.connect(connectionMode.value));
                   addActivity(msg("log.connectionState", { state: msg(label.value) }));
                 } finally {
                   busy.value = false;

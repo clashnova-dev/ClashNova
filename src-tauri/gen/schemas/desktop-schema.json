@@ -2205,6 +2205,12 @@
           "markdownDescription": "Enables the connection_state command without any pre-configured scope."
         },
         {
+          "description": "Enables the connection_traffic command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-connection-traffic",
+          "markdownDescription": "Enables the connection_traffic command without any pre-configured scope."
+        },
+        {
           "description": "Enables the convert_subscription command without any pre-configured scope.",
           "type": "string",
           "const": "allow-convert-subscription",
@@ -2227,6 +2233,12 @@
           "type": "string",
           "const": "allow-end-probe",
           "markdownDescription": "Enables the end_probe command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the fetch_provider command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-fetch-provider",
+          "markdownDescription": "Enables the fetch_provider command without any pre-configured scope."
         },
         {
           "description": "Enables the fetch_subscription command without any pre-configured scope.",
@@ -2595,6 +2607,12 @@
           "markdownDescription": "Enables the set_connection_mode command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_connection_watch command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-connection-watch",
+          "markdownDescription": "Enables the set_connection_watch command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_shortcut_recording command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-shortcut-recording",
@@ -2673,6 +2691,12 @@
           "markdownDescription": "Denies the connection_state command without any pre-configured scope."
         },
         {
+          "description": "Denies the connection_traffic command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-connection-traffic",
+          "markdownDescription": "Denies the connection_traffic command without any pre-configured scope."
+        },
+        {
           "description": "Denies the convert_subscription command without any pre-configured scope.",
           "type": "string",
           "const": "deny-convert-subscription",
@@ -2695,6 +2719,12 @@
           "type": "string",
           "const": "deny-end-probe",
           "markdownDescription": "Denies the end_probe command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the fetch_provider command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-fetch-provider",
+          "markdownDescription": "Denies the fetch_provider command without any pre-configured scope."
         },
         {
           "description": "Denies the fetch_subscription command without any pre-configured scope.",
@@ -3061,6 +3091,12 @@
           "type": "string",
           "const": "deny-set-connection-mode",
           "markdownDescription": "Denies the set_connection_mode command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_connection_watch command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-connection-watch",
+          "markdownDescription": "Denies the set_connection_watch command without any pre-configured scope."
         },
         {
           "description": "Denies the set_shortcut_recording command without any pre-configured scope.",

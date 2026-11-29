@@ -16,7 +16,10 @@
   const icons = import.meta.glob("../assets/unlock/*.png", {
     eager: true,
     import: "default",
+    // The desktop CSP allows packaged images, but deliberately forbids data: URLs.
+    query: "?no-inline",
   }) as Record<string, string>;
+  const failedLogos = ref<Record<string, boolean>>({});
 
   const services = [
     { id: "chatgpt", name: "unlock.chatgpt", group: "ai" },
@@ -160,7 +163,18 @@
     <div class="unlock-grid">
       <article v-for="service in visible" :key="service.id" class="unlock-card">
         <div class="unlock-card-top">
-          <img class="unlock-logo" :src="logo(service.id)" alt="" width="28" height="28" />
+          <img
+            v-if="logo(service.id) && !failedLogos[service.id]"
+            class="unlock-logo"
+            :src="logo(service.id)"
+            alt=""
+            width="28"
+            height="28"
+            @error="failedLogos[service.id] = true"
+          />
+          <span v-else class="unlock-logo unlock-logo-fallback" aria-hidden="true">{{
+            t(service.name).slice(0, 1)
+          }}</span>
           <BaseButton
             class="unlock-retry"
             :disabled="running"
@@ -192,27 +206,27 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-12);
   }
   .unlock-head button {
     flex: none;
-    min-height: 40px;
-    padding: 0 16px;
+    min-height: var(--control-height);
+    padding: 0 var(--space-16);
   }
   .unlock-tools {
-    margin-top: 14px;
+    margin-top: var(--space-14);
     min-width: 0;
   }
   .unlock-filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: var(--space-4);
   }
   .unlock-filters button {
     min-height: 30px;
-    padding: 4px 12px;
+    padding: var(--space-4) var(--space-12);
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: transparent;
     color: var(--muted);
   }
@@ -224,7 +238,7 @@
   .unlock-node {
     min-width: 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -232,24 +246,32 @@
   .unlock-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 14px;
+    gap: var(--space-12);
+    margin-top: var(--space-14);
   }
   .unlock-card {
     min-width: 0;
-    padding: 14px 14px 12px;
+    padding: var(--space-14) var(--space-14) var(--space-12);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--bg);
   }
   .unlock-card-top {
     color: var(--muted);
   }
   .unlock-logo {
+    display: block;
+    flex: 0 0 28px;
     width: 28px;
     height: 28px;
     object-fit: contain;
-    border-radius: 6px;
+  }
+  .unlock-logo-fallback {
+    display: grid;
+    place-items: center;
+    border-radius: var(--radius-control);
+    background: var(--pill-bg);
+    color: var(--pill-text);
   }
   .unlock-retry {
     width: 28px;
@@ -262,8 +284,8 @@
   }
   .unlock-card strong {
     display: block;
-    margin-top: 14px;
-    font-size: 15px;
+    margin-top: var(--space-14);
+    font-size: var(--font-body);
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -272,12 +294,12 @@
   .unlock-status {
     display: inline-block;
     max-width: 100%;
-    margin-top: 8px;
-    padding: 2px 8px;
-    border-radius: 8px;
+    margin-top: var(--space-8);
+    padding: var(--space-2) var(--space-8);
+    border-radius: var(--radius-field);
     background: var(--pill-bg);
     color: var(--pill-text);
-    font-size: 13px;
+    font-size: var(--font-body);
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -297,7 +319,7 @@
     color: var(--danger);
   }
   .unlock .form-error {
-    margin-top: 12px;
+    margin-top: var(--space-12);
   }
   @media (max-width: 980px) {
     .unlock-tools {

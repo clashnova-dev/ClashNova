@@ -51,7 +51,7 @@ export const useLogsStore = defineStore("logs", () => {
     if (logsLoading.value) return;
     logsLoading.value = true;
     try {
-      logs.value = await (await bridge()).logs();
+      logs.value = await (await bridge()).log.read();
       logsError.value = "";
     } catch (error) {
       logsError.value = error instanceof Error ? error.message : String(error);

@@ -1,0 +1,187 @@
+.shell {
+  width: 100%;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  overflow: hidden;
+}
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: 0 var(--space-8) var(--space-8);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: var(--header-height);
+  padding: 0 var(--space-4);
+  margin-bottom: var(--space-6);
+}
+.logo-img {
+  flex: none;
+  width: var(--icon-brand);
+  height: var(--icon-brand);
+}
+.logo strong,
+.logo small {
+  display: block;
+}
+.logo strong {
+  font-size: var(--font-brand);
+  letter-spacing: -0.025em;
+}
+.logo small {
+  font-size: var(--font-caption);
+  color: var(--muted);
+  margin-top: var(--space-1);
+}
+.nav__item {
+  justify-content: flex-start;
+  flex: none;
+  min-width: 0;
+  height: var(--nav-height);
+  min-height: var(--nav-height);
+  padding: 0 var(--space-10);
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  /* 导航单独放大；长语言保留省略与完整提示，避免挤压主内容。 */
+  font-size: var(--font-nav);
+}
+.nav__item:not(.on) .nav-label {
+  color: var(--strong);
+}
+.nav__item.on {
+  background: var(--nav-on);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+/* Keep the keyboard focus ring hugging the item instead of floating outside as a larger rounded box. */
+.nav__item:focus-visible {
+  outline-offset: -2px;
+}
+.nav-glyph {
+  flex: none;
+  width: var(--icon-nav);
+  height: var(--icon-nav);
+}
+.nav-label {
+  // 图标位置不变，文字区域末端留白使文字中心向左微调。
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  padding-inline-end: var(--space-12);
+}
+.workspace {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.app-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+  flex: none;
+  height: var(--header-height);
+  padding: 0 0 0 var(--page-padding);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.app-head h1 {
+  font-size: var(--font-heading);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin: 0;
+  white-space: nowrap;
+}
+.app-head-right {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: var(--space-14);
+}
+.account-wrap {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.account {
+  border: 0;
+  background: none;
+  max-width: 240px;
+  padding: var(--space-6);
+  font-size: var(--font-body);
+}
+.account span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account svg {
+  flex: none;
+  color: var(--muted);
+}
+.account-menu {
+  position: absolute;
+  top: 50px;
+  right: 0;
+  z-index: 20;
+  min-width: 180px;
+  padding: var(--space-6);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  box-shadow: var(--shadow-popover);
+}
+.account-menu button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  border: 0;
+}
+.window-controls {
+  display: flex;
+  height: 100%;
+}
+.window-controls button {
+  min-height: 0;
+  width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.window-controls button:last-child:hover {
+  color: var(--on-accent);
+  background: var(--error-indicator);
+}
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--page-padding);
+  overflow: auto;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar) transparent;
+}
+
+.nav__items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow: auto;
+}

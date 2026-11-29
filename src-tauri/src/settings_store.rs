@@ -11,6 +11,8 @@ const MAX_BYTES: u64 = 32 * 1024 * 1024;
 const KEYS: &[&str] = &[
     "preferences",
     "subscriptions",
+    "activeSubscriptionId",
+    "airport.prefs.migrated",
     "networkSettings",
     "networkSecurity",
     "appPolicies",
@@ -106,6 +108,38 @@ pub async fn set_client_setting(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn active_subscription_and_migration_marker_survive_reopening() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("airport-settings.json");
+        {
+            let store = SettingsStore::open(path.clone());
+            store
+                .set("activeSubscriptionId", serde_json::json!("second"))
+                .unwrap();
+            store
+                .set("airport.prefs.migrated", serde_json::json!(true))
+                .unwrap();
+        }
+        let restored = SettingsStore::open(path.clone());
+        assert_eq!(
+            restored.get("activeSubscriptionId").unwrap(),
+            Some(serde_json::json!("second"))
+        );
+        assert_eq!(
+            restored.get("airport.prefs.migrated").unwrap(),
+            Some(serde_json::json!(true))
+        );
+        restored
+            .set("activeSubscriptionId", serde_json::json!(""))
+            .unwrap();
+        assert_eq!(
+            SettingsStore::open(path)
+                .get("activeSubscriptionId")
+                .unwrap(),
+            Some(serde_json::json!(""))
+        );
+    }
     #[test]
     fn ui_and_remembered_session_settings_share_the_private_file() {
         let dir = tempfile::tempdir().unwrap();

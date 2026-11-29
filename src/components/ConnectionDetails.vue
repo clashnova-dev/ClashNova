@@ -109,8 +109,8 @@
   .conn-detail-head {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 10px;
+    gap: var(--space-10);
+    margin-bottom: var(--space-10);
   }
   .conn-detail-head strong {
     min-width: 0;
@@ -118,7 +118,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: 600;
   }
   .conn-detail-head button {
@@ -130,7 +130,7 @@
     border: 0;
     background: transparent;
     color: var(--muted);
-    border-radius: 6px;
+    border-radius: var(--radius-control);
   }
   .conn-detail-head button:hover {
     color: var(--text);
@@ -140,65 +140,65 @@
     margin: 0;
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    gap: 10px 14px;
+    gap: var(--space-10) var(--space-14);
     align-items: baseline;
     overflow: auto;
     user-select: text;
-    padding: 2px 0;
+    padding: var(--space-2) 0;
   }
   .conn-detail-fields dt {
     color: var(--muted);
     white-space: nowrap;
-    font-size: 13px;
+    font-size: var(--font-body);
     line-height: 1.5;
   }
   .conn-detail-fields dd {
     margin: 0;
     overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
-    font-size: 13px;
+    font-size: var(--font-body);
     line-height: 1.5;
   }
   .conn-detail-section {
-    margin: 12px 0 8px;
+    margin: var(--space-12) 0 var(--space-8);
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
     font-weight: 600;
     line-height: 1.4;
   }
   .conn-detail-raw {
-    margin-top: 12px;
+    margin-top: var(--space-12);
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
   .conn-detail-raw summary {
     cursor: pointer;
   }
   .conn-detail-raw pre {
-    margin: 8px 0 0;
+    margin: var(--space-8) 0 0;
     max-height: 160px;
     overflow: auto;
-    padding: 8px;
-    border-radius: 6px;
+    padding: var(--space-8);
+    border-radius: var(--radius-control);
     background: var(--seg-bg);
     color: var(--text);
-    font-size: 12px;
+    font-size: var(--font-caption);
     line-height: 1.45;
     white-space: pre-wrap;
   }
   .conn-detail-foot {
     display: flex;
     justify-content: center;
-    margin-top: 16px;
+    margin-top: var(--space-16);
   }
   .conn-detail-close {
     min-height: 34px;
     padding: 7px 30px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--accent);
-    color: #fff;
-    font-size: 13px;
+    color: var(--on-accent);
+    font-size: var(--font-body);
     font-weight: 500;
   }
   .conn-detail-close:hover:not(:disabled) {

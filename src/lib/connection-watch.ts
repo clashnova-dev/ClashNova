@@ -9,9 +9,12 @@ export async function setConnectionWatch(kind: "summary" | "details", on: boolea
 }
 
 /** Keep the watch matched to this page, including while the window is in the background. */
-export function bindConnectionWatch(kind: "summary" | "details") {
+export function bindConnectionWatch(kind: "summary" | "details", reportError: (error: unknown) => void = () => {}) {
   let stopped = false;
-  const sync = () => void setConnectionWatch(kind, !stopped && !document.hidden).catch(() => {});
+  const sync = () =>
+    void setConnectionWatch(kind, !stopped && !document.hidden).catch(error => {
+      if (!stopped) reportError(error);
+    });
   return {
     start() {
       document.addEventListener("visibilitychange", sync);

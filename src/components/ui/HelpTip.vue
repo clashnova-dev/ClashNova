@@ -54,7 +54,7 @@
 <style scoped>
   .help-tip {
     display: inline-flex;
-    margin-left: 6px;
+    margin-left: var(--space-6);
     vertical-align: middle;
   }
   .help-tip-button {
@@ -77,14 +77,14 @@
     position: fixed;
     z-index: 100;
     max-width: 280px;
-    padding: 8px 11px;
-    border-radius: 10px;
+    padding: var(--space-8) 11px;
+    border-radius: var(--radius-field);
     background: var(--text);
     color: var(--bg);
-    font-size: 13px;
+    font-size: var(--font-body);
     font-weight: 400;
     line-height: 1.55;
-    box-shadow: 0 8px 22px #14243b33;
+    box-shadow: var(--shadow-popover);
     pointer-events: none;
   }
 </style>

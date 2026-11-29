@@ -56,21 +56,22 @@
     align-items: center;
   }
   :deep(.incoming-actions) {
-    margin-top: 20px;
+    margin-top: var(--space-20);
   }
   .field-label {
     display: block;
-    margin: 16px 0 7px;
+    margin: var(--space-16) 0 7px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
   .dialog-field {
+    height: var(--control-height);
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 12px;
+    gap: var(--space-8);
+    padding: 0 var(--space-12);
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: var(--radius-field);
     background: var(--bg);
   }
   .dialog-field:focus-within {
@@ -86,13 +87,14 @@
     flex: 1;
     width: 0;
     min-width: 0;
-    min-height: 40px;
+    height: 100%;
+    min-height: 0;
     padding: 0;
     border: 0;
     outline: 0;
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--font-body);
   }
 </style>

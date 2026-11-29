@@ -5,7 +5,7 @@
   min-height: 0;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--bg);
   overflow: hidden;
 }
@@ -13,21 +13,21 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px;
+  gap: var(--space-10);
+  padding: var(--space-12);
   border-bottom: 1px solid var(--line);
 }
 .log-search {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-8);
   flex: 1 1 300px;
   max-width: 460px;
   min-width: 220px;
-  height: 34px;
-  padding: 0 7px 0 10px;
+  height: var(--control-height);
+  padding: 0 7px 0 var(--space-10);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-field);
   color: var(--muted);
   background: var(--bg);
 }
@@ -40,7 +40,7 @@
 .log-search-modes {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: var(--space-1);
   flex: none;
   padding-inline-start: 4px;
   border-inline-start: 1px solid var(--line);
@@ -50,7 +50,7 @@
   height: 26px;
   min-height: 26px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
 }
 .log-search-modes button.selected {
   background: var(--selected);
@@ -64,7 +64,7 @@
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--font-body);
   padding: 0;
   caret-color: var(--accent-text);
 }
@@ -76,22 +76,22 @@
 }
 .log-filters {
   display: flex;
-  gap: 8px;
+  gap: var(--space-8);
   margin-inline-start: auto;
 }
 .log-filters :deep(.select-menu) {
   min-width: 110px;
 }
 .log-filters :deep(.select-trigger) {
-  height: 34px;
-  min-height: 34px;
-  border-radius: 8px;
-  font-size: 13px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  border-radius: var(--radius-field);
+  font-size: var(--font-body);
 }
 .log-actions {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-3);
   margin-inline-start: auto;
 }
 .log-actions button,
@@ -100,12 +100,12 @@
 .log-detail-head button {
   height: 32px;
   min-height: 32px;
-  padding: 0 8px;
+  padding: 0 var(--space-8);
   border: 0;
   background: transparent;
   color: var(--muted);
-  border-radius: 6px;
-  gap: 5px;
+  border-radius: var(--radius-control);
+  gap: var(--space-5);
 }
 .log-actions button:hover:not(:disabled),
 .log-follow button:hover:not(:disabled) {
@@ -121,7 +121,7 @@
   height: 17px;
   width: 1px;
   background: var(--line);
-  margin: 0 4px;
+  margin: 0 var(--space-4);
 }
 .log-table {
   width: 100%;
@@ -131,20 +131,20 @@
 .log-row {
   display: grid;
   grid-template-columns: 190px 64px minmax(var(--log-message-width), 1fr) 88px;
-  gap: 10px;
+  gap: var(--space-10);
   align-items: center;
-  padding-inline: 14px;
+  padding-inline: var(--space-14);
 }
 .log-columns {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 34px;
-  min-height: 34px;
+  height: var(--control-height);
+  min-height: var(--control-height);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-caption);
 }
 .log-body {
   flex: 1;
@@ -186,17 +186,17 @@
 }
 .log-row time {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .log-level {
-  font-size: 11px;
+  font-size: var(--font-caption);
   font-weight: 650;
 }
 .log-source {
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -226,25 +226,25 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--space-12);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--font-body);
   padding: 25px;
 }
 .log-empty button {
   height: 32px;
   min-height: 32px;
-  font-size: 13px;
+  font-size: var(--font-body);
 }
 .log-footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 6px 12px;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-12);
   min-height: 43px;
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--font-caption);
   color: var(--muted);
 }
 .log-state,
@@ -271,10 +271,10 @@
 }
 .log-follow {
   margin-inline-start: auto;
-  gap: 3px;
+  gap: var(--space-3);
 }
 .log-follow button {
-  font-size: 12px;
+  font-size: var(--font-caption);
 }
 .log-feedback {
   overflow: hidden;
@@ -284,11 +284,11 @@
 .log-read-error {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-10);
   background: var(--danger-bg);
   color: var(--danger);
-  padding: 8px 12px;
-  font-size: 12px;
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--font-caption);
 }
 .log-read-error span {
   flex: 1;
@@ -298,8 +298,8 @@
 .log-read-error button {
   height: 28px;
   min-height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 var(--space-10);
+  font-size: var(--font-caption);
 }
 .log-detail {
   position: fixed;
@@ -308,9 +308,9 @@
   width: min(680px, calc(100vw - 48px));
   max-height: calc(100vh - 70px);
   overflow: auto;
-  padding: 18px;
+  padding: var(--space-18);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   background: var(--bg);
   color: var(--text);
   box-shadow: var(--shadow-hover);
@@ -324,12 +324,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-10);
 }
 .log-detail-meta {
   justify-content: flex-start;
-  margin-top: 8px;
-  font-size: 12px;
+  margin-top: var(--space-8);
+  font-size: var(--font-caption);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -338,7 +338,7 @@
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  margin: 16px 0;
+  margin: var(--space-16) 0;
   font:
     13px/1.7 ui-monospace,
     SFMono-Regular,
@@ -349,19 +349,19 @@
   user-select: text;
 }
 .log-detail-foot {
-  padding-top: 12px;
+  padding-top: var(--space-12);
   border-top: 1px solid var(--line);
 }
 .log-detail-foot small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--font-caption);
 }
 .log-detail-foot button {
   height: 32px;
   min-height: 32px;
-  padding: 0 10px;
-  font-size: 12px;
-  gap: 6px;
+  padding: 0 var(--space-10);
+  font-size: var(--font-caption);
+  gap: var(--space-6);
   flex: none;
 }
 @media (max-width: 950px) {
@@ -373,7 +373,7 @@
     margin-inline-start: auto;
   }
   .log-toolbar {
-    gap: 8px;
+    gap: var(--space-8);
   }
   .log-filters :deep(.select-menu) {
     min-width: 100px;

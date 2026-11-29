@@ -10,8 +10,8 @@ function legacy(value: unknown = old): SettingStore {
 function file(value: unknown) {
   let contents = JSON.stringify(value), writes = 0;
   return {
-    async loadSubscriptions() { return contents; },
-    async saveSubscriptions(data: string) { contents = data; writes++; },
+    async load() { return contents; },
+    async save(data: string) { contents = data; writes++; },
     get writes() { return writes; },
   };
 }
@@ -44,25 +44,25 @@ test('the stale shadow is cleared only after a verified dedicated copy exists', 
   const files = file(null);
   await loadExternalSubscriptions(files, store);
   assert.equal(shadow, null);
-  assert.deepEqual(JSON.parse(await files.loadSubscriptions()), old);
+  assert.deepEqual(JSON.parse(await files.load()), old);
   shadow = old;
-  const broken = { async loadSubscriptions() { return 'null'; }, async saveSubscriptions() {} };
+  const broken = { async load() { return 'null'; }, async save() {} };
   await assert.rejects(loadExternalSubscriptions(broken, store), /preferencesNotSaved/);
   assert.deepEqual(shadow, old);
 });
 test('failed migration preserves the only old copy and reports failure', async () => {
-  const files = { async loadSubscriptions() { return 'null'; }, async saveSubscriptions() { throw new Error('disk full'); } };
+  const files = { async load() { return 'null'; }, async save() { throw new Error('disk full'); } };
   await assert.rejects(loadExternalSubscriptions(files, legacy()), /disk full/);
   assert.deepEqual(await legacy().get('subscriptions'), old);
-  const unreadable = { ...files, async saveSubscriptions() {} };
+  const unreadable = { ...files, async save() {} };
   await assert.rejects(loadExternalSubscriptions(unreadable, legacy()), /preferencesNotSaved/);
 });
 test('read errors or malformed dedicated data never fall back to a stale mirror', async () => {
   for (const data of ['broken', '{}', '"wrong type"']) {
-    const files = { async loadSubscriptions() { return data; }, async saveSubscriptions() { throw new Error('must not overwrite'); } };
+    const files = { async load() { return data; }, async save() { throw new Error('must not overwrite'); } };
     await assert.rejects(loadExternalSubscriptions(files, legacy()));
   }
-  const files = { async loadSubscriptions(): Promise<string> { throw new Error('read denied'); }, async saveSubscriptions() {} };
+  const files = { async load(): Promise<string> { throw new Error('read denied'); }, async save() {} };
   await assert.rejects(loadExternalSubscriptions(files, legacy()), /read denied/);
 });
 test('missing files cannot overwrite unreadable or invalid legacy data with defaults', async () => {
@@ -73,4 +73,19 @@ test('missing files cannot overwrite unreadable or invalid legacy data with defa
   assert.equal(files.writes, 0);
   assert.deepEqual(await loadExternalSubscriptions(files, legacy(null)), []);
   assert.equal(files.writes, 0);
+});
+
+test('启用第二个订阅后重启恢复原生选择，不受旧缓存第一项影响', async () => {
+  const { loadActiveSubscription, saveActiveSubscription } = await import('../src/lib/subscriptions-store.ts');
+  const data = new Map<string, unknown>();
+  const store: SettingStore = { async get(key) { return data.get(key); }, async set(key, value) { data.set(key, value); }, async save() {} };
+  await saveActiveSubscription(store, 'second');
+  assert.equal(await loadActiveSubscription(store, '{"activeExternalId":"first"}', 'first'), 'second');
+  await saveActiveSubscription(store, '');
+  assert.equal(await loadActiveSubscription(store, '{"activeExternalId":"first"}', 'first'), '');
+  data.clear();
+  assert.equal(await loadActiveSubscription(store, '{"activeExternalId":"second"}', 'first'), 'second');
+  assert.equal(await loadActiveSubscription(store, null, ''), null);
+  const broken = { ...store, async get() { throw new Error('read failed'); } };
+  await assert.rejects(loadActiveSubscription(broken, null, 'first'), /read failed/);
 });

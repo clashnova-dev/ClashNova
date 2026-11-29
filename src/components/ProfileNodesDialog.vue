@@ -134,7 +134,7 @@
     min-height: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 18px;
+    gap: var(--space-18);
   }
   .nodes-add {
     display: flex;
@@ -145,9 +145,9 @@
     flex: 1;
     min-height: 160px;
     resize: none;
-    padding: 12px 14px;
+    padding: var(--space-12) var(--space-14);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-field);
     background: var(--bg);
     color: var(--text);
     font:
@@ -160,8 +160,8 @@
     scrollbar-color: var(--scrollbar) transparent;
   }
   .nodes-add .hint {
-    margin: 10px 0 0;
-    font-size: 12px;
+    margin: var(--space-10) 0 0;
+    font-size: var(--font-caption);
   }
   .nodes-list-wrap {
     display: flex;
@@ -171,31 +171,32 @@
   .nodes-filter {
     flex: none;
     width: 100%;
-    min-height: 38px;
-    padding: 8px 12px;
+    height: var(--control-height);
+    min-height: var(--control-height);
+    padding: 0 var(--space-12);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-field);
     background: var(--bg);
     color: var(--text);
-    font-size: 14px;
+    font-size: var(--font-body);
   }
   .nodes-list {
     flex: 1;
     min-height: 0;
-    margin-top: 10px;
+    margin-top: var(--space-10);
     overflow: auto;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-8);
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar) transparent;
   }
   .node-row {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
+    gap: var(--space-12);
+    padding: var(--space-10) var(--space-12);
+    border-radius: var(--radius-field);
     background: var(--surface);
   }
   .node-meta {
@@ -203,10 +204,10 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-8);
   }
   .node-name {
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -214,11 +215,11 @@
   }
   .node-type {
     flex: none;
-    padding: 1px 7px;
+    padding: var(--space-1) 7px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--font-caption);
   }
   .node-del {
     flex: none;
@@ -232,19 +233,19 @@
     background: var(--danger-bg);
   }
   .nodes-empty {
-    margin: 24px 0;
+    margin: var(--space-24) 0;
     text-align: center;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
   }
   .nodes-error {
     flex: none;
-    margin: 12px 0 0;
+    margin: var(--space-12) 0 0;
   }
   .nodes-count {
     margin-right: auto;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
   }
   @media (max-width: 680px) {
     .nodes-body {

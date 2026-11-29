@@ -6,24 +6,24 @@
   display: block;
   width: 220px;
   height: 220px;
-  margin: 4px auto 0;
-  padding: 12px;
+  margin: var(--space-4) auto 0;
+  padding: var(--space-12);
   box-sizing: content-box;
-  background: #fff;
+  background: var(--on-accent);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-field);
   shape-rendering: crispEdges;
 }
 .qr-code path {
-  fill: #1c2533;
+  fill: var(--text);
 }
 .qr-name {
-  margin: 12px 0 0;
+  margin: var(--space-12) 0 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--font-body);
 }
 .ctx-backdrop {
   position: fixed;
@@ -34,11 +34,11 @@
   position: fixed;
   min-width: 184px;
   margin: 0;
-  padding: 6px;
+  padding: var(--space-6);
   list-style: none;
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-field);
   box-shadow: var(--shadow-hover);
 }
 .ctx-menu li {
@@ -48,13 +48,13 @@
   display: block;
   width: 100%;
   text-align: left;
-  padding: 8px 12px;
+  padding: var(--space-8) var(--space-12);
   min-height: 34px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--font-body);
 }
 .ctx-menu button:hover:not(:disabled) {
   background: var(--hover);

@@ -1,6 +1,8 @@
 mod app_icons;
 mod app_policies;
 mod conversion;
+mod subscription_sources;
+mod provider_cache;
 mod external_url;
 mod startup;
 mod subscription_url;
@@ -541,83 +543,120 @@ async fn fetch_subscription(url: String) -> Result<String, String> {
 
 #[tauri::command]
 async fn fetch_subscription_details(url: String) -> Result<SubscriptionDownload, String> {
-    blocking(move || {
-        let parsed = subscription_url::validate(&url)?;
-        let origin = parsed.clone();
-        let client = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(15))
-            .redirect(reqwest::redirect::Policy::custom(move |attempt| {
-                let url = attempt.url();
-                // These reasons are not keys: reqwest reports a refused redirect only as
-                // "error following redirect", so they show up in debug output, never in the UI.
-                if attempt.previous().len() >= 3 {
-                    attempt.error("too many subscription redirects")
-                } else if subscription_url::redirect_allowed(&origin, url) {
-                    attempt.follow()
-                } else {
-                    attempt.error("subscription redirected to an insecure address")
-                }
-            }))
-            .build()
-            .map_err(|err| err.to_string())?;
-        let user_agent = if parsed
+    blocking(move || download_subscription(url, reqwest::header::HeaderMap::new(), false)).await
+}
+
+fn download_subscription(
+    url: String,
+    headers: reqwest::header::HeaderMap,
+    provider: bool,
+) -> Result<SubscriptionDownload, String> {
+    let parsed = if provider {
+        subscription_url::validate_provider(&url)?
+    } else {
+        subscription_url::validate(&url)?
+    };
+    let origin = parsed.clone();
+    let custom_headers = !headers.is_empty();
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::custom(move |attempt| {
+            let url = attempt.url();
+            // These reasons are not keys: reqwest reports a refused redirect only as
+            // "error following redirect", so they show up in debug output, never in the UI.
+            if attempt.previous().len() >= 3 {
+                attempt.error("too many subscription redirects")
+            } else if (subscription_url::redirect_allowed(&origin, url)
+                || (provider && origin.scheme() == "http" && origin.origin() == url.origin()))
+                && (!custom_headers || origin.origin() == url.origin())
+            {
+                attempt.follow()
+            } else {
+                attempt.error("subscription redirected to an insecure address")
+            }
+        }))
+        .build()
+        .map_err(|err| err.to_string())?;
+    let user_agent = if provider
+        || parsed
             .query_pairs()
             .any(|(key, value)| key == "clash" && value == "1")
-        {
-            "clash.meta"
-        } else {
-            "Airport/0.1.0 sing-box"
-        };
-        let mut response = client
-            .get(parsed)
-            .header("User-Agent", user_agent)
-            .send()
-            .map_err(|err| {
-                msg(
-                    "native.subscriptionFetchFailed",
-                    &[("error", text(err.without_url()))],
-                )
-            })?;
-        if response.status() == reqwest::StatusCode::FORBIDDEN {
-            return Err("native.subscriptionForbidden".into());
-        }
-        if !response.status().is_success() {
-            return Err(msg(
-                "native.subscriptionHttpStatus",
-                &[("status", text(response.status()))],
-            ));
-        }
-        let final_url = response.url();
-        let final_local = final_url
-            .host_str()
-            .is_some_and(|host| host == "127.0.0.1" || host == "localhost");
-        if final_url.scheme() != "https" && !(final_url.scheme() == "http" && final_local) {
-            return Err("native.subscriptionRedirectInsecure".into());
-        }
-        let userinfo = response
-            .headers()
-            .get("subscription-userinfo")
-            .or_else(|| {
-                response
-                    .headers()
-                    .iter()
-                    .find(|(key, _)| key.as_str().ends_with("-subscription-userinfo"))
-                    .map(|(_, value)| value)
-            })
-            .and_then(|value| value.to_str().ok())
-            .filter(|value| value.len() <= 4096)
-            .map(str::to_owned);
-        let mut bytes = Vec::new();
-        response
-            .by_ref()
-            .take(2 * 1024 * 1024 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|err| err.to_string())?;
-        if bytes.len() > 2 * 1024 * 1024 {
-            return Err("error.subscriptionTooLarge".into());
-        }
-        let raw = String::from_utf8(bytes).map_err(|_| "native.subscriptionNotUtf8".to_string())?;
-        Ok(SubscriptionDownload { raw, userinfo })
+    {
+        "clash.meta"
+    } else {
+        "Airport/0.1.0 sing-box"
+    };
+    let mut response = client
+        .get(parsed)
+        .header("User-Agent", user_agent)
+        .headers(headers)
+        .send()
+        .map_err(|err| {
+            msg(
+                "native.subscriptionFetchFailed",
+                &[("error", text(err.without_url()))],
+            )
+        })?;
+    if response.status() == reqwest::StatusCode::FORBIDDEN {
+        return Err("native.subscriptionForbidden".into());
+    }
+    if !response.status().is_success() {
+        return Err(msg(
+            "native.subscriptionHttpStatus",
+            &[("status", text(response.status()))],
+        ));
+    }
+    let final_url = response.url();
+    let final_local = final_url
+        .host_str()
+        .is_some_and(|host| host == "127.0.0.1" || host == "localhost");
+    if final_url.scheme() != "https" && !(final_url.scheme() == "http" && (final_local || provider))
+    {
+        return Err("native.subscriptionRedirectInsecure".into());
+    }
+    let userinfo = response
+        .headers()
+        .get("subscription-userinfo")
+        .or_else(|| {
+            response
+                .headers()
+                .iter()
+                .find(|(key, _)| key.as_str().ends_with("-subscription-userinfo"))
+                .map(|(_, value)| value)
+        })
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| value.len() <= 4096)
+        .map(str::to_owned);
+    let mut bytes = Vec::new();
+    response
+        .by_ref()
+        .take(2 * 1024 * 1024 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|err| err.to_string())?;
+    if bytes.len() > 2 * 1024 * 1024 {
+        return Err("error.subscriptionTooLarge".into());
+    }
+    let raw = String::from_utf8(bytes).map_err(|_| "native.subscriptionNotUtf8".to_string())?;
+    Ok(SubscriptionDownload { raw, userinfo })
+}
+
+#[tauri::command]
+async fn fetch_provider(
+    app: AppHandle,
+    url: String,
+    headers: std::collections::BTreeMap<String, String>,
+    max_age: u64,
+    force: bool,
+) -> Result<String, String> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| e.to_string())?
+        .join("subscription-providers");
+    blocking(move || {
+        provider_cache::fetch(&dir, &url, &headers, max_age, force, |headers| {
+            download_subscription(url.clone(), headers, true).map(|result| result.raw)
+        })
     })
     .await
 }
@@ -716,18 +755,8 @@ fn load_subscriptions(app: AppHandle) -> Result<String, String> {
 
 #[tauri::command]
 fn save_subscriptions(app: AppHandle, data: String) -> Result<(), String> {
-    if data.len() > 16 * 1024 * 1024
-        || !serde_json::from_str::<serde_json::Value>(&data)
-            .map_err(|err| err.to_string())?
-            .is_array()
-    {
-        return Err("native.subscriptionListInvalid".into());
-    }
     let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
-    fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
-    let path = dir.join("subscriptions.json");
-    storage::write_private(&path, data.as_bytes())?;
-    Ok(())
+    subscription_sources::save(&dir, &data)
 }
 
 #[tauri::command]
@@ -819,6 +848,11 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
     config["log"] = serde_json::json!({"level":"info", "timestamp":false});
     let endpoint = tray_speed::Endpoint::new()?;
     endpoint.configure(&mut config);
+    if core.mode != "tun" {
+        // TUN injects its own cache after validation inside the privileged service.
+        let directory = path.parent().ok_or("native.cachePathInvalid")?;
+        airport_tun_service::rule_cache::configure(&mut config, directory);
+    }
     storage::write_private(&path, config.to_string().as_bytes())?;
     core.traffic_endpoint = Some(endpoint);
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
@@ -888,32 +922,19 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
             if let Some(app) = app {
                 emit_state(app, core);
             }
-            let deadline = Instant::now() + Duration::from_secs(5);
-            loop {
-                if let Some(status) = core
-                    .child
-                    .as_mut()
-                    .unwrap()
-                    .try_wait()
-                    .map_err(|err| err.to_string())?
-                {
-                    core.child = None;
-                    core.apply(ConnEvent::Fail)?;
-                    core.message = msg("native.coreStartFailed", &[("status", text(status))]);
-                    return Err(core.message.clone());
-                }
-                if TcpStream::connect_timeout(&addr, Duration::from_millis(50)).is_ok() {
-                    break;
-                }
-                if Instant::now() >= deadline {
-                    if let Some(mut child) = core.child.take() {
-                        let _ = terminate_child(&mut child);
+            if let Err(error) = startup::wait_for_listener(addr, startup::LISTENER_TIMEOUT, || {
+                core.child.as_mut().unwrap().try_wait()
+            }) {
+                if let Some(mut child) = core.child.take() {
+                    if let Err(stop_error) = terminate_child(&mut child) {
+                        core.push_log(stop_error);
+                        core.child = Some(child);
                     }
-                    core.apply(ConnEvent::Fail)?;
-                    core.message = "native.coreListenTimeout".into();
-                    return Err(core.message.clone());
                 }
-                thread::sleep(Duration::from_millis(20));
+                core.apply(ConnEvent::Fail)?;
+                core.message = error;
+                core.push_log(core.message.clone());
+                return Err(core.message.clone());
             }
             startup_progress(core, app, "startup.verifying", started);
             // Heartbeat while the check runs. This thread holds the core lock, so the watcher
@@ -1525,6 +1546,7 @@ pub fn run() {
             end_probe,
             fetch_subscription,
             fetch_subscription_details,
+            fetch_provider,
             convert_subscription,
             load_subscriptions,
             save_subscriptions,

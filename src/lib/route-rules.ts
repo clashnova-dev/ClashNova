@@ -47,7 +47,7 @@ export function ruleToUi(rule: unknown): UiRule | null {
   if (obj.action === "reject") policy = "reject";
   else if (obj.outbound === "direct") policy = "direct";
   else if (obj.outbound === "select") policy = "select";
-  if (!policy) return null;
+  if (!policy || (obj.action && !["route", "reject"].includes(String(obj.action)))) return null;
   // Allow only matcher + outbound/action; any other key means a complex rule, which is kept and not edited.
   const allowed = new Set([type, "outbound", "action"]);
   if (keys.some(k => !allowed.has(k))) return null;
@@ -72,4 +72,25 @@ export function validRuleValue(type: string, value: string): boolean {
     return Number.isInteger(n) && n >= 1 && n <= 65535;
   }
   return true;
+}
+
+export type RuleEntry = { raw: unknown; editable: UiRule | null };
+
+export function openRuleEntries(rules: unknown[]): RuleEntry[] {
+  return rules.map(raw => ({ raw, editable: ruleToUi(raw) }));
+}
+
+// 按原位置合并编辑，复杂规则不能后移；未修改的规则保留原始字段与标量形式。
+export function saveRuleEntries(entries: RuleEntry[], edited: UiRule[]): unknown[] {
+  const remaining = new Map(edited.map(rule => [rule.id, rule]));
+  const result: unknown[] = [];
+  for (const entry of entries) {
+    if (!entry.editable) { result.push(entry.raw); continue; }
+    const rule = remaining.get(entry.editable.id);
+    if (!rule) continue;
+    remaining.delete(rule.id);
+    result.push(rule.type === entry.editable.type && rule.value === entry.editable.value && rule.policy === entry.editable.policy
+      ? entry.raw : uiToRule(rule));
+  }
+  return [...result, ...Array.from(remaining.values(), uiToRule)];
 }

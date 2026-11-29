@@ -94,11 +94,11 @@
 <style scoped>
   .tun-service-actions {
     display: flex;
-    gap: 8px;
+    gap: var(--space-8);
     flex-shrink: 0;
   }
   .tun-service-row {
     align-items: center;
-    gap: 20px;
+    gap: var(--space-20);
   }
 </style>

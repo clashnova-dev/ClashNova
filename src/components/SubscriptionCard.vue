@@ -18,16 +18,11 @@
       <div>
         <span>{{ t("subscriptions.usedTraffic") }}</span><strong>{{ usageLabel }}</strong>
       </div>
-      <div
-        class="subscription-meter"
-        role="progressbar"
-        :aria-label="t('common.trafficUsage')"
-        :aria-valuenow="percent ?? 0"
-        aria-valuemin="0"
-        aria-valuemax="100"
-      >
-        <span v-if="percent !== undefined" :style="{ width: percent + '%' }" :class="{ exhausted: percent >= 100 }" />
-      </div>
+      <ProgressBar
+        :value="percent ?? 0"
+        :label="t('common.trafficUsage')"
+        :tone="percent !== undefined && percent >= 100 ? 'danger' : 'normal'"
+      />
     </div>
     <dl class="sub-meta">
       <div>
@@ -43,6 +38,7 @@
   </article>
 </template>
 <script setup lang="ts">
+  import ProgressBar from "./ui/ProgressBar.vue";
   import { computed } from "vue";
   import { Link, Send } from "@lucide/vue";
   import { translator, type Locale } from "../i18n";
@@ -103,13 +99,13 @@
   .subscription-card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: var(--space-10);
     min-width: 0;
     min-height: 190px;
     height: 100%;
-    padding: 14px;
+    padding: var(--space-14);
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: var(--radius-card);
     background: var(--bg);
     box-shadow: var(--shadow-card);
   }
@@ -120,7 +116,7 @@
   header {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-10);
   }
   .sub-icon {
     flex: none;
@@ -128,7 +124,7 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    border-radius: 10px;
+    border-radius: var(--radius-field);
     background: var(--pill-bg);
     color: var(--pill-text);
   }
@@ -145,7 +141,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 16px;
+    font-size: var(--font-title);
     line-height: 1.35;
     font-weight: 650;
     color: var(--text);
@@ -155,7 +151,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: var(--font-body);
     line-height: 16px;
     color: var(--muted);
   }
@@ -164,49 +160,33 @@
     align-items: baseline;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 4px 10px;
+    gap: var(--space-4) var(--space-10);
   }
   .sub-usage span {
-    font-size: 14px;
+    font-size: var(--font-body);
     color: var(--muted);
   }
   .sub-usage strong {
-    font-size: 15px;
+    font-size: var(--font-body);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-  }
-  .subscription-meter {
-    height: 6px;
-    margin-top: 6px;
-    overflow: hidden;
-    border-radius: 8px;
-    background: var(--line);
-  }
-  .subscription-meter > span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
-  }
-  .subscription-meter > .exhausted {
-    background: var(--danger);
   }
   .sub-meta {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px 10px;
+    gap: var(--space-4) var(--space-10);
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-body);
   }
   dt {
     color: var(--muted);
   }
   dd {
-    margin: 2px 0 0;
+    margin: var(--space-2) 0 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: var(--font-body);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -218,9 +198,9 @@
   }
   footer :deep(button) {
     min-height: 36px;
-    padding: 4px 12px;
-    border-radius: 9px;
-    font-size: 14px;
+    padding: var(--space-4) var(--space-12);
+    border-radius: var(--radius-field);
+    font-size: var(--font-body);
   }
   footer :deep(.icon-button) {
     width: 36px;

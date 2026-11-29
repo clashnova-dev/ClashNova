@@ -120,20 +120,20 @@
   }
   .gauge-tick {
     fill: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
     font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .gauge-value {
     fill: var(--text);
-    font-size: 40px;
+    font-size: var(--font-metric);
     font-weight: 650;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.01em;
   }
   .gauge-unit {
     fill: var(--muted);
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: 500;
   }
   @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,176 @@
+syntax = "proto3";
+
+package airport.nodelink.v1;
+
+option go_package = "airport.dev/nodelink/nodelinkpb;nodelinkpb";
+
+// node_link 是节点 agent 与控制面之间持久 WS 长连的信封协议（#6/#7 重构）。
+// 设计见 docs/operations/节点控制面协议重构设计.md。
+//
+// 信封照搬 simple-im 的 Packet 形态（command 整数 + request_id + 可选 typed
+// payload），而非 protobuf oneof：command 整数空间对版本错配容忍——旧端收到不认识
+// 的 command 回 ERROR 而非断连，便于灰度逐帧迁移。
+
+// Frame 是长连上每一帧的统一信封。command 决定 payload 的具体消息类型。
+message Frame {
+  Command command = 1;
+  // request_id 是 agent 侧幂等键，服务端在响应/ERROR 里原样回带。
+  string request_id = 2;
+  // seq 是会话内递增序号，由服务端分配，用于 ACK 与排序。
+  uint64 seq = 3;
+  // ts_ms 是发送方毫秒时间戳。
+  int64 ts_ms = 4;
+  // payload 是 command 对应的 proto 消息序列化字节。
+  bytes payload = 5;
+}
+
+// Command 采用分段整数编号（见设计文档 3.1）。阶段 1 只用到 10xx 连接/心跳段，
+// 其余命令先占号、留待后续阶段实现，保证线缆编号稳定、可逐帧灰度。
+enum Command {
+  COMMAND_UNSPECIFIED = 0;
+
+  // 10xx 连接 / 鉴权 / 心跳
+  HELLO = 1000;
+  HELLO_ACK = 1001;
+  HEARTBEAT = 1002;
+  HEARTBEAT_ACK = 1003;
+  BYE = 1004;
+
+  // 20xx 配置（阶段 2）
+  CONFIG_CHANGED = 2000;
+  GET_CONFIG = 2001;
+  CONFIG = 2002;
+
+  // 21xx TLS（阶段 2）
+  TLS_CERT_CHANGED = 2100;
+  GET_TLS_CERT = 2101;
+  TLS_CERT = 2102;
+
+  // 30xx 遥测（阶段 3）
+  METRICS = 3000;
+  LOGS = 3002;
+  LOGS_ACK = 3003;
+  TRAFFIC = 3004;
+  TRAFFIC_ACK = 3005;
+
+  // 40xx 安全（阶段 4）
+  SECURITY_BASELINE = 4000;
+  SECURITY_DDOS = 4001;
+  FIREWALL_COMMAND = 4002;
+  FIREWALL_REPORT = 4003;
+  FIREWALL_REPORT_ACK = 4004;
+
+  // 9xxx 控制
+  KICK = 9000;
+  ERROR = 9999;
+}
+
+// AgentCapabilities 是 agent 上报的内核能力，与控制面 nodeplane.AgentCapabilities 同字段。
+message AgentCapabilities {
+  // core 是内核类型（目前只有 sing-box）。
+  string core = 1;
+  // speed_limit 表示内核是否带按用户限速服务。
+  bool speed_limit = 2;
+}
+
+// Hello 是 agent 开连后的首帧（command=HELLO）。
+// 身份只认 bearer（node_agent.token_hash 的原文），永不信任帧内其它字段。
+message Hello {
+  string bearer = 1;
+  string agent_version = 2;
+  AgentCapabilities capabilities = 3;
+  // applied_config_version 是 agent 当前已应用的配置版本，供服务端判断是否要推变更。
+  uint64 applied_config_version = 4;
+  // client_nonce 供可选的 HMAC 防重放挑战，首版可空。
+  string client_nonce = 5;
+}
+
+// HelloAck 在鉴权成功后由服务端回带（command=HELLO_ACK）。
+message HelloAck {
+  string node_id = 1;
+  int64 server_ts_ms = 2;
+  // heartbeat_interval_sec / idle_timeout_sec 告知期望心跳节拍与服务端空闲超时。
+  uint32 heartbeat_interval_sec = 3;
+  uint32 idle_timeout_sec = 4;
+  // server_nonce 供可选的 HMAC 挑战，首版可空。
+  string server_nonce = 5;
+}
+
+// Heartbeat 是 agent 周期性上报（command=HEARTBEAT），驱动实时 presence 与在线判定。
+message Heartbeat {
+  string agent_version = 1;
+  uint64 config_version = 2;
+  string config_error = 3;
+  AgentCapabilities capabilities = 4;
+}
+
+// HeartbeatAck 由服务端回带（command=HEARTBEAT_ACK）。
+message HeartbeatAck {
+  int64 server_ts_ms = 1;
+}
+
+// Bye 是优雅下线（command=BYE），任一端都可发。
+message Bye {
+  string reason = 1;
+}
+
+// Error 回带触发帧的 request_id 与 apperr 错误码（command=ERROR）。
+message Error {
+  string request_id = 1;
+  string code = 2;
+  string message = 3;
+}
+
+// ConfigChanged 是服务端→agent 的配置变更推送（command=CONFIG_CHANGED），替代 /config/wait
+// 长轮询。它**只是提示**：version 为建议值（可为 0=未指定），agent 收到后仍走既有的带 HMAC 验签
+// 与新鲜度证明的 HTTP 配置拉取，不信任本帧的任何内容。推送丢失只退回 agent 的定时轮询。
+message ConfigChanged {
+  uint64 version = 1;
+}
+
+// Metric 是 agent 周期性上报的节点指标（command=METRICS，A→S）。
+// 与 HTTP /metrics 一样是 best-effort、无需 ACK：丢失由下一拍（10s）覆盖。
+// optional 标量用于区分「未采集到」与「值为 0」。
+message Metric {
+  string id = 1;
+  int64 at_unix_ms = 2;
+  optional double cpu_percent = 3;
+  optional double memory_percent = 4;
+  optional double rx_bytes_per_second = 5;
+  optional double tx_bytes_per_second = 6;
+  optional int32 connections = 7;
+  bool core_ready = 8;
+}
+
+// LogItem 是一条节点运行日志。
+message LogItem {
+  string event_id = 1;
+  int64 at_unix_ms = 2;
+  string source = 3;
+  string level = 4;
+  string message = 5;
+}
+
+// Logs 是一批节点运行日志（command=LOGS，A→S）。服务端按 (node_id, event_id) 去重，
+// 处理后回 LOGS_ACK；agent 收到 ACK 才清本地缓冲（与 HTTP 侧「成功才清」语义一致，
+// 重发由去重兜底）。
+message Logs {
+  repeated LogItem items = 1;
+}
+
+// LogsAck 确认一批日志已处理（command=LOGS_ACK，回带触发帧的 request_id）。
+message LogsAck {
+  bool ok = 1;
+}
+
+// SecurityReport 承载安全上行的 payload（command=SECURITY_BASELINE / SECURITY_DDOS /
+// FIREWALL_REPORT）。payload 原样复用 HTTP 的 JSON 契约：安全数据字段多、含 raw map 与动态
+// 端口列表，用 JSON 比逐字段 proto 更稳、改字段不破线缆。command 区分类型。
+message SecurityReport {
+  bytes json = 1;
+}
+
+// FirewallReportAck 确认防火墙应用结果已记录（command=FIREWALL_REPORT_ACK，回带 request_id）。
+message FirewallReportAck {
+  bool ok = 1;
+}

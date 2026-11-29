@@ -129,13 +129,17 @@ pub fn configure(config: &mut Value, enabled: bool, settings: &TunSettings) -> R
     }
     // 若启用了 geosite:cn 直连规则集,把它也镜像进 DNS:国内域名走国内解析器拿真实地址,
     // 而非 fake-IP——否则直连出口去拨 fake 地址会失败。规则集定义由前端注入 route.rule_set。
-    if config["route"]["rule_set"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|set| set["tag"] == "geosite-cn")
-    {
-        dns_rules.push(json!({"rule_set":["geosite-cn"],"server":LOCAL_TAG}));
+    let china_sets: Vec<Value> = config["route"]["rule_set"]
+        .as_array().into_iter().flatten()
+        .filter(|set| set["url"].as_str().is_some_and(|url| url.ends_with("/geosite-cn.srs")))
+        .filter(|set| config["route"]["rules"].as_array().into_iter().flatten().any(|rule| {
+            rule["outbound"] == "direct" && (rule["rule_set"] == set["tag"]
+                || rule["rule_set"].as_array().is_some_and(|tags| tags.contains(&set["tag"])))
+        }))
+        .map(|set| set["tag"].clone()).collect();
+    // 合并订阅后内置标签可能改名；DNS 必须跟随实际直连引用，全局模式不注入。
+    if !china_sets.is_empty() {
+        dns_rules.push(json!({"rule_set":china_sets,"server":LOCAL_TAG}));
     }
     let dns_final = if settings.dns_mode == "remote" {
         servers.push(remote_dns_server(&settings.dns_remote, &outbound));
@@ -223,6 +227,23 @@ fn remote_dns_server(preset: &str, detour: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dns_follows_renamed_china_rule_set_only_when_direct_rule_is_active() {
+        let mut config = json!({"inbounds":[{"type":"mixed"}],"route":{
+            "final":"select", "rule_set":[
+                {"type":"inline","tag":"geosite-cn","rules":[]},
+                {"type":"remote","tag":"geosite-cn-1","format":"binary",
+                 "url":"https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs"}
+            ], "rules":[{"rule_set":["geosite-cn-1"],"outbound":"direct"}]
+        }});
+        configure(&mut config, true, &TunSettings::default()).unwrap();
+        assert!(config["dns"]["rules"].as_array().unwrap().iter()
+            .any(|rule| rule["rule_set"] == json!(["geosite-cn-1"])));
+        config["route"]["rules"] = json!([]);
+        configure(&mut config, true, &TunSettings::default()).unwrap();
+        assert!(config["dns"]["rules"].as_array().unwrap().iter()
+            .all(|rule| rule.get("rule_set").is_none()));
+    }
     #[test]
     fn owns_tun_dns_and_prevents_routing_loop() {
         let mut config = json!({"inbounds":[{"type":"mixed"},{"type":"tun","interface_name":"untrusted"}],"route":{"final":"select","rules":[{"ip_is_private":true,"outbound":"direct"}]}});

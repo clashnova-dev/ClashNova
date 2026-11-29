@@ -12,7 +12,7 @@
   let alive = true;
   onMounted(async () => {
     try {
-      const settings = await (await bridge()).lanGetSettings();
+      const settings = await (await bridge()).lan.getSettings();
       if (alive) directory.value = settings.defaultSaveDir;
     } catch (error) {
       if (alive)
@@ -31,7 +31,7 @@
     if (choosing.value || loading.value) return;
     choosing.value = true;
     try {
-      const selected = await (await bridge()).lanPickSaveDirectory();
+      const selected = await (await bridge()).lan.pickSaveDirectory();
       if (alive && selected) {
         directory.value = selected;
         void notifications.show({
@@ -67,18 +67,18 @@
 </template>
 <style scoped>
   .lan-storage-card h2 {
-    margin: 0 0 6px;
-    font-size: 14px;
+    margin: 0 0 var(--space-6);
+    font-size: var(--font-body);
     line-height: 22px;
     font-weight: 650;
     color: var(--strong);
   }
   .storage-setting {
     min-height: 58px;
-    gap: 16px;
-    padding: 12px 0;
+    gap: var(--space-16);
+    padding: var(--space-12) 0;
     border-top: 0;
-    font-size: 14px;
+    font-size: var(--font-body);
   }
   .storage-setting > span {
     font-weight: 500;
@@ -87,7 +87,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 12px;
+    gap: var(--space-12);
     min-width: 0;
     max-width: 65%;
   }
@@ -97,7 +97,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
     user-select: text;
     -webkit-user-select: text;
   }
@@ -105,8 +105,8 @@
     flex: none;
     height: 34px;
     min-height: 34px;
-    padding: 0 12px;
-    font-size: 13px;
+    padding: 0 var(--space-12);
+    font-size: var(--font-body);
   }
   @media (max-width: 839px) {
     .storage-setting {

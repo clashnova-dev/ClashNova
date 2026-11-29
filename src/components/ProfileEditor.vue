@@ -1,13 +1,13 @@
 <script setup lang="ts">
-  // "Edit file" dialog: edits the raw content of a local subscription (sing-box JSON). It's prettified
-  // on open for readability and normalized/validated via saveExternalEdit on save; if the subscription is
-  // currently in use, saving refreshes its nodes and re-applies the config.
+  // 编辑本地源文件；打开时不格式化，避免无操作保存改变原始文本。
+  // 保存时由订阅 store 校验并生成运行配置，源文件与运行配置分别持久化。
   import { nextTick, ref } from "vue";
   import { Braces, ClipboardPaste, Maximize2, Minimize2 } from "@lucide/vue";
   import { useApp } from "../composables/useApp";
   import BaseDialog from "./BaseDialog.vue";
   import BaseButton from "./ui/BaseButton.vue";
   import CodeEditor from "./CodeEditor.vue";
+  import type { ExternalProfile } from "../types/subscription";
   import { prettyJson } from "../lib/json-highlight";
 
   const { t, tx, saveExternalEdit } = useApp();
@@ -15,17 +15,15 @@
   const editor = ref<InstanceType<typeof CodeEditor> | null>(null);
   const id = ref("");
   const name = ref("");
-  const remote = ref(false);
   const draft = ref("");
   const error = ref("");
   const busy = ref(false);
   const expanded = ref(false);
 
-  function open(profile: { id: string; name: string; url: string; raw: string }) {
+  function open(profile: ExternalProfile) {
     id.value = profile.id;
     name.value = profile.name;
-    remote.value = profile.url.trim().length > 0;
-    draft.value = prettyJson(profile.raw);
+    draft.value = profile.sourceRaw ?? "";
     error.value = "";
     expanded.value = false;
     base.value?.open();
@@ -68,13 +66,11 @@
   <BaseDialog
     ref="base"
     size="md"
+    placement="drawer"
     :expanded="expanded"
     :title="t('subscriptions.editNamed', { name })"
     @close="error = ''"
   >
-    <p class="editor-hint">
-      {{ remote ? t("subscriptions.editRemoteHint", { name }) : t("subscriptions.editHint", { name }) }}
-    </p>
     <CodeEditor ref="editor" v-model="draft" class="editor-body" />
     <p v-if="error" class="form-error editor-error" role="alert">{{ tx(error) }}</p>
     <template #footer>
@@ -115,24 +111,17 @@
 </template>
 
 <style lang="scss" scoped>
-  .editor-hint {
-    flex: none;
-    margin: 0 0 12px;
-    color: var(--muted);
-    font-size: 13px;
-    line-height: 1.5;
-  }
   .editor-body {
     flex: 1;
     min-height: 0;
   }
   .editor-error {
     flex: none;
-    margin: 12px 0 0;
+    margin: var(--space-12) 0 0;
   }
   .editor-tools {
     display: flex;
-    gap: 6px;
+    gap: var(--space-6);
     margin-right: auto;
   }
   .editor-tools .icon-button {

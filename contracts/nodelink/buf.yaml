@@ -1,0 +1,17 @@
+# buf 模块配置。使用 buf 自带的 protobuf 编译器生成 Go，无需系统 protoc。
+# 生成命令见 Makefile 的 proto 目标：在本目录执行 `buf generate`。
+version: v2
+modules:
+  - path: .
+lint:
+  use:
+    - STANDARD
+  # 命令枚举沿用设计文档的分段编号命名（HELLO=1000 等），不加 COMMAND_ 前缀；
+  # 这些枚举值是跨语言的线缆常量，保持与 simple-im / 设计文档一致更重要。
+  # 生成的 .pb.go 与 .proto 同目录（nodelinkpb），不按 package 路径分层，故也放开目录匹配。
+  except:
+    - ENUM_VALUE_PREFIX
+    - PACKAGE_DIRECTORY_MATCH
+breaking:
+  use:
+    - FILE

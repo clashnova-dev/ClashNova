@@ -2,18 +2,17 @@
   <section class="pnm-page">
     <div class="pnm-overview">
       <div class="pnm-topbar">
-        <div class="pnm-segment" :aria-label="t('connections.processTitle')">
-          <BaseButton :aria-pressed="view === 'apps'" :class="{ on: view === 'apps' }" @click="changeView('apps')">
-            <AppWindow :size="16" />{{ t("connections.apps") }}
-          </BaseButton>
-          <BaseButton
-            :aria-pressed="view === 'connections'"
-            :class="{ on: view === 'connections' }"
-            @click="changeView('connections')"
-          >
-            <Network :size="16" />{{ t("connections.count") }}
-          </BaseButton>
-        </div>
+        <SegmentedControl
+          class="pnm-tabs"
+          :model-value="view"
+          :label="t('connections.processTitle')"
+          :options="[
+            { value: 'apps', label: t('connections.apps') },
+            { value: 'connections', label: t('connections.count') },
+            { value: 'rules', label: t('nav.rules') },
+          ]"
+          @update:model-value="changeView($event as 'apps' | 'connections' | 'rules')"
+        />
         <dl class="pnm-stats">
           <div>
             <dt>{{ t("connections.statApps") }}</dt>
@@ -28,105 +27,101 @@
             <dd>{{ configuredCount }}</dd>
           </div>
         </dl>
-        <SelectMenu
-          v-if="view === 'apps'"
-          v-model="filter"
-          class="pnm-filter"
-          :label="t('connections.filterAll')"
-          :options="filterOptions"
-        />
-        <BaseButton
-          v-else-if="connectionApp === null"
-          class="pnm-close-all"
-          :disabled="closing || !snapshot.active.length"
-          @click="requestCloseAll"
-        >
-          <X :size="15" />{{ t("connections.closeAll") }}
-        </BaseButton>
       </div>
     </div>
-    <p v-if="error || loadError || snapshot.error" class="pnm-error" role="alert">
-      {{ tx(error || loadError || snapshot.error) }}
-    </p>
-    <p v-if="search.error" class="pnm-error" role="alert">{{ t("connections.invalidRegex") }}</p>
-    <div class="pnm-list">
-      <div class="pnm-list-head">
-        <div class="pnm-search" :class="{ invalid: search.error }">
-          <Search :size="16" /><input
+    <RulesPage v-if="view === 'rules'" />
+    <template v-else>
+      <p v-if="error || loadError || snapshot.error" class="pnm-error" role="alert">
+        {{ tx(error || loadError || snapshot.error) }}
+      </p>
+      <p v-if="search.error" class="pnm-error" role="alert">{{ t("connections.invalidRegex") }}</p>
+      <div class="pnm-list">
+        <div class="pnm-list-head">
+          <SearchField
+            class="pnm-search"
             v-model="query"
-            :aria-label="t('connections.filterConnections')"
-            :aria-invalid="search.error"
+            v-model:options="searchOptions"
+            :locale="locale"
+            :label="t('connections.filterConnections')"
             :placeholder="t('connections.searchHostProcessOrChain')"
-          /><BaseButton v-if="query" :aria-label="t('common.close')" @click="query = ''">
-            <X :size="14" />
-          </BaseButton>
-          <div class="pnm-search-modes">
+            :invalid="search.error"
+          />
+          <SelectMenu
+            v-if="view === 'apps'"
+            v-model="filter"
+            class="pnm-filter"
+            :label="t('connections.filterAll')"
+            :options="filterOptions"
+          />
+          <div v-if="view === 'connections'" class="pnm-view-tools">
             <BaseButton
-              v-for="mode in searchModes"
-              :key="mode.key"
-              :class="{ on: searchOptions[mode.key] }"
-              :aria-label="t(mode.label)"
-              :title="t(mode.label)"
-              :aria-pressed="searchOptions[mode.key]"
-              @click="searchOptions[mode.key] = !searchOptions[mode.key]"
+              v-if="connectionApp !== null"
+              class="pnm-app-scope"
+              :aria-label="`${t('connections.filterAll')} · ${connectionApp || t('connections.unknownApp')}`"
+              @click="connectionApp = null"
             >
-              <component :is="mode.icon" :size="17" />
+              <AppWindow :size="14" /><span :title="connectionApp || t('connections.unknownApp')">{{
+                connectionApp || t("connections.unknownApp")
+              }}</span
+              ><X :size="13" />
+            </BaseButton>
+            <div class="pnm-segment pnm-status">
+              <BaseButton
+                :aria-pressed="status === 'active'"
+                :class="{ on: status === 'active' }"
+                @click="status = 'active'"
+              >
+                {{ t("connections.active") }} <span>{{ scopedActive.length }}</span>
+              </BaseButton>
+              <BaseButton
+                :aria-pressed="status === 'closed'"
+                :class="{ on: status === 'closed' }"
+                @click="status = 'closed'"
+              >
+                {{ t("connections.closed") }} <span>{{ scopedClosed.length }}</span>
+              </BaseButton>
+            </div>
+            <BaseButton
+              v-if="connectionApp === null"
+              class="pnm-close-all"
+              :disabled="closing || !snapshot.active.length"
+              @click="requestCloseAll"
+            >
+              <X :size="15" />{{ t("connections.closeAll") }}
             </BaseButton>
           </div>
         </div>
-        <BaseButton
-          v-if="view === 'connections' && connectionApp !== null"
-          class="pnm-app-scope"
-          :aria-label="`${t('connections.filterAll')} · ${connectionApp || t('connections.unknownApp')}`"
-          @click="connectionApp = null"
-        >
-          <AppWindow :size="14" /><span :title="connectionApp || t('connections.unknownApp')">{{
-            connectionApp || t("connections.unknownApp")
-          }}</span
-          ><X :size="13" />
-        </BaseButton>
-        <div v-if="view === 'connections'" class="pnm-segment pnm-status">
-          <BaseButton
-            :aria-pressed="status === 'active'"
-            :class="{ on: status === 'active' }"
-            @click="status = 'active'"
-          >
-            {{ t("connections.active") }} <span>{{ scopedActive.length }}</span>
-          </BaseButton>
-          <BaseButton
-            :aria-pressed="status === 'closed'"
-            :class="{ on: status === 'closed' }"
-            @click="status = 'closed'"
-          >
-            {{ t("connections.closed") }} <span>{{ scopedClosed.length }}</span>
-          </BaseButton>
-        </div>
-        <span v-else class="pnm-list-label"
-          >{{ t("connections.appList") }} <span>{{ filteredGroups.length }}</span></span
-        >
-      </div>
-      <div class="pnm-inspector-layout" @keydown.esc.stop.prevent="closeConnection">
-        <div class="pnm-table-scroll">
-          <table v-if="view === 'apps'" class="pnm-table pnm-app-table">
-            <colgroup>
-              <col style="width: 36%" />
-              <col style="width: 12%" />
-              <col style="width: 19%" />
-              <col style="width: 19%" />
-              <col style="width: 14%" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>{{ t("connections.apps") }}</th>
-                <th class="number">{{ t("connections.count") }}</th>
-                <th class="number">{{ t("connections.downloadSpeed") }}</th>
-                <th class="number">{{ t("connections.uploadSpeed") }}</th>
-                <th class="policy-cell">{{ t("connections.policy") }}</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div class="pnm-inspector-layout" @keydown.esc.stop.prevent="closeConnection">
+          <div ref="tableViewport" class="pnm-table-scroll" tabindex="0">
+            <DataTable
+              v-if="view === 'apps'"
+              class="pnm-table pnm-app-table"
+              :columns="5"
+              :label="t('connections.appList')"
+              :before="tableRange.before"
+              :after="tableRange.after"
+              :row-count="filteredGroups.length + 1"
+            >
+              <template #columns
+                ><colgroup>
+                  <col style="width: 32%" />
+                  <col style="width: 15%" />
+                  <col style="width: 20%" />
+                  <col style="width: 18%" />
+                  <col style="width: 15%" /></colgroup
+              ></template>
+              <template #head>
+                <tr>
+                  <th>{{ t("connections.apps") }}</th>
+                  <th class="number">{{ t("connections.count") }}</th>
+                  <th class="number">{{ t("connections.downloadSpeed") }}</th>
+                  <th class="number">{{ t("connections.uploadSpeed") }}</th>
+                  <th class="policy-cell">{{ t("connections.policy") }}</th>
+                </tr>
+              </template>
+
               <tr
-                v-for="group in filteredGroups"
+                v-for="group in visibleGroups"
                 :key="group.app"
                 class="pnm-app-row"
                 @click="showAppConnections(group.app)"
@@ -149,7 +144,7 @@
                   </BaseButton>
                 </td>
                 <td class="number">{{ group.rows.length }}</td>
-                <td class="number">{{ bytes(group.downloadSpeed) }}/s</td>
+                <td class="number pnm-download">{{ bytes(group.downloadSpeed) }}/s</td>
                 <td class="number">{{ bytes(group.uploadSpeed) }}/s</td>
                 <td class="policy-cell">
                   <BaseButton
@@ -163,30 +158,38 @@
                   </BaseButton>
                 </td>
               </tr>
-            </tbody>
-          </table>
-          <table v-else class="pnm-table pnm-connection-table">
-            <colgroup>
-              <col style="width: 25%" />
-              <col style="width: 13%" />
-              <col style="width: 13%" />
-              <col style="width: 14%" />
-              <col style="width: 14%" />
-              <col style="width: 21%" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>{{ t("connections.host") }}</th>
-                <th class="number">{{ t("connections.downloaded") }}</th>
-                <th class="number">{{ t("connections.uploaded") }}</th>
-                <th class="number">{{ t("connections.downloadSpeed") }}</th>
-                <th class="number">{{ t("connections.uploadSpeed") }}</th>
-                <th>{{ t("connections.chain") }}</th>
-              </tr>
-            </thead>
-            <tbody>
+            </DataTable>
+            <DataTable
+              v-else
+              class="pnm-table pnm-connection-table"
+              :columns="6"
+              :label="t('connections.count')"
+              :before="tableRange.before"
+              :after="tableRange.after"
+              :row-count="filteredRows.length + 1"
+            >
+              <template #columns
+                ><colgroup>
+                  <col style="width: 25%" />
+                  <col style="width: 13%" />
+                  <col style="width: 13%" />
+                  <col style="width: 14%" />
+                  <col style="width: 14%" />
+                  <col style="width: 21%" /></colgroup
+              ></template>
+              <template #head>
+                <tr>
+                  <th>{{ t("connections.host") }}</th>
+                  <th class="number">{{ t("connections.downloaded") }}</th>
+                  <th class="number">{{ t("connections.uploaded") }}</th>
+                  <th class="number">{{ t("connections.downloadSpeed") }}</th>
+                  <th class="number">{{ t("connections.uploadSpeed") }}</th>
+                  <th>{{ t("connections.chain") }}</th>
+                </tr>
+              </template>
+
               <tr
-                v-for="row in filteredRows"
+                v-for="row in visibleRows"
                 :key="row.id"
                 v-memo="[row.download, row.upload, row.downloadSpeed, row.uploadSpeed, selection?.row.id === row.id]"
                 class="pnm-connection-row"
@@ -209,24 +212,24 @@
                 <td class="number">{{ bytes(status === "closed" ? 0 : row.uploadSpeed) }}/s</td>
                 <td :title="chain(row)">{{ chain(row) }}</td>
               </tr>
-            </tbody>
-          </table>
-          <div v-if="view === 'apps' ? !filteredGroups.length : !filteredRows.length" class="pnm-empty">
-            <Network :size="24" /><span>{{
-              t(
-                query
-                  ? "connections.noMatchingConnections"
-                  : snapshot.running
-                    ? status === "closed" && view === "connections"
-                      ? "connections.noClosedConnections"
-                      : "connections.noActiveConnections"
-                    : "connections.connectToSeeNetworkRequests"
-              )
-            }}</span>
+            </DataTable>
+            <div v-if="view === 'apps' ? !filteredGroups.length : !filteredRows.length" class="pnm-empty">
+              <Network :size="24" /><span>{{
+                t(
+                  query
+                    ? "connections.noMatchingConnections"
+                    : snapshot.running
+                      ? status === "closed" && view === "connections"
+                        ? "connections.noClosedConnections"
+                        : "connections.noActiveConnections"
+                      : "connections.connectToSeeNetworkRequests"
+                )
+              }}</span>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </template>
     <div
       ref="dialog"
       popover="auto"
@@ -339,24 +342,14 @@
   </section>
 </template>
 <script setup lang="ts">
-  import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, type Component } from "vue";
+  import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type Component } from "vue";
+  import { useVirtualWindow } from "../../composables/useVirtualWindow";
+  import DataTable from "../../components/ui/DataTable.vue";
+  import RulesPage from "../rules/index.vue";
+  import SearchField from "../../components/ui/SearchField.vue";
+  import SegmentedControl from "../../components/ui/SegmentedControl.vue";
   import { invoke } from "@tauri-apps/api/core";
-  import {
-    AppWindow,
-    ArrowUpRight,
-    Ban,
-    Check,
-    Info,
-    CaseSensitive,
-    WholeWord,
-    Regex,
-    ChevronDown,
-    Search,
-    Network,
-    Route,
-    ShieldCheck,
-    X,
-  } from "@lucide/vue";
+  import { AppWindow, ArrowUpRight, Ban, Check, Info, ChevronDown, Network, Route, ShieldCheck, X } from "@lucide/vue";
   import AppIcon from "../../components/AppIcon.vue";
   import { connectionSearch, type SearchOptions } from "../../lib/connection-search";
   import { bindConnectionWatch } from "../../lib/connection-watch";
@@ -441,17 +434,12 @@
   const closePopover = ref<HTMLElement>();
   const detailOpen = ref(false);
   const selectedGroup = ref<AppGroup>();
-  const view = ref<"apps" | "connections">("apps");
+  const view = ref<"apps" | "connections" | "rules">("apps");
   const connectionApp = ref<string | null>(null);
   const status = ref<"active" | "closed">("active");
   const query = ref("");
   const searchOptions = ref<SearchOptions>({ caseSensitive: false, wholeWord: false, regex: false });
   const search = computed(() => connectionSearch(query.value, searchOptions.value));
-  const searchModes = [
-    { key: "caseSensitive", icon: CaseSensitive, label: "connections.caseSensitive" },
-    { key: "wholeWord", icon: WholeWord, label: "connections.wholeWord" },
-    { key: "regex", icon: Regex, label: "connections.regex" },
-  ] as const;
   const closing = ref(false);
   let closeSession = 0;
   let anchor: HTMLElement | undefined;
@@ -476,10 +464,11 @@
   function hideConnectionPopover() {
     if (connDialog.value?.matches(":popover-open")) connDialog.value.hidePopover();
   }
-  function changeView(value: "apps" | "connections") {
+  function changeView(value: "apps" | "connections" | "rules") {
     closeDetail();
     hideConnectionPopover();
     selection.value = undefined;
+    closePopover.value?.hidePopover();
     view.value = value;
     query.value = "";
     connectionApp.value = null;
@@ -611,6 +600,16 @@
       return !q || search.value.matches(`${group.app || t("connections.unknownApp")} ${group.exe}`);
     });
   });
+  const tableViewport = ref<HTMLElement>();
+  const { range: tableRange, reset: resetTable } = useVirtualWindow(
+    tableViewport,
+    () => (view.value === "apps" ? filteredGroups.value.length : filteredRows.value.length),
+    () => (view.value === "apps" ? 48 : 40),
+    32
+  );
+  const visibleGroups = computed(() => filteredGroups.value.slice(tableRange.value.start, tableRange.value.end));
+  const visibleRows = computed(() => filteredRows.value.slice(tableRange.value.start, tableRange.value.end));
+  watch([view, status, query, filter, connectionApp], resetTable);
   const activeApp = computed(() => groups.value.find(group => group.app === selectedApp.value) || selectedGroup.value);
   const totalConns = computed(() => groups.value.reduce((sum, group) => sum + group.rows.length, 0));
   const configuredCount = computed(() => Object.keys(appPolicies.value).length);
@@ -637,7 +636,9 @@
   }
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const connectionWatch = bindConnectionWatch("details");
+  const connectionWatch = bindConnectionWatch("details", reason => {
+    error.value = reason instanceof Error ? reason.message : String(reason);
+  });
   let popoverResize: ResizeObserver | undefined;
   async function refresh() {
     try {

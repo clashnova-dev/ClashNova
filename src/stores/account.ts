@@ -108,6 +108,7 @@ export const useAccountStore = defineStore(
           ) || null;
         nodes.value = available;
         profileKind.value = "airport";
+        await subs.persistActiveProfile("");
         activeExternalId.value = "";
         addActivity(
           msg("log.nodesLoaded", {
@@ -155,7 +156,8 @@ export const useAccountStore = defineStore(
       sessionRevision++;
       busy.value = true;
       try {
-        await (await bridge()).clearProfile();
+        await (await bridge()).profile.clear();
+        await subs.persistActiveProfile("");
       } catch (error) {
         message.value = msg("error.clearProfileFailed", { error: String(error) });
         busy.value = false;

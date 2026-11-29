@@ -53,15 +53,15 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    margin: 10px 0 18px;
+    gap: var(--space-12);
+    margin: var(--space-10) 0 var(--space-18);
   }
   .qr-svg {
     width: 220px;
     height: 220px;
-    padding: 10px;
-    background: #fff;
-    border-radius: 12px;
+    padding: var(--space-10);
+    background: var(--on-accent);
+    border-radius: var(--radius-card);
     box-sizing: content-box;
   }
   .qr-svg :deep(svg) {
@@ -73,24 +73,24 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: var(--space-2);
   }
   .qr-meta strong {
-    font-size: 14px;
+    font-size: var(--font-body);
   }
   .qr-meta span {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
     font-variant-numeric: tabular-nums;
   }
   .qr-hint {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
     text-align: center;
     margin: 0;
     line-height: 1.5;
   }
   .qr-noip {
-    margin: 20px 0;
+    margin: var(--space-20) 0;
   }
 </style>

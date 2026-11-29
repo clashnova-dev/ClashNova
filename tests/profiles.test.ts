@@ -26,28 +26,25 @@ test("拒绝重复标签和不支持的格式", () => {
   ] })), /error\.subscriptionBadTags/);
 });
 
-test("剥除导入订阅里依赖 rule_set/geoip/geosite 的规则,保留其余", () => {
-  const raw = JSON.stringify({
+test("保留订阅规则集和原有顺序，迁移旧版地域规则", () => {
+  const provider = { tag: "custom", type: "inline", rules: [{ domain_suffix: ["example.com"] }] };
+  const { config } = parseSingBoxProfile(JSON.stringify({
     outbounds: [{ type: "socks", tag: "N1", server: "127.0.0.1", server_port: 1081 }],
-    route: {
-      rule_set: [{ tag: "geoip-cn", type: "remote", url: "https://x/geoip-cn.srs" }],
-      rules: [
-        { rule_set: "geoip-cn", outbound: "direct" },
-        { geoip: ["cn"], outbound: "direct" },
-        { geosite: ["cn"], outbound: "direct" },
-        { type: "logical", mode: "and", rules: [{ geoip: ["cn"] }, { port: 443 }], outbound: "direct" },
-        { domain_suffix: ["example.com"], outbound: "direct" },
-      ],
-    },
-    dns: { rule_set: [{ tag: "x" }], rules: [{ geosite: ["cn"], server: "local" }, { domain_suffix: ["a.com"], server: "local" }] },
-  });
-  const { config } = parseSingBoxProfile(raw);
-  const route = config.route as { rule_set?: unknown; rules: unknown[] };
-  const dns = config.dns as { rule_set?: unknown; rules: unknown[] };
-  assert.equal(route.rule_set, undefined);
-  assert.deepEqual(route.rules, [{ domain_suffix: ["example.com"], outbound: "direct" }]);
-  assert.equal(dns.rule_set, undefined);
-  assert.deepEqual(dns.rules, [{ domain_suffix: ["a.com"], server: "local" }]);
+    route: { final: "direct", rule_set: [provider], rules: [
+      { rule_set: "custom", outbound: "direct" },
+      { geoip: ["cn"], outbound: "direct" },
+      { type: "logical", mode: "and", rules: [{ geosite: ["cn"] }, { port: 443 }], action: "reject" },
+    ] },
+    dns: { rules: [{ geosite: ["cn"], server: "local" }] },
+  }));
+  const route = config.route as any;
+  assert.deepEqual(route.rule_set[0], provider);
+  assert.equal(route.rule_set.length, 3);
+  assert.equal(route.final, "direct");
+  assert.deepEqual(route.rules[0], { rule_set: "custom", outbound: "direct" });
+  assert.deepEqual(route.rules[1], { rule_set: ["clashnova-import-geoip-cn"], outbound: "direct" });
+  assert.equal(route.rules[2].rules[0].rule_set[0], "clashnova-import-geosite-cn");
+  assert.equal((config.dns as any).rules[0].rule_set[0], "clashnova-import-geosite-cn");
 });
 
 test("本地 Clash YAML 转换后可建立 sing-box 节点选择器", (t) => {

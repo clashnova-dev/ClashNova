@@ -6,6 +6,10 @@ export type ExternalProfile = {
   name: string;
   url: string;
   raw: string;
+  /** 下载或文件导入的原始文本，未经节点/规则转换。 */
+  sourceRaw?: string;
+  /** 编辑生成配置后暂停集合自动更新，手动刷新或编辑源文件时恢复。 */
+  providerAutoUpdate?: boolean;
   updatedAt: string;
   usage?: SubscriptionUsage;
 };

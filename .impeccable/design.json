@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-22T07:54:10.828382+00:00",
+  "generatedAt": "2026-11-28T21:55:35.824375+00:00",
   "title": "Design System: ClashNova",
   "extensions": {
     "colorMeta": {
@@ -8,28 +8,28 @@
         "role": "primary",
         "displayName": "Accent",
         "tonalRamp": [
-          "oklch(15.00% 0.1808 260.50)",
-          "oklch(26.43% 0.1808 260.50)",
-          "oklch(37.86% 0.1808 260.50)",
-          "oklch(49.29% 0.1808 260.50)",
-          "oklch(60.71% 0.1808 260.50)",
-          "oklch(72.14% 0.1808 260.50)",
-          "oklch(83.57% 0.1808 260.50)",
-          "oklch(95.00% 0.1808 260.50)"
+          "oklch(15.00% 0.2012 261.75)",
+          "oklch(26.43% 0.2012 261.75)",
+          "oklch(37.86% 0.2012 261.75)",
+          "oklch(49.29% 0.2012 261.75)",
+          "oklch(60.71% 0.2012 261.75)",
+          "oklch(72.14% 0.2012 261.75)",
+          "oklch(83.57% 0.2012 261.75)",
+          "oklch(95.00% 0.2012 261.75)"
         ]
       },
       "accent-text": {
         "role": "primary",
         "displayName": "Accent Text",
         "tonalRamp": [
-          "oklch(15.00% 0.1608 261.00)",
-          "oklch(26.43% 0.1608 261.00)",
-          "oklch(37.86% 0.1608 261.00)",
-          "oklch(49.29% 0.1608 261.00)",
-          "oklch(60.71% 0.1608 261.00)",
-          "oklch(72.14% 0.1608 261.00)",
-          "oklch(83.57% 0.1608 261.00)",
-          "oklch(95.00% 0.1608 261.00)"
+          "oklch(15.00% 0.1813 261.79)",
+          "oklch(26.43% 0.1813 261.79)",
+          "oklch(37.86% 0.1813 261.79)",
+          "oklch(49.29% 0.1813 261.79)",
+          "oklch(60.71% 0.1813 261.79)",
+          "oklch(72.14% 0.1813 261.79)",
+          "oklch(83.57% 0.1813 261.79)",
+          "oklch(95.00% 0.1813 261.79)"
         ]
       },
       "bg": {
@@ -50,415 +50,693 @@
         "role": "neutral",
         "displayName": "Surface",
         "tonalRamp": [
-          "oklch(15.00% 0.0057 264.53)",
-          "oklch(26.43% 0.0057 264.53)",
-          "oklch(37.86% 0.0057 264.53)",
-          "oklch(49.29% 0.0057 264.53)",
-          "oklch(60.71% 0.0057 264.53)",
-          "oklch(72.14% 0.0057 264.53)",
-          "oklch(83.57% 0.0057 264.53)",
-          "oklch(95.00% 0.0057 264.53)"
+          "oklch(15.00% 0.0054 274.97)",
+          "oklch(26.43% 0.0054 274.97)",
+          "oklch(37.86% 0.0054 274.97)",
+          "oklch(49.29% 0.0054 274.97)",
+          "oklch(60.71% 0.0054 274.97)",
+          "oklch(72.14% 0.0054 274.97)",
+          "oklch(83.57% 0.0054 274.97)",
+          "oklch(95.00% 0.0054 274.97)"
+        ]
+      },
+      "sidebar-bg": {
+        "role": "neutral",
+        "displayName": "Sidebar Bg",
+        "tonalRamp": [
+          "oklch(15.00% 0.0029 264.54)",
+          "oklch(26.43% 0.0029 264.54)",
+          "oklch(37.86% 0.0029 264.54)",
+          "oklch(49.29% 0.0029 264.54)",
+          "oklch(60.71% 0.0029 264.54)",
+          "oklch(72.14% 0.0029 264.54)",
+          "oklch(83.57% 0.0029 264.54)",
+          "oklch(95.00% 0.0029 264.54)"
         ]
       },
       "text": {
         "role": "neutral",
         "displayName": "Text",
         "tonalRamp": [
-          "oklch(15.00% 0.0294 259.08)",
-          "oklch(26.43% 0.0294 259.08)",
-          "oklch(37.86% 0.0294 259.08)",
-          "oklch(49.29% 0.0294 259.08)",
-          "oklch(60.71% 0.0294 259.08)",
-          "oklch(72.14% 0.0294 259.08)",
-          "oklch(83.57% 0.0294 259.08)",
-          "oklch(95.00% 0.0294 259.08)"
+          "oklch(15.00% 0.0388 264.35)",
+          "oklch(26.43% 0.0388 264.35)",
+          "oklch(37.86% 0.0388 264.35)",
+          "oklch(49.29% 0.0388 264.35)",
+          "oklch(60.71% 0.0388 264.35)",
+          "oklch(72.14% 0.0388 264.35)",
+          "oklch(83.57% 0.0388 264.35)",
+          "oklch(95.00% 0.0388 264.35)"
         ]
       },
       "strong": {
         "role": "neutral",
         "displayName": "Strong",
         "tonalRamp": [
-          "oklch(15.00% 0.0491 255.53)",
-          "oklch(26.43% 0.0491 255.53)",
-          "oklch(37.86% 0.0491 255.53)",
-          "oklch(49.29% 0.0491 255.53)",
-          "oklch(60.71% 0.0491 255.53)",
-          "oklch(72.14% 0.0491 255.53)",
-          "oklch(83.57% 0.0491 255.53)",
-          "oklch(95.00% 0.0491 255.53)"
+          "oklch(15.00% 0.0416 259.79)",
+          "oklch(26.43% 0.0416 259.79)",
+          "oklch(37.86% 0.0416 259.79)",
+          "oklch(49.29% 0.0416 259.79)",
+          "oklch(60.71% 0.0416 259.79)",
+          "oklch(72.14% 0.0416 259.79)",
+          "oklch(83.57% 0.0416 259.79)",
+          "oklch(95.00% 0.0416 259.79)"
         ]
       },
       "muted": {
         "role": "neutral",
         "displayName": "Muted",
         "tonalRamp": [
-          "oklch(15.00% 0.0337 259.55)",
-          "oklch(26.43% 0.0337 259.55)",
-          "oklch(37.86% 0.0337 259.55)",
-          "oklch(49.29% 0.0337 259.55)",
-          "oklch(60.71% 0.0337 259.55)",
-          "oklch(72.14% 0.0337 259.55)",
-          "oklch(83.57% 0.0337 259.55)",
-          "oklch(95.00% 0.0337 259.55)"
+          "oklch(15.00% 0.0407 257.42)",
+          "oklch(26.43% 0.0407 257.42)",
+          "oklch(37.86% 0.0407 257.42)",
+          "oklch(49.29% 0.0407 257.42)",
+          "oklch(60.71% 0.0407 257.42)",
+          "oklch(72.14% 0.0407 257.42)",
+          "oklch(83.57% 0.0407 257.42)",
+          "oklch(95.00% 0.0407 257.42)"
         ]
       },
       "line": {
         "role": "neutral",
         "displayName": "Line",
         "tonalRamp": [
-          "oklch(15.00% 0.0092 258.34)",
-          "oklch(26.43% 0.0092 258.34)",
-          "oklch(37.86% 0.0092 258.34)",
-          "oklch(49.29% 0.0092 258.34)",
-          "oklch(60.71% 0.0092 258.34)",
-          "oklch(72.14% 0.0092 258.34)",
-          "oklch(83.57% 0.0092 258.34)",
-          "oklch(95.00% 0.0092 258.34)"
+          "oklch(15.00% 0.0100 267.36)",
+          "oklch(26.43% 0.0100 267.36)",
+          "oklch(37.86% 0.0100 267.36)",
+          "oklch(49.29% 0.0100 267.36)",
+          "oklch(60.71% 0.0100 267.36)",
+          "oklch(72.14% 0.0100 267.36)",
+          "oklch(83.57% 0.0100 267.36)",
+          "oklch(95.00% 0.0100 267.36)"
         ]
       },
       "border": {
         "role": "neutral",
         "displayName": "Border",
         "tonalRamp": [
-          "oklch(15.00% 0.0156 257.20)",
-          "oklch(26.43% 0.0156 257.20)",
-          "oklch(37.86% 0.0156 257.20)",
-          "oklch(49.29% 0.0156 257.20)",
-          "oklch(60.71% 0.0156 257.20)",
-          "oklch(72.14% 0.0156 257.20)",
-          "oklch(83.57% 0.0156 257.20)",
-          "oklch(95.00% 0.0156 257.20)"
+          "oklch(15.00% 0.0152 260.73)",
+          "oklch(26.43% 0.0152 260.73)",
+          "oklch(37.86% 0.0152 260.73)",
+          "oklch(49.29% 0.0152 260.73)",
+          "oklch(60.71% 0.0152 260.73)",
+          "oklch(72.14% 0.0152 260.73)",
+          "oklch(83.57% 0.0152 260.73)",
+          "oklch(95.00% 0.0152 260.73)"
         ]
       },
       "hover": {
         "role": "neutral",
         "displayName": "Hover",
         "tonalRamp": [
-          "oklch(15.00% 0.0091 258.34)",
-          "oklch(26.43% 0.0091 258.34)",
-          "oklch(37.86% 0.0091 258.34)",
-          "oklch(49.29% 0.0091 258.34)",
-          "oklch(60.71% 0.0091 258.34)",
-          "oklch(72.14% 0.0091 258.34)",
-          "oklch(83.57% 0.0091 258.34)",
-          "oklch(95.00% 0.0091 258.34)"
+          "oklch(15.00% 0.0074 260.73)",
+          "oklch(26.43% 0.0074 260.73)",
+          "oklch(37.86% 0.0074 260.73)",
+          "oklch(49.29% 0.0074 260.73)",
+          "oklch(60.71% 0.0074 260.73)",
+          "oklch(72.14% 0.0074 260.73)",
+          "oklch(83.57% 0.0074 260.73)",
+          "oklch(95.00% 0.0074 260.73)"
         ]
       },
       "selected": {
         "role": "neutral",
         "displayName": "Selected",
         "tonalRamp": [
-          "oklch(15.00% 0.0132 262.38)",
-          "oklch(26.43% 0.0132 262.38)",
-          "oklch(37.86% 0.0132 262.38)",
-          "oklch(49.29% 0.0132 262.38)",
-          "oklch(60.71% 0.0132 262.38)",
-          "oklch(72.14% 0.0132 262.38)",
-          "oklch(83.57% 0.0132 262.38)",
-          "oklch(95.00% 0.0132 262.38)"
+          "oklch(15.00% 0.0161 262.75)",
+          "oklch(26.43% 0.0161 262.75)",
+          "oklch(37.86% 0.0161 262.75)",
+          "oklch(49.29% 0.0161 262.75)",
+          "oklch(60.71% 0.0161 262.75)",
+          "oklch(72.14% 0.0161 262.75)",
+          "oklch(83.57% 0.0161 262.75)",
+          "oklch(95.00% 0.0161 262.75)"
         ]
       },
       "nav-on": {
         "role": "neutral",
         "displayName": "Nav On",
         "tonalRamp": [
-          "oklch(15.00% 0.0195 260.17)",
-          "oklch(26.43% 0.0195 260.17)",
-          "oklch(37.86% 0.0195 260.17)",
-          "oklch(49.29% 0.0195 260.17)",
-          "oklch(60.71% 0.0195 260.17)",
-          "oklch(72.14% 0.0195 260.17)",
-          "oklch(83.57% 0.0195 260.17)",
-          "oklch(95.00% 0.0195 260.17)"
+          "oklch(15.00% 0.0203 264.47)",
+          "oklch(26.43% 0.0203 264.47)",
+          "oklch(37.86% 0.0203 264.47)",
+          "oklch(49.29% 0.0203 264.47)",
+          "oklch(60.71% 0.0203 264.47)",
+          "oklch(72.14% 0.0203 264.47)",
+          "oklch(83.57% 0.0203 264.47)",
+          "oklch(95.00% 0.0203 264.47)"
         ]
       },
       "selected-border": {
         "role": "neutral",
         "displayName": "Selected Border",
         "tonalRamp": [
-          "oklch(15.00% 0.0677 259.63)",
-          "oklch(26.43% 0.0677 259.63)",
-          "oklch(37.86% 0.0677 259.63)",
-          "oklch(49.29% 0.0677 259.63)",
-          "oklch(60.71% 0.0677 259.63)",
-          "oklch(72.14% 0.0677 259.63)",
-          "oklch(83.57% 0.0677 259.63)",
-          "oklch(95.00% 0.0677 259.63)"
+          "oklch(15.00% 0.0717 263.67)",
+          "oklch(26.43% 0.0717 263.67)",
+          "oklch(37.86% 0.0717 263.67)",
+          "oklch(49.29% 0.0717 263.67)",
+          "oklch(60.71% 0.0717 263.67)",
+          "oklch(72.14% 0.0717 263.67)",
+          "oklch(83.57% 0.0717 263.67)",
+          "oklch(95.00% 0.0717 263.67)"
         ]
       },
       "focus": {
         "role": "neutral",
         "displayName": "Focus",
         "tonalRamp": [
-          "oklch(15.00% 0.0926 257.77)",
-          "oklch(26.43% 0.0926 257.77)",
-          "oklch(37.86% 0.0926 257.77)",
-          "oklch(49.29% 0.0926 257.77)",
-          "oklch(60.71% 0.0926 257.77)",
-          "oklch(72.14% 0.0926 257.77)",
-          "oklch(83.57% 0.0926 257.77)",
-          "oklch(95.00% 0.0926 257.77)"
+          "oklch(15.00% 0.2012 261.75)",
+          "oklch(26.43% 0.2012 261.75)",
+          "oklch(37.86% 0.2012 261.75)",
+          "oklch(49.29% 0.2012 261.75)",
+          "oklch(60.71% 0.2012 261.75)",
+          "oklch(72.14% 0.2012 261.75)",
+          "oklch(83.57% 0.2012 261.75)",
+          "oklch(95.00% 0.2012 261.75)"
         ]
       },
       "danger": {
         "role": "neutral",
         "displayName": "Danger",
         "tonalRamp": [
-          "oklch(15.00% 0.1509 26.49)",
-          "oklch(26.43% 0.1509 26.49)",
-          "oklch(37.86% 0.1509 26.49)",
-          "oklch(49.29% 0.1509 26.49)",
-          "oklch(60.71% 0.1509 26.49)",
-          "oklch(72.14% 0.1509 26.49)",
-          "oklch(83.57% 0.1509 26.49)",
-          "oklch(95.00% 0.1509 26.49)"
+          "oklch(15.00% 0.1775 23.96)",
+          "oklch(26.43% 0.1775 23.96)",
+          "oklch(37.86% 0.1775 23.96)",
+          "oklch(49.29% 0.1775 23.96)",
+          "oklch(60.71% 0.1775 23.96)",
+          "oklch(72.14% 0.1775 23.96)",
+          "oklch(83.57% 0.1775 23.96)",
+          "oklch(95.00% 0.1775 23.96)"
+        ]
+      },
+      "danger-bg": {
+        "role": "neutral",
+        "displayName": "Danger Bg",
+        "tonalRamp": [
+          "oklch(15.00% 0.0174 13.10)",
+          "oklch(26.43% 0.0174 13.10)",
+          "oklch(37.86% 0.0174 13.10)",
+          "oklch(49.29% 0.0174 13.10)",
+          "oklch(60.71% 0.0174 13.10)",
+          "oklch(72.14% 0.0174 13.10)",
+          "oklch(83.57% 0.0174 13.10)",
+          "oklch(95.00% 0.0174 13.10)"
+        ]
+      },
+      "success": {
+        "role": "neutral",
+        "displayName": "Success",
+        "tonalRamp": [
+          "oklch(15.00% 0.1146 159.29)",
+          "oklch(26.43% 0.1146 159.29)",
+          "oklch(37.86% 0.1146 159.29)",
+          "oklch(49.29% 0.1146 159.29)",
+          "oklch(60.71% 0.1146 159.29)",
+          "oklch(72.14% 0.1146 159.29)",
+          "oklch(83.57% 0.1146 159.29)",
+          "oklch(95.00% 0.1146 159.29)"
+        ]
+      },
+      "success-bg": {
+        "role": "neutral",
+        "displayName": "Success Bg",
+        "tonalRamp": [
+          "oklch(15.00% 0.0165 162.75)",
+          "oklch(26.43% 0.0165 162.75)",
+          "oklch(37.86% 0.0165 162.75)",
+          "oklch(49.29% 0.0165 162.75)",
+          "oklch(60.71% 0.0165 162.75)",
+          "oklch(72.14% 0.0165 162.75)",
+          "oklch(83.57% 0.0165 162.75)",
+          "oklch(95.00% 0.0165 162.75)"
+        ]
+      },
+      "warn": {
+        "role": "neutral",
+        "displayName": "Warn",
+        "tonalRamp": [
+          "oklch(15.00% 0.1123 70.23)",
+          "oklch(26.43% 0.1123 70.23)",
+          "oklch(37.86% 0.1123 70.23)",
+          "oklch(49.29% 0.1123 70.23)",
+          "oklch(60.71% 0.1123 70.23)",
+          "oklch(72.14% 0.1123 70.23)",
+          "oklch(83.57% 0.1123 70.23)",
+          "oklch(95.00% 0.1123 70.23)"
+        ]
+      },
+      "warn-bg": {
+        "role": "neutral",
+        "displayName": "Warn Bg",
+        "tonalRamp": [
+          "oklch(15.00% 0.0248 81.13)",
+          "oklch(26.43% 0.0248 81.13)",
+          "oklch(37.86% 0.0248 81.13)",
+          "oklch(49.29% 0.0248 81.13)",
+          "oklch(60.71% 0.0248 81.13)",
+          "oklch(72.14% 0.0248 81.13)",
+          "oklch(83.57% 0.0248 81.13)",
+          "oklch(95.00% 0.0248 81.13)"
+        ]
+      },
+      "pill-bg": {
+        "role": "neutral",
+        "displayName": "Pill Bg",
+        "tonalRamp": [
+          "oklch(15.00% 0.0074 260.73)",
+          "oklch(26.43% 0.0074 260.73)",
+          "oklch(37.86% 0.0074 260.73)",
+          "oklch(49.29% 0.0074 260.73)",
+          "oklch(60.71% 0.0074 260.73)",
+          "oklch(72.14% 0.0074 260.73)",
+          "oklch(83.57% 0.0074 260.73)",
+          "oklch(95.00% 0.0074 260.73)"
+        ]
+      },
+      "pill-text": {
+        "role": "neutral",
+        "displayName": "Pill Text",
+        "tonalRamp": [
+          "oklch(15.00% 0.0410 260.28)",
+          "oklch(26.43% 0.0410 260.28)",
+          "oklch(37.86% 0.0410 260.28)",
+          "oklch(49.29% 0.0410 260.28)",
+          "oklch(60.71% 0.0410 260.28)",
+          "oklch(72.14% 0.0410 260.28)",
+          "oklch(83.57% 0.0410 260.28)",
+          "oklch(95.00% 0.0410 260.28)"
+        ]
+      },
+      "on-accent": {
+        "role": "neutral",
+        "displayName": "On Accent",
+        "tonalRamp": [
+          "oklch(15.00% 0.0000 89.88)",
+          "oklch(26.43% 0.0000 89.88)",
+          "oklch(37.86% 0.0000 89.88)",
+          "oklch(49.29% 0.0000 89.88)",
+          "oklch(60.71% 0.0000 89.88)",
+          "oklch(72.14% 0.0000 89.88)",
+          "oklch(83.57% 0.0000 89.88)",
+          "oklch(95.00% 0.0000 89.88)"
         ]
       },
       "accent-dark": {
         "role": "primary",
         "displayName": "Accent Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.1429 259.14)",
-          "oklch(26.43% 0.1429 259.14)",
-          "oklch(37.86% 0.1429 259.14)",
-          "oklch(49.29% 0.1429 259.14)",
-          "oklch(60.71% 0.1429 259.14)",
-          "oklch(72.14% 0.1429 259.14)",
-          "oklch(83.57% 0.1429 259.14)",
-          "oklch(95.00% 0.1429 259.14)"
+          "oklch(15.00% 0.2012 261.75)",
+          "oklch(26.43% 0.2012 261.75)",
+          "oklch(37.86% 0.2012 261.75)",
+          "oklch(49.29% 0.2012 261.75)",
+          "oklch(60.71% 0.2012 261.75)",
+          "oklch(72.14% 0.2012 261.75)",
+          "oklch(83.57% 0.2012 261.75)",
+          "oklch(95.00% 0.2012 261.75)"
         ]
       },
       "accent-text-dark": {
         "role": "primary",
         "displayName": "Accent Text Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0972 259.16)",
-          "oklch(26.43% 0.0972 259.16)",
-          "oklch(37.86% 0.0972 259.16)",
-          "oklch(49.29% 0.0972 259.16)",
-          "oklch(60.71% 0.0972 259.16)",
-          "oklch(72.14% 0.0972 259.16)",
-          "oklch(83.57% 0.0972 259.16)",
-          "oklch(95.00% 0.0972 259.16)"
+          "oklch(15.00% 0.1134 262.44)",
+          "oklch(26.43% 0.1134 262.44)",
+          "oklch(37.86% 0.1134 262.44)",
+          "oklch(49.29% 0.1134 262.44)",
+          "oklch(60.71% 0.1134 262.44)",
+          "oklch(72.14% 0.1134 262.44)",
+          "oklch(83.57% 0.1134 262.44)",
+          "oklch(95.00% 0.1134 262.44)"
         ]
       },
       "bg-dark": {
         "role": "neutral",
         "displayName": "Bg Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0215 260.54)",
-          "oklch(26.43% 0.0215 260.54)",
-          "oklch(37.86% 0.0215 260.54)",
-          "oklch(49.29% 0.0215 260.54)",
-          "oklch(60.71% 0.0215 260.54)",
-          "oklch(72.14% 0.0215 260.54)",
-          "oklch(83.57% 0.0215 260.54)",
-          "oklch(95.00% 0.0215 260.54)"
+          "oklch(15.00% 0.0300 267.40)",
+          "oklch(26.43% 0.0300 267.40)",
+          "oklch(37.86% 0.0300 267.40)",
+          "oklch(49.29% 0.0300 267.40)",
+          "oklch(60.71% 0.0300 267.40)",
+          "oklch(72.14% 0.0300 267.40)",
+          "oklch(83.57% 0.0300 267.40)",
+          "oklch(95.00% 0.0300 267.40)"
         ]
       },
       "surface-dark": {
         "role": "neutral",
         "displayName": "Surface Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0220 260.49)",
-          "oklch(26.43% 0.0220 260.49)",
-          "oklch(37.86% 0.0220 260.49)",
-          "oklch(49.29% 0.0220 260.49)",
-          "oklch(60.71% 0.0220 260.49)",
-          "oklch(72.14% 0.0220 260.49)",
-          "oklch(83.57% 0.0220 260.49)",
-          "oklch(95.00% 0.0220 260.49)"
+          "oklch(15.00% 0.0251 266.79)",
+          "oklch(26.43% 0.0251 266.79)",
+          "oklch(37.86% 0.0251 266.79)",
+          "oklch(49.29% 0.0251 266.79)",
+          "oklch(60.71% 0.0251 266.79)",
+          "oklch(72.14% 0.0251 266.79)",
+          "oklch(83.57% 0.0251 266.79)",
+          "oklch(95.00% 0.0251 266.79)"
+        ]
+      },
+      "sidebar-bg-dark": {
+        "role": "neutral",
+        "displayName": "Sidebar Bg Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.0269 265.19)",
+          "oklch(26.43% 0.0269 265.19)",
+          "oklch(37.86% 0.0269 265.19)",
+          "oklch(49.29% 0.0269 265.19)",
+          "oklch(60.71% 0.0269 265.19)",
+          "oklch(72.14% 0.0269 265.19)",
+          "oklch(83.57% 0.0269 265.19)",
+          "oklch(95.00% 0.0269 265.19)"
         ]
       },
       "text-dark": {
         "role": "neutral",
         "displayName": "Text Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0143 254.61)",
-          "oklch(26.43% 0.0143 254.61)",
-          "oklch(37.86% 0.0143 254.61)",
-          "oklch(49.29% 0.0143 254.61)",
-          "oklch(60.71% 0.0143 254.61)",
-          "oklch(72.14% 0.0143 254.61)",
-          "oklch(83.57% 0.0143 254.61)",
-          "oklch(95.00% 0.0143 254.61)"
+          "oklch(15.00% 0.0120 259.82)",
+          "oklch(26.43% 0.0120 259.82)",
+          "oklch(37.86% 0.0120 259.82)",
+          "oklch(49.29% 0.0120 259.82)",
+          "oklch(60.71% 0.0120 259.82)",
+          "oklch(72.14% 0.0120 259.82)",
+          "oklch(83.57% 0.0120 259.82)",
+          "oklch(95.00% 0.0120 259.82)"
         ]
       },
       "strong-dark": {
         "role": "neutral",
         "displayName": "Strong Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0254 255.57)",
-          "oklch(26.43% 0.0254 255.57)",
-          "oklch(37.86% 0.0254 255.57)",
-          "oklch(49.29% 0.0254 255.57)",
-          "oklch(60.71% 0.0254 255.57)",
-          "oklch(72.14% 0.0254 255.57)",
-          "oklch(83.57% 0.0254 255.57)",
-          "oklch(95.00% 0.0254 255.57)"
+          "oklch(15.00% 0.0215 259.19)",
+          "oklch(26.43% 0.0215 259.19)",
+          "oklch(37.86% 0.0215 259.19)",
+          "oklch(49.29% 0.0215 259.19)",
+          "oklch(60.71% 0.0215 259.19)",
+          "oklch(72.14% 0.0215 259.19)",
+          "oklch(83.57% 0.0215 259.19)",
+          "oklch(95.00% 0.0215 259.19)"
         ]
       },
       "muted-dark": {
         "role": "neutral",
         "displayName": "Muted Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0346 256.78)",
-          "oklch(26.43% 0.0346 256.78)",
-          "oklch(37.86% 0.0346 256.78)",
-          "oklch(49.29% 0.0346 256.78)",
-          "oklch(60.71% 0.0346 256.78)",
-          "oklch(72.14% 0.0346 256.78)",
-          "oklch(83.57% 0.0346 256.78)",
-          "oklch(95.00% 0.0346 256.78)"
+          "oklch(15.00% 0.0337 260.02)",
+          "oklch(26.43% 0.0337 260.02)",
+          "oklch(37.86% 0.0337 260.02)",
+          "oklch(49.29% 0.0337 260.02)",
+          "oklch(60.71% 0.0337 260.02)",
+          "oklch(72.14% 0.0337 260.02)",
+          "oklch(83.57% 0.0337 260.02)",
+          "oklch(95.00% 0.0337 260.02)"
         ]
       },
       "line-dark": {
         "role": "neutral",
         "displayName": "Line Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0299 258.35)",
-          "oklch(26.43% 0.0299 258.35)",
-          "oklch(37.86% 0.0299 258.35)",
-          "oklch(49.29% 0.0299 258.35)",
-          "oklch(60.71% 0.0299 258.35)",
-          "oklch(72.14% 0.0299 258.35)",
-          "oklch(83.57% 0.0299 258.35)",
-          "oklch(95.00% 0.0299 258.35)"
+          "oklch(15.00% 0.0328 262.92)",
+          "oklch(26.43% 0.0328 262.92)",
+          "oklch(37.86% 0.0328 262.92)",
+          "oklch(49.29% 0.0328 262.92)",
+          "oklch(60.71% 0.0328 262.92)",
+          "oklch(72.14% 0.0328 262.92)",
+          "oklch(83.57% 0.0328 262.92)",
+          "oklch(95.00% 0.0328 262.92)"
         ]
       },
       "border-dark": {
         "role": "neutral",
         "displayName": "Border Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0345 258.35)",
-          "oklch(26.43% 0.0345 258.35)",
-          "oklch(37.86% 0.0345 258.35)",
-          "oklch(49.29% 0.0345 258.35)",
-          "oklch(60.71% 0.0345 258.35)",
-          "oklch(72.14% 0.0345 258.35)",
-          "oklch(83.57% 0.0345 258.35)",
-          "oklch(95.00% 0.0345 258.35)"
+          "oklch(15.00% 0.0374 260.54)",
+          "oklch(26.43% 0.0374 260.54)",
+          "oklch(37.86% 0.0374 260.54)",
+          "oklch(49.29% 0.0374 260.54)",
+          "oklch(60.71% 0.0374 260.54)",
+          "oklch(72.14% 0.0374 260.54)",
+          "oklch(83.57% 0.0374 260.54)",
+          "oklch(95.00% 0.0374 260.54)"
         ]
       },
       "hover-dark": {
         "role": "neutral",
         "displayName": "Hover Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0331 257.67)",
-          "oklch(26.43% 0.0331 257.67)",
-          "oklch(37.86% 0.0331 257.67)",
-          "oklch(49.29% 0.0331 257.67)",
-          "oklch(60.71% 0.0331 257.67)",
-          "oklch(72.14% 0.0331 257.67)",
-          "oklch(83.57% 0.0331 257.67)",
-          "oklch(95.00% 0.0331 257.67)"
+          "oklch(15.00% 0.0335 262.85)",
+          "oklch(26.43% 0.0335 262.85)",
+          "oklch(37.86% 0.0335 262.85)",
+          "oklch(49.29% 0.0335 262.85)",
+          "oklch(60.71% 0.0335 262.85)",
+          "oklch(72.14% 0.0335 262.85)",
+          "oklch(83.57% 0.0335 262.85)",
+          "oklch(95.00% 0.0335 262.85)"
         ]
       },
       "selected-dark": {
         "role": "neutral",
         "displayName": "Selected Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0539 258.28)",
-          "oklch(26.43% 0.0539 258.28)",
-          "oklch(37.86% 0.0539 258.28)",
-          "oklch(49.29% 0.0539 258.28)",
-          "oklch(60.71% 0.0539 258.28)",
-          "oklch(72.14% 0.0539 258.28)",
-          "oklch(83.57% 0.0539 258.28)",
-          "oklch(95.00% 0.0539 258.28)"
+          "oklch(15.00% 0.0598 260.79)",
+          "oklch(26.43% 0.0598 260.79)",
+          "oklch(37.86% 0.0598 260.79)",
+          "oklch(49.29% 0.0598 260.79)",
+          "oklch(60.71% 0.0598 260.79)",
+          "oklch(72.14% 0.0598 260.79)",
+          "oklch(83.57% 0.0598 260.79)",
+          "oklch(95.00% 0.0598 260.79)"
         ]
       },
       "nav-on-dark": {
         "role": "neutral",
         "displayName": "Nav On Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0539 258.28)",
-          "oklch(26.43% 0.0539 258.28)",
-          "oklch(37.86% 0.0539 258.28)",
-          "oklch(49.29% 0.0539 258.28)",
-          "oklch(60.71% 0.0539 258.28)",
-          "oklch(72.14% 0.0539 258.28)",
-          "oklch(83.57% 0.0539 258.28)",
-          "oklch(95.00% 0.0539 258.28)"
+          "oklch(15.00% 0.0598 260.79)",
+          "oklch(26.43% 0.0598 260.79)",
+          "oklch(37.86% 0.0598 260.79)",
+          "oklch(49.29% 0.0598 260.79)",
+          "oklch(60.71% 0.0598 260.79)",
+          "oklch(72.14% 0.0598 260.79)",
+          "oklch(83.57% 0.0598 260.79)",
+          "oklch(95.00% 0.0598 260.79)"
         ]
       },
       "selected-border-dark": {
         "role": "neutral",
         "displayName": "Selected Border Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.0907 256.07)",
-          "oklch(26.43% 0.0907 256.07)",
-          "oklch(37.86% 0.0907 256.07)",
-          "oklch(49.29% 0.0907 256.07)",
-          "oklch(60.71% 0.0907 256.07)",
-          "oklch(72.14% 0.0907 256.07)",
-          "oklch(83.57% 0.0907 256.07)",
-          "oklch(95.00% 0.0907 256.07)"
+          "oklch(15.00% 0.0892 257.33)",
+          "oklch(26.43% 0.0892 257.33)",
+          "oklch(37.86% 0.0892 257.33)",
+          "oklch(49.29% 0.0892 257.33)",
+          "oklch(60.71% 0.0892 257.33)",
+          "oklch(72.14% 0.0892 257.33)",
+          "oklch(83.57% 0.0892 257.33)",
+          "oklch(95.00% 0.0892 257.33)"
         ]
       },
       "focus-dark": {
         "role": "neutral",
         "displayName": "Focus Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.1145 258.42)",
-          "oklch(26.43% 0.1145 258.42)",
-          "oklch(37.86% 0.1145 258.42)",
-          "oklch(49.29% 0.1145 258.42)",
-          "oklch(60.71% 0.1145 258.42)",
-          "oklch(72.14% 0.1145 258.42)",
-          "oklch(83.57% 0.1145 258.42)",
-          "oklch(95.00% 0.1145 258.42)"
+          "oklch(15.00% 0.1134 262.44)",
+          "oklch(26.43% 0.1134 262.44)",
+          "oklch(37.86% 0.1134 262.44)",
+          "oklch(49.29% 0.1134 262.44)",
+          "oklch(60.71% 0.1134 262.44)",
+          "oklch(72.14% 0.1134 262.44)",
+          "oklch(83.57% 0.1134 262.44)",
+          "oklch(95.00% 0.1134 262.44)"
         ]
       },
       "danger-dark": {
         "role": "neutral",
         "displayName": "Danger Dark",
         "tonalRamp": [
-          "oklch(15.00% 0.1018 26.15)",
-          "oklch(26.43% 0.1018 26.15)",
-          "oklch(37.86% 0.1018 26.15)",
-          "oklch(49.29% 0.1018 26.15)",
-          "oklch(60.71% 0.1018 26.15)",
-          "oklch(72.14% 0.1018 26.15)",
-          "oklch(83.57% 0.1018 26.15)",
-          "oklch(95.00% 0.1018 26.15)"
+          "oklch(15.00% 0.1314 17.64)",
+          "oklch(26.43% 0.1314 17.64)",
+          "oklch(37.86% 0.1314 17.64)",
+          "oklch(49.29% 0.1314 17.64)",
+          "oklch(60.71% 0.1314 17.64)",
+          "oklch(72.14% 0.1314 17.64)",
+          "oklch(83.57% 0.1314 17.64)",
+          "oklch(95.00% 0.1314 17.64)"
+        ]
+      },
+      "danger-bg-dark": {
+        "role": "neutral",
+        "displayName": "Danger Bg Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.0376 354.51)",
+          "oklch(26.43% 0.0376 354.51)",
+          "oklch(37.86% 0.0376 354.51)",
+          "oklch(49.29% 0.0376 354.51)",
+          "oklch(60.71% 0.0376 354.51)",
+          "oklch(72.14% 0.0376 354.51)",
+          "oklch(83.57% 0.0376 354.51)",
+          "oklch(95.00% 0.0376 354.51)"
+        ]
+      },
+      "success-dark": {
+        "role": "neutral",
+        "displayName": "Success Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.1136 161.53)",
+          "oklch(26.43% 0.1136 161.53)",
+          "oklch(37.86% 0.1136 161.53)",
+          "oklch(49.29% 0.1136 161.53)",
+          "oklch(60.71% 0.1136 161.53)",
+          "oklch(72.14% 0.1136 161.53)",
+          "oklch(83.57% 0.1136 161.53)",
+          "oklch(95.00% 0.1136 161.53)"
+        ]
+      },
+      "success-bg-dark": {
+        "role": "neutral",
+        "displayName": "Success Bg Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.0398 169.30)",
+          "oklch(26.43% 0.0398 169.30)",
+          "oklch(37.86% 0.0398 169.30)",
+          "oklch(49.29% 0.0398 169.30)",
+          "oklch(60.71% 0.0398 169.30)",
+          "oklch(72.14% 0.0398 169.30)",
+          "oklch(83.57% 0.0398 169.30)",
+          "oklch(95.00% 0.0398 169.30)"
+        ]
+      },
+      "warn-dark": {
+        "role": "neutral",
+        "displayName": "Warn Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.1076 79.49)",
+          "oklch(26.43% 0.1076 79.49)",
+          "oklch(37.86% 0.1076 79.49)",
+          "oklch(49.29% 0.1076 79.49)",
+          "oklch(60.71% 0.1076 79.49)",
+          "oklch(72.14% 0.1076 79.49)",
+          "oklch(83.57% 0.1076 79.49)",
+          "oklch(95.00% 0.1076 79.49)"
+        ]
+      },
+      "warn-bg-dark": {
+        "role": "neutral",
+        "displayName": "Warn Bg Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.0309 76.59)",
+          "oklch(26.43% 0.0309 76.59)",
+          "oklch(37.86% 0.0309 76.59)",
+          "oklch(49.29% 0.0309 76.59)",
+          "oklch(60.71% 0.0309 76.59)",
+          "oklch(72.14% 0.0309 76.59)",
+          "oklch(83.57% 0.0309 76.59)",
+          "oklch(95.00% 0.0309 76.59)"
+        ]
+      },
+      "pill-bg-dark": {
+        "role": "neutral",
+        "displayName": "Pill Bg Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.0328 262.92)",
+          "oklch(26.43% 0.0328 262.92)",
+          "oklch(37.86% 0.0328 262.92)",
+          "oklch(49.29% 0.0328 262.92)",
+          "oklch(60.71% 0.0328 262.92)",
+          "oklch(72.14% 0.0328 262.92)",
+          "oklch(83.57% 0.0328 262.92)",
+          "oklch(95.00% 0.0328 262.92)"
+        ]
+      },
+      "pill-text-dark": {
+        "role": "neutral",
+        "displayName": "Pill Text Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.0292 261.47)",
+          "oklch(26.43% 0.0292 261.47)",
+          "oklch(37.86% 0.0292 261.47)",
+          "oklch(49.29% 0.0292 261.47)",
+          "oklch(60.71% 0.0292 261.47)",
+          "oklch(72.14% 0.0292 261.47)",
+          "oklch(83.57% 0.0292 261.47)",
+          "oklch(95.00% 0.0292 261.47)"
+        ]
+      },
+      "on-accent-dark": {
+        "role": "neutral",
+        "displayName": "On Accent Dark",
+        "tonalRamp": [
+          "oklch(15.00% 0.0000 89.88)",
+          "oklch(26.43% 0.0000 89.88)",
+          "oklch(37.86% 0.0000 89.88)",
+          "oklch(49.29% 0.0000 89.88)",
+          "oklch(60.71% 0.0000 89.88)",
+          "oklch(72.14% 0.0000 89.88)",
+          "oklch(83.57% 0.0000 89.88)",
+          "oklch(95.00% 0.0000 89.88)"
         ]
       }
     },
     "shadows": [
       {
-        "name": "card-light",
-        "value": "0 1px 2px #1720330a",
-        "purpose": "Panel separation in light theme."
+        "name": "shadow-card",
+        "value": "none",
+        "purpose": "Shared theme elevation."
       },
       {
-        "name": "card-dark",
-        "value": "0 1px 2px #0000004d",
-        "purpose": "Panel separation in dark theme."
+        "name": "shadow-hover",
+        "value": "0 6px 24px #17203314",
+        "purpose": "Shared theme elevation."
       },
       {
-        "name": "select-menu",
-        "value": "0 12px 28px #14243b24",
-        "purpose": "Floating SelectMenu list."
+        "name": "shadow-popover",
+        "value": "0 8px 32px #17203324",
+        "purpose": "Shared theme elevation."
+      },
+      {
+        "name": "shadow-control",
+        "value": "0 1px 3px #17203312",
+        "purpose": "Shared theme elevation."
+      },
+      {
+        "name": "shadow-card-dark",
+        "value": "none",
+        "purpose": "Shared theme elevation."
+      },
+      {
+        "name": "shadow-hover-dark",
+        "value": "0 6px 24px #00000038",
+        "purpose": "Shared theme elevation."
+      },
+      {
+        "name": "shadow-popover-dark",
+        "value": "0 8px 32px #00000050",
+        "purpose": "Shared theme elevation."
+      },
+      {
+        "name": "shadow-control-dark",
+        "value": "0 1px 3px #00000030",
+        "purpose": "Shared theme elevation."
       }
     ],
     "motion": [
       {
-        "name": "control-transition",
-        "value": "0.15s",
-        "purpose": "Shared control transitions; globally removed for reduced motion."
-      }
-    ],
-    "breakpoints": [
-      {
-        "name": "compact-shell",
-        "value": "839px"
+        "name": "fast",
+        "value": "120ms",
+        "purpose": "Short state transitions."
       },
       {
-        "name": "rules-toolbar-wrap",
-        "value": "900px"
+        "name": "normal",
+        "value": "180ms",
+        "purpose": "Normal state transitions."
+      },
+      {
+        "name": "button-transition",
+        "value": "150ms",
+        "purpose": "Existing shared button transitions."
       }
-    ]
+    ],
+    "breakpoints": []
   },
   "components": [
     {
@@ -467,7 +745,7 @@
       "refersTo": "button",
       "description": "Neutral button from the existing desktop interface.",
       "html": "<button class=\"ds-button\">Close</button>",
-      "css": ".ds-button{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;font-size:16px;min-height:40px;padding:8px 14px;border:1px solid var(--border);border-radius:9px;transition:background .15s,color .15s,border-color .15s;background:var(--bg);color:var(--strong)}.ds-button:hover{background:var(--hover);border-color:var(--selected-border);color:var(--accent-text)}.ds-button:focus-visible{outline:3px solid var(--focus);outline-offset:3px;}"
+      "css": ".ds-button{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;font-size:13px;min-height:32px;padding:0 12px;border:1px solid var(--border);border-radius:8px;transition:background .15s,color .15s,border-color .15s;background:var(--bg);color:var(--strong)}.ds-button:hover{background:var(--hover);border-color:var(--selected-border);color:var(--accent-text)}.ds-button:focus-visible{outline:3px solid var(--focus);outline-offset:3px;}"
     },
     {
       "name": "Primary button",
@@ -475,7 +753,7 @@
       "refersTo": "button-primary",
       "description": "Primary button from the existing desktop interface.",
       "html": "<button class=\"ds-primary\">Save</button>",
-      "css": ".ds-primary{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;font-size:16px;min-height:40px;padding:8px 14px;border:1px solid var(--border);border-radius:9px;transition:background .15s,color .15s,border-color .15s;border-color:var(--accent-text);background:var(--accent);color:#fff;font-weight:600}.ds-primary:hover{background:var(--primary-hover)}.ds-primary:focus-visible{outline:3px solid var(--focus);outline-offset:3px;}"
+      "css": ".ds-primary{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;font-size:13px;min-height:32px;padding:0 12px;border:1px solid var(--border);border-radius:8px;transition:background .15s,color .15s,border-color .15s;border-color:var(--accent-text);background:var(--accent);color:#fff;font-weight:600}.ds-primary:hover{background:var(--primary-hover)}.ds-primary:focus-visible{outline:3px solid var(--focus);outline-offset:3px;}"
     },
     {
       "name": "Search field",
@@ -490,8 +768,8 @@
       "kind": "nav",
       "refersTo": "nav-active",
       "description": "Active navigation from the existing desktop interface.",
-      "html": "<button class=\"ds-nav\" aria-current=\"page\">Rules</button>",
-      "css": ".ds-nav{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;min-height:46px;padding:10px 15px;border:0;border-radius:9px;background:var(--nav-on);color:var(--accent-text);font-size:16px;font-weight:600}.ds-nav:hover{background:var(--hover)}.ds-nav:focus-visible{outline:3px solid var(--focus);outline-offset:3px;outline-offset:-2px}"
+      "html": "<button class=\"ds-nav\" aria-current=\"page\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"m3 10 9-7 9 7v10H3Z\"/></svg><span>Overview</span></button>",
+      "css": ".ds-nav{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;display:flex;align-items:center;gap:8px;width:152px;height:44px;padding:0 10px;border:0;border-radius:8px;background:var(--nav-on);color:var(--accent-text);font-size:16px;font-weight:600}.ds-nav svg{flex:none}.ds-nav span{flex:1;min-width:0;text-align:center;overflow:hidden;text-overflow:ellipsis}.ds-nav:hover{background:var(--hover)}.ds-nav:focus-visible{outline:3px solid var(--focus);outline-offset:-2px}"
     },
     {
       "name": "Panel",
@@ -499,12 +777,20 @@
       "refersTo": "panel",
       "description": "Panel from the existing desktop interface.",
       "html": "<section class=\"ds-panel\"><h2>Rules</h2><span>Routing configuration</span></section>",
-      "css": ".ds-panel{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;font-size:14px;padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--text);box-shadow:var(--shadow-card)}.ds-panel h2{font-size:20px;font-weight:600;margin:0 0 20px}.ds-panel span{color:var(--muted)}"
+      "css": ".ds-panel{font-family:-apple-system,BlinkMacSystemFont,\"Segoe UI\",\"PingFang SC\",\"Microsoft YaHei\",sans-serif;font-size:13px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);box-shadow:var(--shadow-card)}.ds-panel h2{font-size:14px;font-weight:650;margin:0 0 12px}.ds-panel span{color:var(--muted)}"
+    },
+    {
+      "name": "Header status pill",
+      "kind": "chip",
+      "refersTo": "status-chip",
+      "description": "Original header pill and dot, using the existing status tone.",
+      "html": "<span class=\"ds-status\" role=\"status\"><span class=\"ds-dot\" aria-hidden=\"true\"></span>Connected</span>",
+      "css": ".ds-status{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--success-bg);color:var(--success);font-size:14px;font-weight:600;line-height:18px;white-space:nowrap}.ds-dot{width:8px;height:8px;flex:none;border-radius:50%;background:currentColor}"
     }
   ],
   "narrative": {
     "northStar": "",
-    "overview": "ClashNova uses a restrained desktop workspace: persistent navigation, compact controls and readable operational data. The existing application icon and interface remain authoritative under PRODUCT.md. This record captures the built system; src/styles/app.css owns theme values and shared styles, while existing UI components own their interaction details.",
+    "overview": "ClashNova uses a restrained desktop workspace: persistent navigation, compact controls and readable operational data. The existing application icon and interface remain authoritative under PRODUCT.md. Shared semantic tokens live in src/styles/_tokens.scss, shell geometry in src/styles/_layout.scss, and shared styles in src/styles/app.scss. Components own their interaction details.",
     "keyCharacteristics": [
       "System typography and compact hierarchy.",
       "Blue selection on neutral light and dark surfaces.",
@@ -525,11 +811,14 @@
     "dos": [
       "Do reuse the existing theme variables and UI components.",
       "Do keep keyboard focus visible and localize labels and states.",
-      "Do truncate dense table values with access to their full text."
+      "Do truncate dense table values with access to their full text.",
+      "Do preserve native data sources and existing business behavior during visual changes."
     ],
     "donts": [
       "Don't hard-code light colors into dark surfaces.",
-      "Don't replace the established icon or desktop shell for a page addition."
+      "Don't replace the established icon or desktop shell for a page addition.",
+      "Don't reintroduce a collapsible sidebar or bottom status bar.",
+      "Don't treat build success or an overview screenshot as full visual validation."
     ]
   }
 }

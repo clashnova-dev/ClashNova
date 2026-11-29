@@ -71,14 +71,14 @@
 
 <style scoped lang="scss">
   .message-text {
-    margin: 16px 0;
-    padding: 12px;
+    margin: var(--space-16) 0;
+    padding: var(--space-12);
     max-height: 240px;
     overflow: auto;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--surface);
     font-family: inherit;
-    font-size: 13px;
+    font-size: var(--font-body);
     line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -86,20 +86,20 @@
     -webkit-user-select: text;
   }
   .incoming-files {
-    padding: 4px 12px;
-    margin: 16px 0;
+    padding: var(--space-4) var(--space-12);
+    margin: var(--space-16) 0;
     list-style: none;
     max-height: 200px;
     overflow: auto;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--surface);
   }
   .incoming-files li {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-8);
     padding: 9px 0;
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
   .incoming-files svg {
     flex: none;

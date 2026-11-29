@@ -1,6 +1,6 @@
 import { defineStore, storeToRefs } from "pinia";
-import { ref, computed, watch, nextTick, type Component } from "vue";
-import { House, Layers, Rss, Network, ScrollText, Settings, Radar, Route, Share2 } from "@lucide/vue";
+import { ref, computed, watch, nextTick, onScopeDispose, type Component } from "vue";
+import { House, Layers, Rss, Network, ScrollText, Settings, Radar, Share2 } from "@lucide/vue";
 import { type MessageKey } from "../i18n";
 import { regionCode } from "../lib/regions";
 import { type SubscriptionUsage } from "../lib/subscription-info";
@@ -41,10 +41,11 @@ export const useUiStore = defineStore(
     }
     watch([theme, locale], applyTheme, { immediate: true });
     colorScheme.addEventListener("change", applyTheme);
+    onScopeDispose(() => colorScheme.removeEventListener("change", applyTheme));
 
-    const tab = ref<
-      "home" | "nodes" | "sub" | "connections" | "rules" | "logs" | "network" | "lan" | "settings" | "help"
-    >("home");
+    const tab = ref<"home" | "nodes" | "sub" | "connections" | "logs" | "network" | "lan" | "settings" | "help">(
+      "home"
+    );
     const mainContent = ref<HTMLElement | null>(null);
     watch(tab, async () => {
       await setLogsActive(tab.value === "logs");
@@ -58,7 +59,7 @@ export const useUiStore = defineStore(
 
     const navigation = computed(() => {
       const items: {
-        key: "home" | "nodes" | "sub" | "connections" | "rules" | "logs" | "network" | "lan" | "settings" | "help";
+        key: "home" | "nodes" | "sub" | "connections" | "logs" | "network" | "lan" | "settings" | "help";
         label: MessageKey;
         icon: Component;
       }[] = [
@@ -66,7 +67,6 @@ export const useUiStore = defineStore(
         { key: "nodes", label: "nav.nodes", icon: Layers },
         { key: "sub", label: "nav.subscriptions", icon: Rss },
         { key: "connections", label: "nav.connections", icon: Network },
-        { key: "rules", label: "nav.rules", icon: Route },
         { key: "logs", label: "nav.logs", icon: ScrollText },
         { key: "network", label: "nav.networkCheck", icon: Radar },
         { key: "lan", label: "nav.lanTransfer", icon: Share2 },
@@ -82,7 +82,6 @@ export const useUiStore = defineStore(
             nodes: "nav.nodes",
             sub: "nav.subscriptions",
             connections: "nav.connections",
-            rules: "nav.rules",
             logs: "nav.logs",
             network: "nav.networkCheck",
             lan: "nav.lanTransfer",

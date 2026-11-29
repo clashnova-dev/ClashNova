@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-connection-traffic"
+description = "Enables the connection_traffic command without any pre-configured scope."
+commands.allow = ["connection_traffic"]
+
+[[permission]]
+identifier = "deny-connection-traffic"
+description = "Denies the connection_traffic command without any pre-configured scope."
+commands.deny = ["connection_traffic"]

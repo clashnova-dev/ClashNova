@@ -2,25 +2,23 @@
   <section class="ip-card" :aria-label="t('exit.exitInfo')">
     <header>
       <h2>{{ t("exit.exitInfo") }}</h2>
-      <span class="ip-route">{{ t(connected ? "exit.proxyExit" : "exit.directExit") }}</span><BaseButton
-        variant="icon"
+      <span class="ip-route">{{ t(connected ? "exit.proxyExit" : "exit.directExit") }}</span><IconButton
         class="icon-button"
         :disabled="!data?.ip || !preferencesReady"
-        :aria-label="t(visible ? 'exit.hideIp' : 'exit.showIp')"
+        :label="t(visible ? 'exit.hideIp' : 'exit.showIp')"
         :title="t(visible ? 'exit.hideIp' : 'exit.showIp')"
         @click="visible = !visible"
       >
-        <EyeOff v-if="visible" :size="15" /><Eye v-else :size="15" /></BaseButton
-      ><BaseButton
-        variant="icon"
+        <EyeOff v-if="visible" :size="15" /><Eye v-else :size="15" /></IconButton
+      ><IconButton
         class="icon-button"
-        :aria-label="t('exit.refreshExitIp')"
+        :label="t('exit.refreshExitIp')"
         :title="t('exit.refreshExitIp')"
         :disabled="loading"
         @click="refresh"
       >
         <RefreshCw :size="15" :class="{ spin: loading }" />
-      </BaseButton>
+      </IconButton>
     </header>
     <strong
       class="ip-address"
@@ -54,31 +52,15 @@
 <script setup lang="ts">
   import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
   import { invoke } from "@tauri-apps/api/core";
+  import { cachedExitInfo, refreshExitInfo, type ExitInfo as Info } from "../lib/exit-info-cache";
   import { RefreshCw, Eye, EyeOff } from "@lucide/vue";
   import ToggleSwitch from "./ui/ToggleSwitch.vue";
-  import BaseButton from "./ui/BaseButton.vue";
+  import IconButton from "./ui/IconButton.vue";
   import { readClientSetting, writeClientSetting, acceptBoolean, legacyBoolean } from "../lib/settings-store";
   import { translator, type Locale } from "../i18n";
   const props = defineProps<{ locale: Locale; connected: boolean; networkKey: string }>();
   const { t, tx } = translator(() => props.locale);
-  type Info = {
-    ip: string;
-    country: string;
-    viaProxy: boolean;
-    checkedAt: string;
-    source: string;
-    geo?: {
-      asn?: number;
-      isp: string;
-      organization: string;
-      region: string;
-      city: string;
-      timezone: string;
-      latitude?: number;
-      longitude?: number;
-    } | null;
-  };
-  const data = ref<Info | null>(null),
+  const data = ref<Info | null>(cachedExitInfo(props.networkKey)),
     loading = ref(false),
     error = ref("");
   const visible = ref(false),
@@ -130,6 +112,8 @@
   async function refresh() {
     clearTimeout(timer);
     const run = ++generation;
+    const key = props.networkKey;
+    const viaProxy = props.connected;
     loading.value = true;
     error.value = "";
     if (!("__TAURI_INTERNALS__" in window)) {
@@ -138,12 +122,18 @@
       return;
     }
     try {
-      const value = await invoke<Info>("get_exit_info");
+      const value = await refreshExitInfo(key, async () => {
+        const result = await invoke<Info>("get_exit_info");
+        // 切换期间收到的旧网络结果不能进入当前路径的缓存。
+        if (result.viaProxy !== viaProxy || key !== props.networkKey) {
+          throw new Error("native.networkChangedRecheckExit");
+        }
+        return result;
+      });
       if (run === generation && !stopped && value?.viaProxy === props.connected) data.value = value;
     } catch (e) {
       if (run === generation && !stopped) {
-        data.value = null;
-        error.value = String(e);
+        error.value = e instanceof Error ? e.message : String(e);
       }
     } finally {
       if (run === generation && !stopped) {
@@ -155,7 +145,7 @@
   watch(
     () => props.networkKey,
     () => {
-      data.value = null;
+      data.value = cachedExitInfo(props.networkKey);
       void refresh();
     }
   );
@@ -176,7 +166,10 @@
     } catch (e) {
       preferenceError.value = e instanceof Error ? e.message : String(e);
     }
-    if (!stopped) await refresh();
+    if (!stopped) {
+      if (data.value) schedule();
+      else await refresh();
+    }
   });
   onUnmounted(() => {
     stopped = true;
@@ -192,30 +185,30 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 4px 16px;
+    gap: var(--space-4);
+    padding: var(--space-4) var(--space-16);
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: var(--radius-card);
     background: var(--bg);
     box-shadow: var(--shadow-card);
   }
   .ip-card header {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-4);
   }
   .ip-card h2 {
     flex: none;
     margin: 0;
-    font-size: 15px;
+    font-size: var(--font-body);
     font-weight: 600;
     white-space: nowrap;
   }
   .ip-route {
     flex: 1;
     min-width: 0;
-    margin-left: 4px;
-    font-size: 13px;
+    margin-left: var(--space-4);
+    font-size: var(--font-body);
     color: var(--muted);
     white-space: nowrap;
     overflow: hidden;
@@ -228,7 +221,7 @@
     min-height: 26px;
     padding: 0;
     border-color: transparent;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: transparent;
     color: var(--muted);
   }
@@ -236,7 +229,7 @@
     display: block;
     min-width: 0;
     max-width: 100%;
-    font-size: 16px;
+    font-size: var(--font-title);
     line-height: 20px;
     font-weight: 650;
     white-space: nowrap;
@@ -247,9 +240,9 @@
   .ip-details {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 2px 12px;
+    gap: var(--space-2) var(--space-12);
     margin: 0;
-    font-size: 14px;
+    font-size: var(--font-body);
     line-height: 18px;
   }
   .ip-details dt {
@@ -268,15 +261,15 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-8);
     margin-top: auto;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
   }
   .ip-auto {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-8);
     min-width: 0;
     white-space: nowrap;
   }
@@ -297,7 +290,7 @@
   .ip-message {
     margin: 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
   }
   .ip-message.error {
     color: var(--danger);

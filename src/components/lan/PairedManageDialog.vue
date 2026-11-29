@@ -60,21 +60,21 @@
   }
   :deep(.incoming-actions) {
     flex: none;
-    margin-top: 16px;
+    margin-top: var(--space-16);
   }
   .paired-manage {
-    margin-top: 16px;
+    margin-top: var(--space-16);
     flex: 1;
     min-height: 0;
     overflow: auto;
     border: 1px solid var(--line);
-    border-radius: 9px;
+    border-radius: var(--radius-field);
   }
   .paired-item {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
+    gap: var(--space-10);
+    padding: var(--space-8) var(--space-10);
     border-bottom: 1px solid var(--line);
   }
   .paired-item:last-child {
@@ -86,19 +86,19 @@
     flex: none;
     width: 30px;
     height: 30px;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--surface);
     color: var(--success);
   }
   .paired-meta {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    gap: var(--space-1);
     flex: 1;
     min-width: 0;
   }
   .paired-meta strong {
-    font-size: 13px;
+    font-size: var(--font-body);
     font-weight: 500;
     overflow: hidden;
     white-space: nowrap;
@@ -106,7 +106,7 @@
   }
   .paired-meta small {
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--font-caption);
     font-variant-numeric: tabular-nums;
   }
   .paired-unpair {
@@ -118,7 +118,7 @@
     min-height: 30px;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: transparent;
     color: var(--muted);
   }
@@ -128,9 +128,9 @@
   }
   .paired-empty {
     margin: 0;
-    padding: 16px;
+    padding: var(--space-16);
     text-align: center;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
 </style>

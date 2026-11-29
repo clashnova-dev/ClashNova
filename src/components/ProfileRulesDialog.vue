@@ -12,8 +12,9 @@
     RULE_POLICIES,
     RULE_TYPES,
     ruleCode,
-    ruleToUi,
-    uiToRule,
+    openRuleEntries,
+    saveRuleEntries,
+    type RuleEntry,
     validRuleValue,
     type RulePolicy,
     type UiRule,
@@ -23,7 +24,8 @@
   const base = ref<InstanceType<typeof BaseDialog> | null>(null);
   const id = ref("");
   const rules = ref<UiRule[]>([]);
-  const preserved = ref<unknown[]>([]);
+  const entries = ref<RuleEntry[]>([]);
+  const preserved = computed(() => entries.value.filter(entry => !entry.editable));
   const filter = ref("");
   const error = ref("");
   const busy = ref(false);
@@ -55,18 +57,11 @@
     try {
       const config = JSON.parse(profile.raw);
       const list: unknown[] = Array.isArray(config?.route?.rules) ? config.route.rules : [];
-      const ui: UiRule[] = [];
-      const keep: unknown[] = [];
-      for (const rule of list) {
-        const converted = ruleToUi(rule);
-        if (converted) ui.push(converted);
-        else keep.push(rule);
-      }
-      rules.value = ui;
-      preserved.value = keep;
+      entries.value = openRuleEntries(list);
+      rules.value = entries.value.flatMap(entry => entry.editable ? [{ ...entry.editable }] : []);
     } catch {
       rules.value = [];
-      preserved.value = [];
+      entries.value = [];
       error.value = "error.subscriptionNotSingBox";
     }
     base.value?.open();
@@ -119,7 +114,7 @@
     error.value = "";
     busy.value = true;
     try {
-      const out = [...rules.value.map(uiToRule), ...preserved.value];
+      const out = saveRuleEntries(entries.value, rules.value);
       await saveExternalRules(id.value, JSON.stringify(out));
       base.value?.close();
     } catch (e) {
@@ -213,25 +208,25 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--space-14);
   }
   .re-hint {
     margin: 0;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
     line-height: 1.5;
   }
   .re-form {
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.05fr) auto;
-    gap: 12px;
+    gap: var(--space-12);
     align-items: end;
   }
   .re-field {
     display: grid;
     gap: 7px;
     min-width: 0;
-    font-size: 13px;
+    font-size: var(--font-body);
     font-weight: 550;
   }
   .re-field > span {
@@ -243,13 +238,14 @@
   }
   .re-input {
     width: 100%;
-    min-height: 40px;
-    padding: 9px 12px;
+    height: var(--control-height);
+    min-height: var(--control-height);
+    padding: 0 var(--space-12);
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: var(--radius-field);
     background: var(--bg);
     color: var(--text);
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: 400;
   }
   .re-input.invalid {
@@ -259,59 +255,60 @@
     grid-column: 1 / -1;
     margin: 0;
     color: var(--danger);
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
   .re-form-actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 10px;
+    gap: var(--space-10);
   }
   .re-cancel-edit,
   .re-add {
-    min-height: 40px;
+    min-height: var(--control-height);
   }
   .re-add {
-    padding: 0 18px;
+    padding: 0 var(--space-18);
   }
   .re-list-wrap {
     flex: 1;
     display: flex;
     flex-direction: column;
     min-height: 180px;
-    padding: 10px;
+    padding: var(--space-10);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--bg);
   }
   .re-filter {
     flex: none;
     width: 100%;
-    min-height: 38px;
-    padding: 8px 12px;
+    height: var(--control-height);
+    min-height: var(--control-height);
+    padding: 0 var(--space-12);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-field);
     background: var(--bg);
     color: var(--text);
-    font-size: 14px;
+    font-size: var(--font-body);
   }
   .re-list {
     flex: 1;
     min-height: 0;
-    margin-top: 10px;
+    margin-top: var(--space-10);
     overflow: auto;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--space-8);
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar) transparent;
   }
   .re-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 9px 10px 9px 12px;
-    border-radius: 10px;
+    gap: var(--space-8);
+    padding: 9px var(--space-10) 9px var(--space-12);
+    border-radius: var(--radius-field);
     background: var(--surface);
     border: 1px solid transparent;
   }
@@ -324,10 +321,10 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-8);
   }
   .re-row-value {
-    font-size: 14px;
+    font-size: var(--font-body);
     font-weight: 500;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -335,11 +332,11 @@
   }
   .re-row-badge {
     flex: none;
-    padding: 1px 7px;
+    padding: var(--space-1) 7px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-control);
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--font-caption);
   }
   .re-row-btn {
     flex: none;
@@ -358,20 +355,20 @@
     align-items: center;
     justify-content: center;
     margin: 0;
-    padding: 16px;
+    padding: var(--space-16);
     text-align: center;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
     line-height: 1.5;
   }
   .re-error {
     flex: none;
-    margin: 12px 0 0;
+    margin: var(--space-12) 0 0;
   }
   .re-count {
     margin-right: auto;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
   }
   @media (max-width: 680px) {
     .re-form {

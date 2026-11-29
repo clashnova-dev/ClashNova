@@ -1,6 +1,43 @@
 //! Verify HTTPS through the new local proxy. One unhealthy probe must not hold up a good one.
-use std::{future::Future, time::Duration};
+use std::{
+    future::Future,
+    net::{SocketAddr, TcpStream},
+    thread,
+    time::{Duration, Instant},
+};
 const EGRESS_TIMEOUT: Duration = Duration::from_secs(8);
+pub const LISTENER_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Cold starts (including rule-set loading) may exceed five seconds on Windows.
+/// Polling also renews the service lease; a dead core fails immediately.
+pub fn wait_for_listener(
+    addr: SocketAddr,
+    timeout: Duration,
+    mut poll: impl FnMut() -> Result<Option<String>, String>,
+) -> Result<(), String> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(status) = poll()? {
+            return Err(crate::message::msg(
+                "native.coreStartFailed",
+                &[("status", crate::message::text(status))],
+            ));
+        }
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(50)).is_ok() {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(crate::message::msg(
+                "native.coreListenTimeout",
+                &[
+                    ("seconds", timeout.as_secs().into()),
+                    ("port", addr.port().into()),
+                ],
+            ));
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+}
 
 async fn first_success<A, B>(first: A, second: B) -> Result<(), String>
 where
@@ -71,6 +108,43 @@ mod tests {
         },
         time::Instant,
     };
+    #[test]
+    fn listener_wait_handles_delayed_start_and_polls_process() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        drop(listener);
+        let mut polls = 0;
+        let mut live = None;
+        wait_for_listener(addr, Duration::from_secs(1), || {
+            polls += 1;
+            if polls == 3 {
+                live = Some(TcpListener::bind(addr).unwrap());
+            }
+            Ok(None)
+        })
+        .unwrap();
+        assert_eq!(polls, 3);
+    }
+    #[test]
+    fn listener_wait_reports_timeout_exit_and_poll_failure() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        // A listener alone must not mask a core that has exited.
+        assert!(
+            wait_for_listener(addr, Duration::from_secs(30), || Ok(Some("exit 1".into())))
+                .unwrap_err()
+                .contains("native.coreStartFailed")
+        );
+        assert_eq!(
+            wait_for_listener(addr, Duration::from_secs(30), || Err("poll failed".into())),
+            Err("poll failed".into())
+        );
+        drop(listener);
+        let error = wait_for_listener(addr, Duration::ZERO, || Ok(None)).unwrap_err();
+        assert!(error.contains("native.coreListenTimeout"));
+        assert!(error.contains(&addr.port().to_string()));
+    }
     struct Cancelled(Arc<AtomicBool>);
     impl Drop for Cancelled {
         fn drop(&mut self) {

@@ -4,7 +4,7 @@ import { msg, type Text } from "../i18n";
 import { isNative } from "../lib/platform";
 import { parseProfileConfig, parseSingBoxProfile } from "../lib/profiles";
 import { sortByLatency } from "../lib/node-order";
-import { AUTOMATIC_NODE_ID, outboundTag } from "../lib/automatic-selection";
+import { AUTOMATIC_NODE_ID, automaticLatencies, outboundTag } from "../lib/automatic-selection";
 import { useCoreStore } from "./core";
 import { useNodesStore } from "./nodes";
 import { useSubscriptionsStore } from "./subscriptions";
@@ -70,11 +70,17 @@ export const useProbeStore = defineStore(
       if (!isNative || phase.value !== "CONNECTED" || selectedNode.value !== AUTOMATIC_NODE_ID) return;
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        const result = await invoke<{
-          tag: string;
-          delay?: number | null;
-        } | null>("get_auto_selection");
-        if (run === automaticGeneration) automaticSelection.value = result;
+        const result = await invoke<AutomaticSelection | null>("get_auto_selection");
+        if (run === automaticGeneration) {
+          automaticSelection.value = result;
+          if (!testing.value && result?.delays) {
+            const delays = automaticLatencies(result.delays, nodes.value, profileKind.value === "external");
+            for (const [id, delay] of Object.entries(delays)) {
+              // Explicit batch results retain their matching cold/warm measurements.
+              if (!probeStates.value[id]) latencies.value[id] = delay;
+            }
+          }
+        }
       } catch {
         if (run === automaticGeneration) automaticSelection.value = null;
       } finally {
@@ -127,7 +133,7 @@ export const useProbeStore = defineStore(
       const session = activeProbeSession;
       if (session)
         void bridge()
-          .then(client => client.endProbe(session))
+          .then(client => client.probe.end(session))
           .catch(() => {});
     }
 
@@ -166,7 +172,7 @@ export const useProbeStore = defineStore(
       try {
         const config = external ? JSON.stringify(parseSingBoxProfile(rawProfile.value).config) : rawProfile.value;
         client = await bridge();
-        session = await client.beginProbe(
+        session = await client.probe.begin(
           config,
           candidates.map(node => tagFor(node.id))
         );
@@ -179,7 +185,7 @@ export const useProbeStore = defineStore(
             const node = candidates[cursor++];
             probeStates.value[node.id] = "testing";
             try {
-              const result = await client!.probeDelay(session!, tagFor(node.id));
+              const result = await client!.probe.delay(session!, tagFor(node.id));
               if (run !== probeRun) return;
               latencies.value[node.id] = result.delay;
               coldLatencies.value[node.id] = result.coldDelay;
@@ -219,7 +225,7 @@ export const useProbeStore = defineStore(
       } catch (error) {
         if (run === probeRun) probeSummary.value = msg("nodes.testFailed", { error: String(error) });
       } finally {
-        if (session && client) await client.endProbe(session).catch(() => {});
+        if (session && client) await client.probe.end(session).catch(() => {});
         activeProbeSession = null;
         testing.value = false;
         probeCancelling.value = false;
@@ -237,7 +243,7 @@ export const useProbeStore = defineStore(
         const session = activeProbeSession;
         if (session)
           void bridge()
-            .then(client => client.endProbe(session))
+            .then(client => client.probe.end(session))
             .catch(() => {});
         chainTesting.value = false;
         return;
@@ -267,16 +273,16 @@ export const useProbeStore = defineStore(
         for (let i = 1; i < tags.length; i++) byTag.get(tags[i]).detour = tags[i - 1];
         const exitTag = tags[tags.length - 1];
         client = await bridge();
-        session = await client.beginProbe(JSON.stringify(cfg), [exitTag]);
+        session = await client.probe.begin(JSON.stringify(cfg), [exitTag]);
         activeProbeSession = session;
         if (run !== chainRun) return;
-        const result = await client.probeDelay(session, exitTag);
+        const result = await client.probe.delay(session, exitTag);
         if (run !== chainRun) return;
         chainDelay.value = result.delay;
       } catch (error) {
         if (run === chainRun) chainError.value = String(error);
       } finally {
-        if (session && client) await client.endProbe(session).catch(() => {});
+        if (session && client) await client.probe.end(session).catch(() => {});
         if (activeProbeSession === session) activeProbeSession = null;
         if (run === chainRun) chainTesting.value = false;
       }
@@ -321,29 +327,29 @@ export const useProbeStore = defineStore(
       try {
         const config = external ? JSON.stringify(parseSingBoxProfile(rawProfile.value).config) : rawProfile.value;
         client = await bridge();
-        stop = await client.onSpeedProgress(p => {
+        stop = await client.probe.onSpeedProgress(p => {
           if (run === speedRun && speedTesting.value) speedProgressMbps.value = p.mbps;
         });
-        stopUp = await client.onSpeedUpProgress(p => {
+        stopUp = await client.probe.onSpeedUpProgress(p => {
           if (run === speedRun && speedTesting.value) speedUpProgressMbps.value = p.mbps;
         });
-        session = await client.beginProbe(config, [tag]);
+        session = await client.probe.begin(config, [tag]);
         activeProbeSession = session;
         if (run !== speedRun) return;
         // Measure latency first as the ping; failure is not fatal (the download result is authoritative), and the download will surface the real error.
         try {
-          speedPing.value = (await client.probeDelay(session, tag)).delay;
+          speedPing.value = (await client.probe.delay(session, tag)).delay;
         } catch {
           speedPing.value = null;
         }
         if (run !== speedRun) return;
-        const result = await client.probeSpeed(session, tag);
+        const result = await client.probe.speed(session, tag);
         if (run !== speedRun) return;
         speedResult.value = result;
         speedProgressMbps.value = result.mbps;
         // After the download, measure upload next; an upload failure doesn't clear the download result already obtained, it just marks upload as unavailable.
         try {
-          const up = await client.probeSpeedUp(session, tag);
+          const up = await client.probe.speedUp(session, tag);
           if (run !== speedRun) return;
           speedUpResult.value = up;
           speedUpProgressMbps.value = up.mbps;
@@ -355,7 +361,7 @@ export const useProbeStore = defineStore(
       } finally {
         stop?.();
         stopUp?.();
-        if (session && client) await client.endProbe(session).catch(() => {});
+        if (session && client) await client.probe.end(session).catch(() => {});
         if (activeProbeSession === session) activeProbeSession = null;
         if (run === speedRun) speedTesting.value = false;
       }
@@ -367,7 +373,7 @@ export const useProbeStore = defineStore(
       const session = activeProbeSession;
       if (session)
         void bridge()
-          .then(client => client.endProbe(session))
+          .then(client => client.probe.end(session))
           .catch(() => {});
       speedTesting.value = false;
       speedProgressMbps.value = 0;

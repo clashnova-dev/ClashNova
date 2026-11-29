@@ -3,25 +3,27 @@
   // (title + head slot + close button). Two key conventions: (1) display is set only under [open], so it
   // doesn't override dialog:not([open]){display:none} and leave the dialog impossible to close;
   // (2) a unified soft focus style replaces the browser's default blue box. Each dialog only supplies body and footer content.
-  import { ref } from "vue";
+  import { openDialog } from "../lib/dialog-focus";
+  import { ref, useId } from "vue";
   import { X } from "@lucide/vue";
   import { useApp } from "../composables/useApp";
   import BaseButton from "./ui/BaseButton.vue";
 
-  withDefaults(defineProps<{ title?: string; size?: "sm" | "md" | "lg"; expanded?: boolean }>(), {
-    size: "md",
-    expanded: false,
-  });
+  withDefaults(
+    defineProps<{ title?: string; size?: "sm" | "md" | "lg"; expanded?: boolean; placement?: "center" | "drawer" }>(),
+    {
+      size: "md",
+      expanded: false,
+      placement: "center",
+    }
+  );
   const emit = defineEmits<{ (e: "close"): void }>();
   const { t } = useApp();
+  const titleId = useId();
   const dialog = ref<HTMLDialogElement | null>(null);
 
   function open() {
-    dialog.value?.showModal();
-    // showModal auto-focuses the first control (the close button), which shows a focus ring.
-    // Move focus to the dialog itself (tabindex=-1, no visible ring); dialogs that want an input
-    // focused do so after open(). A later keyboard Tab still shows focus rings normally.
-    dialog.value?.focus();
+    openDialog(dialog.value);
   }
   function close() {
     dialog.value?.close();
@@ -35,12 +37,13 @@
     ref="dialog"
     tabindex="-1"
     class="subscription-dialog base-dialog"
-    :class="['bd-' + size, { 'bd-expanded': expanded }]"
+    :class="['bd-' + size, { 'bd-expanded': expanded, 'base-dialog--drawer': placement === 'drawer' }]"
+    :aria-labelledby="titleId"
     @close="emit('close')"
     @click="$event.target === dialog && close()"
   >
     <div class="dialog-heading">
-      <h2>{{ title }}</h2>
+      <h2 :id="titleId">{{ title }}</h2>
       <div class="bd-head-extra">
         <slot name="head" /><BaseButton variant="icon" :aria-label="t('common.close')" @click="close">
           <X :size="20" />
@@ -82,7 +85,7 @@
   .bd-head-extra {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-10);
   }
   .bd-body {
     /* flex-basis auto so the body contributes its content height. With flex-basis 0 it
@@ -94,20 +97,27 @@
     display: flex;
     flex-direction: column;
     overflow: auto;
-    margin-top: 16px;
+    margin-top: var(--space-16);
   }
   .bd-footer {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-10);
     justify-content: flex-end;
-    margin-top: 16px;
+    margin-top: var(--space-16);
   }
   /* Unified soft focus: drop the default blue box in favor of an accent glow (including link buttons like "Advanced"). */
   .base-dialog :focus-visible {
     outline: none;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .base-dialog--drawer:not(.bd-expanded) {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: min(560px, calc(100vw - 56px));
+    border-radius: var(--radius-card) 0 0 var(--radius-card);
   }
 </style>

@@ -1,6 +1,7 @@
 // geosite/geoip remote rule sets (SagerNet sing-geosite / sing-geoip .srs files, via the trusted jsDelivr mirror).
-// Rule-set definitions are bundled with the client and injected; the rule_set shipped with a subscription is not trusted. The TUN validator (tun-service) only allows
-// remote https sources on cdn.jsdelivr.net, so changing the mirror requires updating that allowlist too. Not cached to disk; refetched on every connection.
+// 内置定义与订阅规则集合并，重名时仅重命名内置引用。TUN 校验允许内联规则集和 SagerNet 镜像；
+// 远程来源仍受白名单限制，修改镜像时需同步更新原生校验。
+// The native host/TUN service supplies a private runtime cache path, so reconnects reuse downloaded rules.
 
 import { RULE_SET_MIRROR } from "../constants/domains.ts";
 

@@ -295,7 +295,9 @@ impl Engine {
                     }
                     return Err("native.tunSessionExists".into());
                 }
-                let config = safe_config(config)?;
+                let mut config = safe_config(config)?;
+                // Only the installed service may choose a privileged cache path.
+                airport_tun_service::rule_cache::configure(&mut config, &self.root);
                 let path = self.root.join("runtime.json");
                 secure_write(
                     &path,

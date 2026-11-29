@@ -1,0 +1,111 @@
+.ov-rates {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  padding: var(--space-12) var(--space-16);
+}
+.ov-rate-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-18);
+  flex: none;
+}
+.ov-rate {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ov-rate-end {
+  align-items: flex-end;
+  text-align: right;
+}
+.ov-rate-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--font-body);
+  line-height: 18px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ov-rate-head svg {
+  flex: none;
+}
+.ov-rate-value {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-5);
+}
+.ov-rate-value strong {
+  font-size: var(--font-metric);
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.ov-rate-value span {
+  font-size: var(--font-body);
+  color: var(--muted);
+}
+.ov-spark {
+  display: block;
+  width: 100%;
+  flex: 1 0 64px;
+  min-height: 64px;
+  height: 64px;
+  margin: 0;
+  overflow: visible;
+}
+.ov-spark polyline {
+  fill: none;
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.ov-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  vector-effect: non-scaling-stroke;
+}
+.ov-down-area {
+  fill: var(--accent);
+  fill-opacity: 0.16;
+  stroke: none;
+}
+.ov-up-area {
+  fill: var(--success);
+  fill-opacity: 0.1;
+  stroke: none;
+}
+.ov-down {
+  color: var(--accent);
+  stroke: var(--accent);
+}
+.ov-up {
+  color: var(--success);
+  stroke: var(--success);
+}
+.ov-rate-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  flex: none;
+  font-size: var(--font-caption);
+  line-height: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ov-rate-foot > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-rate-foot > span:last-child {
+  flex: none;
+}

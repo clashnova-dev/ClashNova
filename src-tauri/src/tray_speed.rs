@@ -1,7 +1,8 @@
 //! Native traffic sampling keeps working when the webview is hidden.
 use crate::{connection::Phase, tray, Core};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
+    collections::VecDeque,
     net::TcpListener,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -97,21 +98,106 @@ struct Frames {
     pending: Vec<u8>,
 }
 impl Frames {
-    fn push(&mut self, bytes: &[u8]) -> Result<Option<Speed>, ()> {
+    fn push(&mut self, bytes: &[u8]) -> Result<Vec<Speed>, ()> {
         if self.pending.len() + bytes.len() > 8192 {
             return Err(());
         }
         self.pending.extend_from_slice(bytes);
-        let mut latest = None;
+        let mut samples = Vec::new();
         while let Some(end) = self.pending.iter().position(|b| *b == b'\n') {
-            latest = Some(serde_json::from_slice::<Speed>(&self.pending[..end]).map_err(|_| ())?);
+            samples.push(serde_json::from_slice::<Speed>(&self.pending[..end]).map_err(|_| ())?);
             self.pending.drain(..=end);
         }
-        Ok(latest)
+        Ok(samples)
     }
 }
 
-type Sample = Arc<Mutex<Option<(Speed, Instant)>>>;
+// One /traffic stream feeds both the tray and overview, even while the window is hidden.
+#[derive(Default)]
+pub struct TrafficState {
+    pub(crate) endpoint: Option<Endpoint>,
+    session: u64,
+    latest: Option<(Speed, Instant)>,
+    history: VecDeque<(Speed, Instant)>,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrafficPoint {
+    age_ms: u64,
+    up: u64,
+    down: u64,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrafficSnapshot {
+    session: u64,
+    running: bool,
+    upload_speed: u64,
+    download_speed: u64,
+    history: Vec<TrafficPoint>,
+}
+impl TrafficState {
+    fn switch(&mut self, endpoint: Option<Endpoint>) {
+        if self.endpoint == endpoint {
+            return;
+        }
+        self.endpoint = endpoint;
+        self.session = self.session.wrapping_add(1);
+        self.latest = None;
+        self.history.clear();
+    }
+    fn accept(&mut self, speed: Speed, now: Instant) {
+        self.latest = Some((speed, now));
+        self.history.push_back((speed, now));
+        while self
+            .history
+            .front()
+            .is_some_and(|(_, at)| now.duration_since(*at) >= Duration::from_secs(60))
+            || self.history.len() > 120
+        {
+            self.history.pop_front();
+        }
+    }
+    fn accept_frames(&mut self, speeds: Vec<Speed>, now: Instant) {
+        // sing-box emits once per second. A socket read can contain multiple frames;
+        // preserve their cadence rather than collapsing every point into the newest second.
+        let count = speeds.len();
+        for (index, speed) in speeds.into_iter().enumerate() {
+            let age = Duration::from_secs((count - index - 1) as u64);
+            self.accept(speed, now.checked_sub(age).unwrap_or(now));
+        }
+    }
+    fn speed(&self, now: Instant) -> Option<Speed> {
+        if self.endpoint.is_none() {
+            return Some(Speed::default());
+        }
+        self.latest
+            .filter(|(_, at)| now.duration_since(*at) < Duration::from_secs(3))
+            .map(|(speed, _)| speed)
+    }
+    pub(crate) fn snapshot(&self, now: Instant) -> TrafficSnapshot {
+        let speed = self.speed(now).unwrap_or_default();
+        TrafficSnapshot {
+            session: self.session,
+            running: self.endpoint.is_some(),
+            upload_speed: speed.up,
+            download_speed: speed.down,
+            history: self
+                .history
+                .iter()
+                .filter_map(|(speed, at)| {
+                    let age = now.duration_since(*at);
+                    (age < Duration::from_secs(60)).then_some(TrafficPoint {
+                        age_ms: age.as_millis() as u64,
+                        up: speed.up,
+                        down: speed.down,
+                    })
+                })
+                .collect(),
+        }
+    }
+}
+type Sample = Arc<Mutex<TrafficState>>;
 async fn consume(endpoint: Endpoint, sample: Sample) {
     let Ok(client) = reqwest::Client::builder()
         .no_proxy()
@@ -131,37 +217,43 @@ async fn consume(endpoint: Endpoint, sample: Sample) {
             let mut frames = Frames::default();
             while let Ok(Some(bytes)) = response.chunk().await {
                 match frames.push(&bytes) {
-                    Ok(Some(speed)) => *sample.lock().unwrap() = Some((speed, Instant::now())),
-                    Ok(None) => {}
+                    Ok(speeds) => {
+                        let now = Instant::now();
+                        let mut state = sample.lock().unwrap();
+                        state.accept_frames(speeds, now);
+                    }
                     Err(()) => break,
                 }
             }
         }
-        *sample.lock().unwrap() = None;
+        sample.lock().unwrap().latest = None;
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
 }
 
 pub fn start(app: AppHandle, core: Arc<Mutex<Core>>) {
+    let sample: Sample = Arc::default();
+    app.manage(sample.clone());
     tauri::async_runtime::spawn(async move {
-        let sample: Sample = Arc::default();
         let mut active = None;
         let mut task: Option<tauri::async_runtime::JoinHandle<()>> = None;
         loop {
             tokio::time::sleep(Duration::from_millis(250)).await;
             let controls = app.state::<tray::Controls>();
             let enabled = controls.speed_enabled();
-            let endpoint = core.try_lock().ok().and_then(|state| {
-                (enabled && state.phase == Phase::Connected && state.child.is_some())
+            let endpoint = match core.try_lock() {
+                Ok(state) => (state.phase == Phase::Connected && state.child.is_some())
                     .then(|| state.traffic_endpoint.clone())
-                    .flatten()
-            });
+                    .flatten(),
+                // Contention is not a disconnect; keep the current session and history.
+                Err(_) => continue,
+            };
             if active != endpoint {
                 if let Some(previous) = task.take() {
                     previous.abort();
                     let _ = previous.await;
                 }
-                *sample.lock().unwrap() = None;
+                sample.lock().unwrap().switch(endpoint.clone());
                 active = endpoint.clone();
                 if let Some(endpoint) = endpoint {
                     task = Some(tauri::async_runtime::spawn(consume(
@@ -170,15 +262,7 @@ pub fn start(app: AppHandle, core: Arc<Mutex<Core>>) {
                     )));
                 }
             }
-            let speed = if active.is_none() {
-                Some(Speed::default())
-            } else {
-                sample
-                    .lock()
-                    .unwrap()
-                    .filter(|(_, received)| received.elapsed() < Duration::from_secs(3))
-                    .map(|(speed, _)| speed)
-            };
+            let speed = sample.lock().unwrap().speed(Instant::now());
             // UI calls must happen without the core mutex: connecting and exiting
             // may hold it while doing IO. Updates are deduplicated in the tray.
             let _ = controls.render_speed(&app, enabled, speed);
@@ -198,14 +282,64 @@ mod tests {
     #[test]
     fn handles_split_and_coalesced_frames_and_rejects_invalid_input() {
         let mut frames = Frames::default();
-        assert_eq!(frames.push(br#"{"up":123,"down":"#), Ok(None));
+        assert_eq!(frames.push(br#"{"up":123,"down":"#), Ok(vec![]));
         assert_eq!(
             frames.push(b"456}\n{\"up\":7,\"down\":8}\n"),
-            Ok(Some(Speed { up: 7, down: 8 }))
+            Ok(vec![Speed { up: 123, down: 456 }, Speed { up: 7, down: 8 }])
         );
         assert!(frames.push(b"{\"up\":-1,\"down\":0}\n").is_err());
         assert!(Frames::default().push(&vec![b'x'; 8193]).is_err());
         assert!(Frames::default().push(b"{}\n").is_err());
+    }
+    #[test]
+    fn coalesced_samples_keep_separate_seconds() {
+        let mut state = TrafficState::default();
+        state.switch(Some(Endpoint::new().unwrap()));
+        let now = Instant::now();
+        state.accept_frames(
+            vec![Speed { up: 1, down: 100 }, Speed { up: 2, down: 200 }],
+            now,
+        );
+        let snapshot = state.snapshot(now);
+        assert_eq!(snapshot.history[0].age_ms, 1000);
+        assert_eq!(snapshot.history[1].age_ms, 0);
+        assert_eq!(snapshot.download_speed, 200);
+    }
+    #[test]
+    fn native_rates_survive_without_connections_and_expire_by_time() {
+        let mut state = TrafficState::default();
+        state.switch(Some(Endpoint::new().unwrap()));
+        let now = Instant::now();
+        state.accept(
+            Speed {
+                up: 123,
+                down: 1_048_576,
+            },
+            now,
+        );
+        let snapshot = state.snapshot(now + Duration::from_secs(1));
+        assert_eq!(snapshot.download_speed, 1_048_576);
+        assert_eq!(snapshot.history[0].age_ms, 1000);
+        assert_eq!(
+            state.snapshot(now + Duration::from_secs(3)).download_speed,
+            0
+        );
+        assert_eq!(
+            state.snapshot(now + Duration::from_secs(59)).history.len(),
+            1
+        );
+        assert!(state
+            .snapshot(now + Duration::from_secs(60))
+            .history
+            .is_empty());
+        state.accept(Speed { up: 4, down: 5 }, now + Duration::from_secs(61));
+        assert_eq!(state.history.len(), 1);
+        state.switch(Some(Endpoint::new().unwrap()));
+        assert!(state.history.is_empty());
+        assert_eq!(state.snapshot(now + Duration::from_secs(62)).session, 2);
+        state.switch(None);
+        assert!(!state.snapshot(now + Duration::from_secs(62)).running);
+        assert_eq!(state.speed(now), Some(Speed::default()));
     }
     #[test]
     fn controller_is_private_and_rotates_credentials() {

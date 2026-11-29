@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-connection-watch"
+description = "Enables the set_connection_watch command without any pre-configured scope."
+commands.allow = ["set_connection_watch"]
+
+[[permission]]
+identifier = "deny-set-connection-watch"
+description = "Denies the set_connection_watch command without any pre-configured scope."
+commands.deny = ["set_connection_watch"]

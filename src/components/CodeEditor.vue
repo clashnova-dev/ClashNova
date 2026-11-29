@@ -76,14 +76,14 @@
     min-height: 0;
     min-width: 0;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-field);
     overflow: hidden;
     background: var(--bg);
   }
   .code-gutter {
     flex: none;
     overflow: hidden;
-    padding: 12px 0;
+    padding: var(--space-12) 0;
     text-align: right;
     color: var(--muted);
     background: var(--surface);
@@ -91,7 +91,7 @@
     user-select: none;
   }
   .code-gutter > div {
-    padding: 0 10px 0 14px;
+    padding: 0 var(--space-10) 0 var(--space-14);
     min-width: 20px;
     font:
       13px/20px ui-monospace,
@@ -100,6 +100,10 @@
       Consolas,
       monospace;
     font-variant-numeric: tabular-nums;
+  }
+  /* 编辑器用光标指示输入焦点，不叠加公共弹窗的外圈阴影。 */
+  .code-editor .code-input:focus-visible {
+    box-shadow: none;
   }
   .code-area {
     position: relative;
@@ -110,7 +114,7 @@
   .code-layer,
   .code-input {
     margin: 0;
-    padding: 12px 14px;
+    padding: var(--space-12) var(--space-14);
     border: 0;
     box-sizing: border-box;
     font:

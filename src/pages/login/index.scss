@@ -24,35 +24,36 @@
 .login-card {
   width: 100%;
   margin: auto 0;
-  padding: 4px 28px 28px;
+  padding: var(--space-4) var(--space-28) var(--space-28);
 }
 .login-card h1 {
   margin: 0;
-  font-size: 25px;
+  font-size: var(--font-metric);
   line-height: 32px;
   letter-spacing: -0.025em;
 }
 .login-card > p {
-  margin: 6px 0 12px;
+  margin: var(--space-6) 0 var(--space-12);
   color: var(--muted);
-  font-size: 15px;
+  font-size: var(--font-body);
 }
 .login-card form {
   display: grid;
-  gap: 12px;
+  gap: var(--space-12);
 }
 .login-card label {
   display: grid;
-  gap: 6px;
-  font-size: 15px;
+  gap: var(--space-6);
+  font-size: var(--font-body);
   font-weight: 600;
 }
 .login-card input {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0 var(--space-12);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-field);
   background: var(--bg);
   color: inherit;
   font-weight: 400;
@@ -60,8 +61,8 @@
 .login-card .remember-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
+  gap: var(--space-8);
+  font-size: var(--font-body);
   font-weight: 400;
   cursor: pointer;
 }
@@ -74,25 +75,25 @@
   cursor: pointer;
 }
 .login-submit {
-  min-height: 42px;
+  min-height: var(--control-height);
 }
 .local-entry {
   width: 100%;
-  margin-top: 10px;
+  margin-top: var(--space-10);
 }
 @media (min-width: 560px) {
   .login-page {
     background: var(--surface);
   }
   .login-body {
-    padding: 20px 24px;
+    padding: var(--space-20) var(--space-24);
   }
   .login-card {
     width: 420px;
     margin: auto;
-    padding: 22px 30px 24px;
+    padding: var(--space-22) 30px var(--space-24);
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: var(--radius-card);
     background: var(--bg);
     box-shadow: var(--shadow-card);
   }

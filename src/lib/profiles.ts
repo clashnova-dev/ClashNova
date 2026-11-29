@@ -1,3 +1,5 @@
+import { normalizeProfileRules } from "./profile-routing.ts";
+
 export type ProfileNode = {
   id: string;
   name: string;
@@ -18,24 +20,6 @@ type Outbound = {
   outbounds?: string[];
   default?: string;
 };
-
-// A privileged TUN core rejects rule_set (see the TUN service's safe_config) and sing-box 1.14
-// dropped the legacy geoip/geosite databases, so an imported route/dns rule that matches on any
-// of them cannot run and would fail the whole connection. Drop those rules and their rule-set
-// definitions; the client provides its own China routing in rule mode, so nothing useful is lost.
-const UNSUPPORTED_MATCHERS = new Set(["rule_set", "geoip", "geosite"]);
-function matchesUnsupported(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(matchesUnsupported);
-  if (value && typeof value === "object")
-    return Object.entries(value).some(([key, inner]) => UNSUPPORTED_MATCHERS.has(key) || matchesUnsupported(inner));
-  return false;
-}
-function stripUnsupportedRules(section: unknown): void {
-  if (!section || typeof section !== "object") return;
-  const block = section as { rule_set?: unknown; rules?: unknown };
-  delete block.rule_set;
-  if (Array.isArray(block.rules)) block.rules = block.rules.filter(rule => !matchesUnsupported(rule));
-}
 
 // sing-box 1.12 reshaped dns.servers and removed the legacy forms in 1.14: a server is now
 // {type, server, ...} instead of {address}. An imported subscription written for an older core
@@ -229,8 +213,7 @@ export function parseSingBoxProfile(raw: string): {
       default: nodes[0].id,
     });
   }
-  stripUnsupportedRules(config.route);
-  stripUnsupportedRules(config.dns);
+  normalizeProfileRules(config);
   normalizeLegacyDns(config.dns);
   return { config, nodes };
 }

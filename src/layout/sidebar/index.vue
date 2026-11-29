@@ -1,26 +1,13 @@
-<template>
-  <aside class="nav">
-    <div v-if="isMac" class="mac-traffic-space" data-tauri-drag-region aria-hidden="true" />
-    <div class="logo">
-      <img class="logo-img" :src="icon" /><span><strong>ClashNova</strong></span>
-    </div>
-    <BaseButton
-      v-for="item in navigation"
-      :key="item.key"
-      :class="{ on: tab === item.key || (item.key === 'settings' && tab === 'help') }"
-      :title="tx(item.label)"
-      @click="tab = item.key"
-    >
-      <component :is="item.icon" class="nav-glyph" :size="21" :stroke-width="1.8" /><span class="nav-label">{{
-        tx(item.label)
-      }}</span>
-    </BaseButton>
-  </aside>
-</template>
 <script setup lang="ts">
+  import { computed } from "vue";
   import { useApp } from "../../composables/useApp";
-  import icon from "../../assets/icon/favicon.png";
-  import BaseButton from "../../components/ui/BaseButton.vue";
-
+  import SidebarNav from "../../components/ui/SidebarNav.vue";
   const { isMac, navigation, tab, tx } = useApp();
+  function select(value: string) {
+    tab.value = value as typeof tab.value;
+  }
+  const items = computed(() => navigation.value.map(item => ({ ...item, label: tx(item.label) })));
 </script>
+<template>
+  <SidebarNav :model-value="tab" :items="items" :mac="isMac" @update:model-value="select($event)" />
+</template>

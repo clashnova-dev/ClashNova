@@ -109,7 +109,8 @@ fn linux_system_proxy(own_port: u16) -> Vec<String> {
 }
 
 fn command_output(args: &[&str]) -> Result<String, ()> {
-    let output = Command::new(args[0])
+    let mut command = Command::new(args[0]);
+    let output = crate::hide_console(&mut command)
         .args(&args[1..])
         .output()
         .map_err(|_| ())?;

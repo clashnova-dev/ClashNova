@@ -1,6 +1,8 @@
 import type zhCN from "./zh-CN.ts";
 
 const fr: Record<keyof typeof zhCN, string> = {
+  "subscriptions.skippedSsrNodes": "sing-box ne prend pas en charge SSR. {count} nœuds exclus du profil actif : {names}. L’abonnement original est conservé intégralement.",
+  "error.subscriptionRuleUnsupported": "Impossible de convertir cette règle ou stratégie sans perte : {detail}. Utilisez un abonnement sing-box. Le profil précédent est conservé.",
   "confirmation.portTitle": "Port occupé",
   "confirmation.portBody":
     "Le port {port} est utilisé par les processus ci-dessous. Les arrêter peut interrompre leurs applications et connexions. Libérer le port et continuer ?",
@@ -265,15 +267,12 @@ const fr: Record<keyof typeof zhCN, string> = {
   "app.signOut": "Se déconnecter",
   "app.maximizeOrRestore": "Agrandir ou restaurer",
   "app.closeAddSubscription": "Fermer l'ajout d'abonnement",
-  "app.addASubscriptionUrlOr": "Ajoutez une URL d'abonnement ou importez une configuration locale.",
   "app.subscriptionName": "Nom de l'abonnement",
   "app.forExampleEveryday": "Par exemple : Quotidien",
   "app.subscriptionUrl": "URL d'abonnement",
   "app.orImportALocalFile": "Ou importez un fichier local",
   "app.chooseFile": "Choisir un fichier",
   "app.useAUrlInstead": "Utiliser plutôt une URL",
-  "app.supportsSingBoxJsonClash":
-    "Prend en charge sing-box JSON, Clash YAML et les liens de partage. La conversion s'effectue localement.",
   "app.importing": "Importation…",
   "app.importUse": "Importer et utiliser",
   "deepLink.importTitle": "Confirmer l'importation",
@@ -298,7 +297,6 @@ const fr: Record<keyof typeof zhCN, string> = {
   "overview.quickAccess": "Accès rapide",
   "overview.stopping": "Arrêt…",
   "overview.addASubscription": "Ajouter un abonnement",
-  "overview.proxyRunning": "Proxy actif",
   "overview.clickToDisconnect": "Cliquez pour vous déconnecter",
   "overview.routing": "Routage du trafic",
   "overview.latencyPending": "Latence en attente",
@@ -400,11 +398,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "subscriptions.updateSubscription": "Mettre à jour l'abonnement",
   "subscriptions.removeSubscription": "Supprimer l'abonnement",
   "subscriptions.editTitle": "Modifier le fichier",
-  "subscriptions.editHint":
-    "Modifiez la configuration de « {name} ». Les changements prennent effet à l'enregistrement.",
-  "subscriptions.editRemoteHint":
-    "Modifiez la configuration de « {name} ». Cet abonnement a une source de mise à jour — l'actualisation écrase les modifications locales.",
-  "subscriptions.editNamed": "Modifier {name}",
+  "subscriptions.editNamed": "Modifier la source · {name}",
   "subscriptions.editPaste": "Coller depuis le presse-papiers",
   "subscriptions.editFormat": "Formater",
   "subscriptions.editExpand": "Plein écran",
@@ -845,7 +839,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "Proxy démarré sur le port mixed {address}:{port}",
   "native.coreSpawnFailed": "Impossible de trouver ou de démarrer sing-box : {error}",
   "native.coreStartFailed": "sing-box n'a pas réussi à démarrer : {status}",
-  "native.coreListenTimeout": "sing-box n'a pas commencé à écouter sur le port local dans les 5 secondes",
+  "native.coreListenTimeout": "sing-box n’a pas commencé à écouter sur le port local {port} dans les {seconds} secondes. Consultez les journaux du cœur",
   "native.egressCheckFailed":
     "La vérification de connectivité du nœud a échoué : {error}. Le proxy système n'a pas été modifié. Vérifiez le protocole et la clé du serveur du nœud.",
   "native.coreExitedReconnecting": "Le noyau s'est arrêté. Reconnexion…",
@@ -880,6 +874,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "Impossible de démarrer le noyau de test",
   "native.probeConfigRejected": "La configuration du nœud a été rejetée",
   "native.probeCoreStartTimeout": "Le service de test a mis trop de temps à démarrer",
+  "native.probeInvalidTransfer": "Le serveur de test n’a pas confirmé un transfert valide. Réessayez ou choisissez un autre nœud.",
   "native.probeTimedOut": "La poignée de main ou la requête a expiré. Réessayez le test ou tentez de vous connecter.",
   "native.probeFailed": "Échec du test : {error}",
   "native.openUnsupported": "Impossible d'ouvrir ce lien",

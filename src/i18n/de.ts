@@ -1,6 +1,8 @@
 import type zhCN from "./zh-CN.ts";
 
 const de: Record<keyof typeof zhCN, string> = {
+  "subscriptions.skippedSsrNodes": "sing-box unterstützt SSR nicht. {count} Knoten wurden aus dem Laufzeitprofil ausgeschlossen: {names}. Das Originalabonnement bleibt vollständig erhalten.",
+  "error.subscriptionRuleUnsupported": "Abonnementregel oder Richtlinie kann nicht verlustfrei konvertiert werden: {detail}. Bitte sing-box verwenden. Das bisherige Profil bleibt erhalten.",
   "confirmation.portTitle": "Port belegt",
   "confirmation.portBody":
     "Port {port} wird von den folgenden Prozessen verwendet. Das Beenden kann Anwendungen und Verbindungen unterbrechen. Port freigeben und verbinden?",
@@ -268,15 +270,12 @@ const de: Record<keyof typeof zhCN, string> = {
   "app.signOut": "Abmelden",
   "app.maximizeOrRestore": "Maximieren oder wiederherstellen",
   "app.closeAddSubscription": "Abonnement hinzufügen schließen",
-  "app.addASubscriptionUrlOr": "Füge eine Abonnement-URL hinzu oder importiere eine lokale Konfiguration.",
   "app.subscriptionName": "Abonnementname",
   "app.forExampleEveryday": "Zum Beispiel: Alltag",
   "app.subscriptionUrl": "Abonnement-URL",
   "app.orImportALocalFile": "Oder eine lokale Datei importieren",
   "app.chooseFile": "Datei auswählen",
   "app.useAUrlInstead": "Stattdessen eine URL verwenden",
-  "app.supportsSingBoxJsonClash":
-    "Unterstützt sing-box JSON, Clash YAML und Share-Links. Die Konvertierung erfolgt lokal.",
   "app.importing": "Import läuft…",
   "app.importUse": "Importieren & verwenden",
   "deepLink.importTitle": "Import bestätigen",
@@ -301,7 +300,6 @@ const de: Record<keyof typeof zhCN, string> = {
   "overview.quickAccess": "Schnellzugriff",
   "overview.stopping": "Wird gestoppt…",
   "overview.addASubscription": "Abonnement hinzufügen",
-  "overview.proxyRunning": "Proxy aktiv",
   "overview.clickToDisconnect": "Zum Trennen klicken",
   "overview.routing": "Traffic-Routing",
   "overview.latencyPending": "Latenz ausstehend",
@@ -401,10 +399,7 @@ const de: Record<keyof typeof zhCN, string> = {
   "subscriptions.updateSubscription": "Abonnement aktualisieren",
   "subscriptions.removeSubscription": "Abonnement entfernen",
   "subscriptions.editTitle": "Datei bearbeiten",
-  "subscriptions.editHint": "Bearbeite die Konfiguration von „{name}“. Änderungen werden beim Speichern wirksam.",
-  "subscriptions.editRemoteHint":
-    "Bearbeite die Konfiguration von „{name}“. Dieses Abonnement hat eine Aktualisierungsquelle – beim Aktualisieren werden lokale Änderungen überschrieben.",
-  "subscriptions.editNamed": "{name} bearbeiten",
+  "subscriptions.editNamed": "Quelldatei bearbeiten · {name}",
   "subscriptions.editPaste": "Aus Zwischenablage einfügen",
   "subscriptions.editFormat": "Formatieren",
   "subscriptions.editExpand": "Vollbild",
@@ -838,7 +833,7 @@ const de: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "Proxy auf Mixed-Port {address}:{port} gestartet",
   "native.coreSpawnFailed": "sing-box konnte nicht gefunden oder gestartet werden: {error}",
   "native.coreStartFailed": "sing-box konnte nicht gestartet werden: {status}",
-  "native.coreListenTimeout": "sing-box hat nicht innerhalb von 5 Sekunden begonnen, am lokalen Port zu lauschen",
+  "native.coreListenTimeout": "sing-box hat nicht innerhalb von {seconds} Sekunden begonnen, am lokalen Port {port} zu lauschen. Prüfen Sie die Core-Protokolle",
   "native.egressCheckFailed":
     "Die Konnektivitätsprüfung des Knotens ist fehlgeschlagen: {error}. Der Systemproxy wurde nicht geändert. Prüfe das Serverprotokoll und den Schlüssel des Knotens.",
   "native.coreExitedReconnecting": "Der Kern wurde beendet. Verbindung wird wiederhergestellt…",
@@ -875,6 +870,7 @@ const de: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "Der Testkern konnte nicht gestartet werden",
   "native.probeConfigRejected": "Die Knotenkonfiguration wurde abgelehnt",
   "native.probeCoreStartTimeout": "Der Testdienst hat zu lange zum Starten gebraucht",
+  "native.probeInvalidTransfer": "Der Testserver hat keine gültige Übertragung bestätigt. Erneut versuchen oder einen anderen Knoten wählen.",
   "native.probeTimedOut":
     "Zeitüberschreitung bei Handshake oder Anfrage. Wiederhole den Test oder versuche zu verbinden.",
   "native.probeFailed": "Test fehlgeschlagen: {error}",

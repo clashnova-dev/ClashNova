@@ -1,6 +1,8 @@
 import type zhCN from "./zh-CN.ts";
 
 const en: Record<keyof typeof zhCN, string> = {
+  "subscriptions.skippedSsrNodes": "sing-box does not support SSR. Excluded {count} nodes from the runtime profile: {names}. The original subscription is kept intact.",
+  "error.subscriptionRuleUnsupported": "Cannot preserve this subscription rule or policy: {detail}. Use a sing-box subscription. The previous profile was not replaced.",
   "confirmation.portTitle": "Port in use",
   "confirmation.portBody":
     "Port {port} is used by the processes below. Stopping them may interrupt their applications and connections. Free the port and continue?",
@@ -259,14 +261,12 @@ const en: Record<keyof typeof zhCN, string> = {
   "app.signOut": "Sign out",
   "app.maximizeOrRestore": "Maximize or restore",
   "app.closeAddSubscription": "Close add subscription",
-  "app.addASubscriptionUrlOr": "Add a subscription URL or import a local configuration.",
   "app.subscriptionName": "Subscription name",
   "app.forExampleEveryday": "For example: Everyday",
   "app.subscriptionUrl": "Subscription URL",
   "app.orImportALocalFile": "Or import a local file",
   "app.chooseFile": "Choose file",
   "app.useAUrlInstead": "Use a URL instead",
-  "app.supportsSingBoxJsonClash": "Supports sing-box JSON, Clash YAML and share links. Conversion takes place locally.",
   "app.importing": "Importing…",
   "app.importUse": "Import & use",
   "deepLink.importTitle": "Confirm subscription import",
@@ -290,7 +290,6 @@ const en: Record<keyof typeof zhCN, string> = {
   "overview.quickAccess": "Quick access",
   "overview.stopping": "Stopping…",
   "overview.addASubscription": "Add a subscription",
-  "overview.proxyRunning": "Proxy running",
   "overview.clickToDisconnect": "Click to disconnect",
   "overview.routing": "Traffic routing",
   "overview.latencyPending": "Latency pending",
@@ -388,10 +387,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "subscriptions.updateSubscription": "Update subscription",
   "subscriptions.removeSubscription": "Remove subscription",
   "subscriptions.editTitle": "Edit file",
-  "subscriptions.editHint": "Edit the configuration for “{name}”. Changes take effect on save.",
-  "subscriptions.editRemoteHint":
-    "Edit the configuration for “{name}”. This subscription has an update source — refreshing overwrites local edits.",
-  "subscriptions.editNamed": "Edit {name}",
+  "subscriptions.editNamed": "Edit source · {name}",
   "subscriptions.editPaste": "Paste from clipboard",
   "subscriptions.editFormat": "Format",
   "subscriptions.editExpand": "Fullscreen",
@@ -819,7 +815,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "Proxy started on mixed port {address}:{port}",
   "native.coreSpawnFailed": "Could not find or start sing-box: {error}",
   "native.coreStartFailed": "sing-box failed to start: {status}",
-  "native.coreListenTimeout": "sing-box did not start listening on the local port within 5 seconds",
+  "native.coreListenTimeout": "sing-box did not start listening on local port {port} within {seconds} seconds; check the core logs",
   "native.egressCheckFailed":
     "The node connectivity check failed: {error}. The system proxy was not changed. Check the node's server protocol and key.",
   "native.coreExitedReconnecting": "The core exited. Reconnecting…",
@@ -855,6 +851,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "Could not start the test core",
   "native.probeConfigRejected": "The node configuration was rejected",
   "native.probeCoreStartTimeout": "The test service took too long to start",
+  "native.probeInvalidTransfer": "The speed-test server did not confirm a valid transfer. Retry or choose another node.",
   "native.probeTimedOut": "Handshake or request timed out. Retry the test or try connecting.",
   "native.probeFailed": "Test failed: {error}",
   "native.openUnsupported": "Can't open this link",

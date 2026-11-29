@@ -1,9 +1,5 @@
 import { subscriptionsStoreKey, type SettingStore, type StoreStatus } from "./settings-store.ts";
-
-type SubscriptionFiles = {
-  loadSubscriptions(): Promise<string>;
-  saveSubscriptions(data: string): Promise<void>;
-};
+import type { SubscriptionApi } from "../bridge";
 
 async function clearLegacyCopy(store: SettingStore | null, status?: StoreStatus) {
   if (!store || status?.useStore === false) return;
@@ -18,11 +14,11 @@ async function clearLegacyCopy(store: SettingStore | null, status?: StoreStatus)
 
 /** The dedicated file wins, including an intentionally empty list. The old setting is migration-only. */
 export async function loadExternalSubscriptions(
-  files: SubscriptionFiles,
+  api: SubscriptionApi,
   legacy: SettingStore | null,
   status?: StoreStatus
 ): Promise<unknown[]> {
-  const current: unknown = JSON.parse(await files.loadSubscriptions());
+  const current: unknown = JSON.parse(await api.load());
   if (Array.isArray(current)) {
     await clearLegacyCopy(legacy, status);
     return current;
@@ -33,9 +29,34 @@ export async function loadExternalSubscriptions(
   const previous = await legacy.get(subscriptionsStoreKey);
   if (previous == null) return [];
   if (!Array.isArray(previous)) throw new Error("native.subscriptionListInvalid");
-  await files.saveSubscriptions(JSON.stringify(previous));
-  const checked: unknown = JSON.parse(await files.loadSubscriptions());
+  await api.save(JSON.stringify(previous));
+  const checked: unknown = JSON.parse(await api.load());
   if (JSON.stringify(checked) !== JSON.stringify(previous)) throw new Error("error.preferencesNotSaved");
   await clearLegacyCopy(legacy, status);
   return previous;
+}
+
+export const activeSubscriptionStoreKey = "activeSubscriptionId";
+
+/** 原生选择优先；空字符串表示明确停用，不能当成缺失而回退到第一项。 */
+export async function loadActiveSubscription(
+  store: SettingStore, webviewCopy: string | null, legacyId: string,
+): Promise<string | null> {
+  const current = await store.get(activeSubscriptionStoreKey);
+  if (current != null) {
+    if (typeof current !== "string") throw new Error("error.preferencesNotSaved");
+    return current;
+  }
+  if (webviewCopy) {
+    try {
+      const value = JSON.parse(webviewCopy);
+      if (typeof value?.activeExternalId === "string") return value.activeExternalId;
+    } catch { /* 损坏的旧缓存不覆盖可用的旧版设置。 */ }
+  }
+  return legacyId || null;
+}
+
+export async function saveActiveSubscription(store: SettingStore, id: string): Promise<void> {
+  await store.set(activeSubscriptionStoreKey, id);
+  await store.save();
 }

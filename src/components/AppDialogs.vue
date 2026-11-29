@@ -18,7 +18,6 @@
         <X :size="20" />
       </BaseButton>
     </div>
-    <p class="dialog-description">{{ t("app.addASubscriptionUrlOr") }}</p>
     <form class="profile-form" @submit.prevent="addExternal">
       <BaseInput
         ref="profileNameInput"
@@ -48,7 +47,6 @@
           {{ t("app.useAUrlInstead") }}
         </BaseButton>
       </div>
-      <p class="hint">{{ t("app.supportsSingBoxJsonClash") }}</p>
       <p v-if="profileError" class="form-error" role="alert">{{ tx(profileError) }}</p>
       <div class="dialog-actions">
         <BaseButton :disabled="busy" @click="closeProfileDialog"> {{ t("common.cancel") }}</BaseButton><BaseButton

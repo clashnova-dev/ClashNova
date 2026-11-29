@@ -19,6 +19,7 @@ export type ProbeDelay = {
 export type AutomaticSelection = {
   tag: string;
   delay?: number | null;
+  delays?: Record<string, number>;
 };
 
 // Per-node status during a batch probe.

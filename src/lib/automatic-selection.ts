@@ -6,6 +6,18 @@ export type Candidate = { id: string; agentOnline: boolean };
 export function outboundTag(id: string, external: boolean) {
   return external ? id : `node-${id.replaceAll("-", "").slice(0, 8)}`;
 }
+
+/** Translate core URLTest histories back to the current profile's node IDs. */
+export function automaticLatencies(delays: Record<string, number>, candidates: Candidate[], external: boolean) {
+  return Object.fromEntries(
+    candidates
+      .filter(node => node.agentOnline)
+      .flatMap(node => {
+        const delay = delays[outboundTag(node.id, external)];
+        return Number.isFinite(delay) && delay > 0 ? [[node.id, delay]] : [];
+      })
+  );
+}
 /** The chain is the connection only while the chosen node is still its exit.
  *  Choosing another node drops it, so the node on screen is the one that connects. */
 export function activeChain(chain: readonly string[], selected: string): string[] {

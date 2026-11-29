@@ -1,6 +1,8 @@
 import type zhCN from "./zh-CN.ts";
 
 const ja: Record<keyof typeof zhCN, string> = {
+  "subscriptions.skippedSsrNodes": "sing-box は SSR に対応していません。実行用設定から {count} 個のノードを除外しました: {names}。元の購読データはすべて保持されます。",
+  "error.subscriptionRuleUnsupported": "この購読ルールまたはポリシーを変換できません: {detail}。sing-box 形式を使用してください。以前の設定は保持されています。",
   "confirmation.portTitle": "ポート使用中",
   "confirmation.portBody":
     "ポート {port} は以下のプロセスが使用しています。終了するとアプリや接続が中断される場合があります。ポートを解放して接続しますか？",
@@ -255,14 +257,12 @@ const ja: Record<keyof typeof zhCN, string> = {
   "app.signOut": "サインアウト",
   "app.maximizeOrRestore": "最大化 / 元に戻す",
   "app.closeAddSubscription": "サブスクリプション追加を閉じる",
-  "app.addASubscriptionUrlOr": "サブスクリプション URL を追加するか、ローカル設定をインポートします。",
   "app.subscriptionName": "サブスクリプション名",
   "app.forExampleEveryday": "例：Everyday",
   "app.subscriptionUrl": "サブスクリプション URL",
   "app.orImportALocalFile": "またはローカルファイルをインポート",
   "app.chooseFile": "ファイルを選択",
   "app.useAUrlInstead": "代わりに URL を使う",
-  "app.supportsSingBoxJsonClash": "sing-box JSON、Clash YAML、共有リンクに対応。変換はローカルで行われます。",
   "app.importing": "インポートしています…",
   "app.importUse": "インポートして使用",
   "deepLink.importTitle": "サブスクリプションのインポートを確認",
@@ -287,7 +287,6 @@ const ja: Record<keyof typeof zhCN, string> = {
   "overview.quickAccess": "クイックアクセス",
   "overview.stopping": "停止しています…",
   "overview.addASubscription": "サブスクリプションを追加",
-  "overview.proxyRunning": "プロキシ稼働中",
   "overview.clickToDisconnect": "クリックして切断",
   "overview.routing": "トラフィックルーティング",
   "overview.latencyPending": "遅延は未測定",
@@ -387,10 +386,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "subscriptions.updateSubscription": "サブスクリプションを更新",
   "subscriptions.removeSubscription": "サブスクリプションを削除",
   "subscriptions.editTitle": "ファイルを編集",
-  "subscriptions.editHint": "「{name}」の設定を直接編集します。保存すると即時反映されます。",
-  "subscriptions.editRemoteHint":
-    "「{name}」の設定を編集します。この購読には更新元があり、更新するとローカルの変更は上書きされます。",
-  "subscriptions.editNamed": "{name} を編集",
+  "subscriptions.editNamed": "ソースを編集 · {name}",
   "subscriptions.editPaste": "クリップボードから貼り付け",
   "subscriptions.editFormat": "整形",
   "subscriptions.editExpand": "全画面",
@@ -819,7 +815,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "mixed ポート {address}:{port} でプロキシを開始しました",
   "native.coreSpawnFailed": "sing-box が見つからないか、起動できませんでした：{error}",
   "native.coreStartFailed": "sing-box の起動に失敗しました：{status}",
-  "native.coreListenTimeout": "sing-box が 5 秒以内にローカルポートの待ち受けを開始しませんでした",
+  "native.coreListenTimeout": "sing-box が {seconds} 秒以内にローカルポート {port} の待ち受けを開始しませんでした。コアログを確認してください",
   "native.egressCheckFailed":
     "ノードの接続チェックに失敗しました：{error}。システムプロキシは変更されていません。ノードのサーバープロトコルとキーを確認してください。",
   "native.coreExitedReconnecting": "コアが終了しました。再接続しています…",
@@ -853,6 +849,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "測定用コアを起動できませんでした",
   "native.probeConfigRejected": "ノードの設定が拒否されました",
   "native.probeCoreStartTimeout": "測定サービスの起動に時間がかかりすぎました",
+  "native.probeInvalidTransfer": "速度テストサーバーが有効な転送を確認できませんでした。再試行するか別のノードを選択してください。",
   "native.probeTimedOut":
     "ハンドシェイクまたはリクエストがタイムアウトしました。測定を再試行するか、接続をお試しください。",
   "native.probeFailed": "テストに失敗しました: {error}",

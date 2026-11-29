@@ -2,11 +2,22 @@ use reqwest::Url;
 fn local_http(url: &Url) -> bool {
     url.scheme() == "http" && matches!(url.host_str(), Some("localhost" | "127.0.0.1"))
 }
-pub fn validate(raw: &str) -> Result<Url, String> {
+pub fn validate_provider(raw: &str) -> Result<Url, String> {
+    let url = parse(raw)?;
+    if matches!(url.scheme(), "http" | "https") {
+        Ok(url)
+    } else {
+        Err("native.subscriptionUrlInvalid".into())
+    }
+}
+fn parse(raw: &str) -> Result<Url, String> {
     if raw.len() > 8192 || raw.chars().any(char::is_control) {
         return Err("native.subscriptionUrlInvalid".into());
     }
-    let url = Url::parse(raw).map_err(|_| "native.subscriptionUrlInvalid")?;
+    Url::parse(raw).map_err(|_| "native.subscriptionUrlInvalid".into())
+}
+pub fn validate(raw: &str) -> Result<Url, String> {
+    let url = parse(raw)?;
     if url.scheme() == "https" || local_http(&url) {
         Ok(url)
     } else {

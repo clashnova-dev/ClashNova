@@ -13,7 +13,6 @@
     <Nodes v-else-if="tab === 'nodes'" />
     <Subscriptions v-else-if="tab === 'sub'" />
     <ConnectionsPage v-else-if="tab === 'connections'" :locale="locale" :node-names="connectionNodeNames" />
-    <RulesPage v-else-if="tab === 'rules'" />
     <Logs v-else-if="tab === 'logs'" />
     <NetworkCheck v-else-if="tab === 'network'" />
     <LanTransfer v-else-if="tab === 'lan'" />
@@ -28,7 +27,6 @@
   import Nodes from "../../pages/nodes/index.vue";
   import Subscriptions from "../../pages/subscriptions/index.vue";
   import ConnectionsPage from "../../pages/connections/index.vue";
-  import RulesPage from "../../pages/rules/index.vue";
   import Logs from "../../pages/logs/index.vue";
   import NetworkCheck from "../../pages/network-check/index.vue";
   import LanTransfer from "../../pages/lan/index.vue";

@@ -32,8 +32,8 @@ export function useLanSyncResponder() {
     if (!approved) confirmation.cancel();
     try {
       const b = await bridge();
-      if (approved) await b.lanRespondSync(req.requestId, true, subs.buildLanSyncPayload());
-      else await b.lanRespondSync(req.requestId, false, "");
+      if (approved) await b.lan.respondSync(req.requestId, true, subs.buildLanSyncPayload());
+      else await b.lan.respondSync(req.requestId, false, "");
     } catch (e) {
       notifications.show({
         body: e instanceof Error ? e.message : String(e),
@@ -45,7 +45,7 @@ export function useLanSyncResponder() {
 
   onMounted(async () => {
     const b = await bridge();
-    const unlisten = await b.onLanSync?.(req => void onRequest(req));
+    const unlisten = await b.lan.onSync(req => void onRequest(req));
     if (disposed) unlisten?.();
     else stop = unlisten ?? null;
   });

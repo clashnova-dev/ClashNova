@@ -127,16 +127,16 @@
   }
   .select-trigger {
     width: 100%;
-    height: 40px;
-    min-height: 40px;
+    height: var(--control-height);
+    min-height: var(--control-height);
     justify-content: flex-start;
-    gap: 8px;
-    padding: 0 10px 0 12px;
+    gap: var(--space-8);
+    padding: 0 var(--space-10) 0 var(--space-12);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius-field);
     background: var(--bg);
     color: var(--strong);
-    font-size: 14px;
+    font-size: var(--font-body);
   }
   .select-trigger:hover:not(:disabled) {
     background: var(--bg);
@@ -177,23 +177,23 @@
     max-height: 240px;
     overflow-y: auto;
     margin: 0;
-    padding: 5px;
+    padding: var(--space-5);
     list-style: none;
     border: 1px solid var(--line);
-    border-radius: 12px;
+    border-radius: var(--radius-card);
     background: var(--bg);
-    box-shadow: 0 12px 28px #14243b24;
+    box-shadow: var(--shadow-popover);
   }
   .select-list li {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
+    gap: var(--space-14);
     min-height: 34px;
-    padding: 6px 10px;
-    border-radius: 8px;
+    padding: var(--space-6) var(--space-10);
+    border-radius: var(--radius-field);
     color: var(--text);
-    font-size: 14px;
+    font-size: var(--font-body);
     white-space: nowrap;
     cursor: pointer;
   }
@@ -207,7 +207,7 @@
   .select-list li .select-meta {
     flex: none;
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
     font-variant-numeric: tabular-nums;
   }
   .select-list li.active {

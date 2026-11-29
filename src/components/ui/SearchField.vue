@@ -5,7 +5,7 @@
   import type { SearchOptions } from "../../lib/connection-search";
   const props = defineProps<{
     modelValue: string;
-    options: SearchOptions;
+    options?: SearchOptions;
     locale: Locale;
     label: string;
     placeholder: string;
@@ -44,7 +44,7 @@
     >
       <X :size="14" />
     </button>
-    <div class="search-modes">
+    <div v-if="options" class="search-modes">
       <button
         v-for="mode in modes"
         :key="mode.key"
@@ -65,15 +65,15 @@
   .search-field {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-8);
     min-width: 210px;
     flex: 0 1 420px;
     width: 420px;
     max-width: 100%;
-    height: 32px;
-    padding: 0 5px 0 10px;
+    height: var(--control-height);
+    padding: 0 var(--space-5) 0 var(--space-10);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     color: var(--muted);
   }
   .search-field:focus-within {
@@ -87,7 +87,7 @@
     border: 0;
     background: transparent;
     color: var(--text);
-    font-size: 13px;
+    font-size: var(--font-body);
   }
   .search-field input::placeholder {
     color: var(--muted);
@@ -97,14 +97,14 @@
     min-height: 24px;
     width: 24px;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--muted);
   }
   .search-modes {
     display: flex;
     flex: none;
-    gap: 1px;
+    gap: var(--space-1);
   }
   .search-modes button.on {
     color: var(--accent-text);

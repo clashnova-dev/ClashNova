@@ -1,8 +1,8 @@
 export const MAIN_WINDOW = {
-  width: 960,
-  height: 670,
-  minWidth: 820,
-  minHeight: 650,
+  width: 980,
+  height: 760,
+  minWidth: 900,
+  minHeight: 640,
 };
 
 export type MainWindowSize = {

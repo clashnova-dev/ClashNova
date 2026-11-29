@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { openDialog } from "../../lib/dialog-focus";
   import { computed, ref, watch, onUnmounted } from "vue";
   import { invoke } from "@tauri-apps/api/core";
   import {
@@ -130,7 +131,7 @@
     try {
       closeRepair();
       const repaired = await repairNetwork();
-      repairDialog.value?.showModal();
+      openDialog(repairDialog.value);
       if (!repaired) {
         await detectRepairs();
         return;
@@ -147,7 +148,7 @@
     }
   }
   function openRepair() {
-    repairDialog.value?.showModal();
+    openDialog(repairDialog.value);
     void detectRepairs();
   }
   function closeRepair() {

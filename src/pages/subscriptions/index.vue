@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { openDialog } from "../../lib/dialog-focus";
   import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
   import { confirmation } from "../../lib/confirmation";
   import { useApp } from "../../composables/useApp";
@@ -59,7 +60,7 @@
     if (subUrl.value !== url && !externalProfiles.value.some(profile => profile.url === url)) return;
     shareUrl.value = url;
     shareName.value = name;
-    nextTick(() => qrDialog.value?.showModal());
+    nextTick(() => openDialog(qrDialog.value));
   }
   async function refreshAccount() {
     if (busy.value) return;
@@ -121,7 +122,7 @@
       { label: t("subscriptions.editInfoTitle"), run: () => openInfo(profile) },
       { label: t("subscriptions.editTitle"), run: () => openEditor(profile) },
       { label: t("subscriptions.editNodesTitle"), run: () => openNodes(profile) },
-      ...(profile.url
+      ...(profile.url || profile.sourceRaw
         ? [
             {
               label: t("subscriptions.updateSubscription"),
@@ -226,7 +227,7 @@
             {{
               activeExternalId === profile.id ? t("subscriptions.enabled") : t("subscriptions.useSubscription")
             }}</BaseButton><BaseButton
-            v-if="profile.url"
+            v-if="profile.url || profile.sourceRaw"
             class="icon-button"
             :disabled="busy"
             :aria-label="t('subscriptions.updateNamed', { name: profile.name })"

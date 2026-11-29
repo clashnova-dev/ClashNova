@@ -1,5 +1,9 @@
 //! Connection observations are ephemeral and never persisted with subscriptions.
-use crate::{connection::Phase, tray_speed::Endpoint, Core};
+use crate::{
+    connection::Phase,
+    tray_speed::{Endpoint, TrafficSnapshot, TrafficState},
+    Core,
+};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, VecDeque},
@@ -255,27 +259,40 @@ pub fn start(app: tauri::AppHandle, core: Arc<Mutex<Core>>) {
         }
     });
 }
-#[derive(Clone, Copy, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Traffic {
     upload_total: u64,
     download_total: u64,
-    upload_speed: u64,
-    download_speed: u64,
+    #[serde(flatten)]
+    rates: TrafficSnapshot,
 }
-fn traffic_of(snapshot: &Snapshot) -> Traffic {
+fn traffic_of(monitor: &Monitor, traffic: &TrafficState) -> Traffic {
+    // The connection poll can lag behind a core restart. Never mix old totals with new rates.
+    let same_session = monitor.endpoint == traffic.endpoint;
     Traffic {
-        upload_total: snapshot.upload_total,
-        download_total: snapshot.download_total,
-        upload_speed: snapshot.active.iter().map(|row| row.upload_speed).sum(),
-        download_speed: snapshot.active.iter().map(|row| row.download_speed).sum(),
+        upload_total: if same_session {
+            monitor.snapshot.upload_total
+        } else {
+            0
+        },
+        download_total: if same_session {
+            monitor.snapshot.download_total
+        } else {
+            0
+        },
+        rates: traffic.snapshot(Instant::now()),
     }
 }
 #[tauri::command]
-pub fn connection_traffic(state: State<Arc<Mutex<Monitor>>>) -> Result<Traffic, String> {
+pub fn connection_traffic(
+    state: State<Arc<Mutex<Monitor>>>,
+    traffic: State<Arc<Mutex<TrafficState>>>,
+) -> Result<Traffic, String> {
+    let traffic = traffic.lock().map_err(|_| "native.connectionsListFailed")?;
     state
         .lock()
-        .map(|monitor| traffic_of(&monitor.snapshot))
+        .map(|monitor| traffic_of(&monitor, &traffic))
         .map_err(|_| "native.connectionsListFailed".into())
 }
 #[tauri::command]
@@ -409,7 +426,7 @@ mod tests {
         assert_eq!(m.snapshot.active[0].metadata.destination_port, "443");
         assert_eq!(m.snapshot.active[0].metadata.inbound, "mixed");
         assert_eq!(m.snapshot.download_total, 2048);
-        let traffic = traffic_of(&m.snapshot);
+        let traffic = traffic_of(&m, &TrafficState::default());
         assert_eq!(traffic.download_total, 2048);
         assert_eq!(traffic.upload_total, 1024);
         let frame =
@@ -420,36 +437,19 @@ mod tests {
         assert_eq!(m.snapshot.closed.len(), 1);
     }
     #[test]
-    fn traffic_summary_sums_live_rates() {
+    fn traffic_summary_does_not_infer_rates_from_active_connections() {
         let mut monitor = Monitor::default();
-        let now = Instant::now();
-        let row = |id: &str, up: u64, down: u64| Connection {
-            id: id.into(),
-            upload: up,
-            download: down,
-            ..Connection::default()
-        };
-        monitor.accept(
-            Frame {
-                upload_total: 0,
-                download_total: 0,
-                connections: Some(vec![row("a", 0, 0), row("b", 0, 0)]),
-            },
-            now,
+        monitor.accept(frame("a", 0), Instant::now());
+        monitor.snapshot.active[0].download_speed = 999;
+        let traffic = traffic_of(&monitor, &TrafficState::default());
+        let json = serde_json::to_value(traffic).unwrap();
+        assert_eq!(json["downloadSpeed"], 0);
+        monitor.endpoint = Some(Endpoint::new().unwrap());
+        monitor.snapshot.download_total = 1234;
+        assert_eq!(
+            traffic_of(&monitor, &TrafficState::default()).download_total,
+            0
         );
-        monitor.accept(
-            Frame {
-                upload_total: 110,
-                download_total: 250,
-                connections: Some(vec![row("a", 100, 200), row("b", 10, 50)]),
-            },
-            now + Duration::from_secs(1),
-        );
-        let traffic = traffic_of(&monitor.snapshot);
-        assert_eq!(traffic.upload_speed, 110);
-        assert_eq!(traffic.download_speed, 250);
-        assert_eq!(traffic.upload_total, 110);
-        assert_eq!(traffic.download_total, 250);
     }
     #[test]
     fn a_stale_connection_watch_cannot_turn_sampling_back_on() {

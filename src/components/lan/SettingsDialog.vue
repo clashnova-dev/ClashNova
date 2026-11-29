@@ -67,17 +67,18 @@
 <style scoped lang="scss">
   .field-label {
     display: block;
-    margin: 16px 0 7px;
+    margin: var(--space-16) 0 7px;
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
   .dialog-field {
+    height: var(--control-height);
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 0 12px;
+    gap: var(--space-8);
+    padding: 0 var(--space-12);
     border: 1px solid var(--border);
-    border-radius: 9px;
+    border-radius: var(--radius-field);
     background: var(--bg);
   }
   .dialog-field:focus-within {
@@ -89,21 +90,22 @@
     flex: 1;
     width: 0;
     min-width: 0;
-    min-height: 40px;
+    height: 100%;
+    min-height: 0;
     padding: 0;
     border: 0;
     outline: 0;
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--font-body);
   }
   .toggle-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: 20px 0 6px;
-    font-size: 13px;
+    gap: var(--space-10);
+    margin: var(--space-20) 0 var(--space-6);
+    font-size: var(--font-body);
     cursor: pointer;
   }
   .toggle-row > span:first-child {
@@ -120,7 +122,7 @@
     flex: none;
     width: 38px;
     height: 22px;
-    border-radius: 11px;
+    border-radius: var(--radius-field);
     background: var(--line);
     transition: background 0.15s ease;
   }
@@ -132,7 +134,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--on-accent);
     box-shadow: 0 1px 2px rgba(16, 24, 40, 0.25);
     transition: transform 0.15s ease;
   }

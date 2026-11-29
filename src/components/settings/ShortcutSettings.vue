@@ -141,15 +141,16 @@
     margin-top: 0;
   }
   .shortcut-input {
+    height: var(--control-height);
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-4);
     width: 260px;
     max-width: 55%;
     min-width: 0;
     padding-inline-end: 4px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--bg);
     flex: none;
   }
@@ -160,14 +161,15 @@
     flex: 1;
     min-width: 0;
     width: 100%;
-    height: 34px;
-    padding: 0 10px;
+    height: 100%;
+    min-height: 0;
+    padding: 0 var(--space-10);
     border: 0;
     outline: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     color: var(--text);
     background: transparent;
-    font-size: 13px;
+    font-size: var(--font-body);
     cursor: pointer;
   }
   .shortcut-input input:disabled {
@@ -186,18 +188,18 @@
   }
   .shortcut-actions {
     display: flex;
-    gap: 16px;
+    gap: var(--space-16);
     align-items: center;
     justify-content: space-between;
-    margin-top: 14px;
+    margin-top: var(--space-14);
   }
   .shortcut-actions small {
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
   .shortcut-error {
     color: var(--danger);
-    font-size: 12px;
+    font-size: var(--font-caption);
     line-height: 1.6;
   }
 </style>

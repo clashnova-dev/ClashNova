@@ -106,7 +106,7 @@ export const useSettingsStore = defineStore(
       if (diagnosticBusy.value) return;
       diagnosticBusy.value = true;
       try {
-        proxyDiagnostic.value = await (await bridge()).proxyDiagnostics();
+        proxyDiagnostic.value = await (await bridge()).network.proxyDiagnostics();
       } catch (error) {
         proxyDiagnostic.value = String(error);
       } finally {
@@ -152,7 +152,7 @@ export const useSettingsStore = defineStore(
           }))
         )
           return;
-        applyNetworkSettings(await (await bridge()).saveNetworkSettings(settings));
+        applyNetworkSettings(await (await bridge()).network.saveSettings(settings));
         await persistSetting(networkSettingsStoreKey, networkSettings.value);
         message.value = "settings.networkSaved";
       } catch (error) {
@@ -177,7 +177,7 @@ export const useSettingsStore = defineStore(
       if (!app || busy.value || tunServiceBusy.value) throw new Error("native.connectionBusy");
       busy.value = true;
       try {
-        const result = await (await bridge()).setApplicationPolicy(app, policy);
+        const result = await (await bridge()).network.setApplicationPolicy(app, policy);
         appPolicies.value = result.policies;
         return result;
       } catch (error) {
@@ -209,7 +209,7 @@ export const useSettingsStore = defineStore(
           ...networkSettings.value,
           tun: { ...networkSettings.value.tun, ...patch },
         };
-        applyNetworkSettings(await (await bridge()).saveNetworkSettings(settings));
+        applyNetworkSettings(await (await bridge()).network.saveSettings(settings));
         await persistSetting(networkSettingsStoreKey, networkSettings.value);
       } catch (error) {
         networkError.value = error instanceof Error ? error.message : String(error);
@@ -237,11 +237,11 @@ export const useSettingsStore = defineStore(
           return false;
         const client = await bridge();
         const reconnect = connected.value;
-        applySnapshot(await client.disconnect());
-        await client.setConnectionMode(connectionMode.value);
-        if (rawProfile.value) await client.saveProfile(buildProfileConfig());
-        if (reconnect) applySnapshot(await client.connect(connectionMode.value));
-        logs.value = await client.logs();
+        applySnapshot(await client.connection.disconnect());
+        await client.connection.setMode(connectionMode.value);
+        if (rawProfile.value) await client.profile.save(buildProfileConfig());
+        if (reconnect) applySnapshot(await client.connection.connect(connectionMode.value));
+        logs.value = await client.log.read();
         return true;
       } catch (error) {
         await reconcileConnectionError(error);

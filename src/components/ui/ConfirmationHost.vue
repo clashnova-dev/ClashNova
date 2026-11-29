@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { openDialog } from "../../lib/dialog-focus";
   import { onMounted, onUnmounted, ref, watch } from "vue";
   import { ShieldAlert, X } from "@lucide/vue";
   import { confirmation } from "../../lib/confirmation";
@@ -19,7 +20,7 @@
     }
     const first = buttons[0],
       last = buttons[buttons.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.value)) {
       event.preventDefault();
       last.focus();
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -29,7 +30,7 @@
   }
   function sync() {
     if (current.value) {
-      if (dialog.value && !dialog.value.open) dialog.value.showModal();
+      openDialog(dialog.value);
     } else if (dialog.value?.open) dialog.value.close();
   }
   watch(current, sync, { flush: "post" });
@@ -41,6 +42,7 @@
   <dialog
     ref="dialog"
     class="confirm-dialog"
+    tabindex="-1"
     role="alertdialog"
     aria-labelledby="confirmation-title"
     aria-describedby="confirmation-body"
@@ -64,7 +66,7 @@
         <li v-for="(detail, index) in current.details" :key="index">{{ tx(detail) }}</li>
       </ul>
       <div class="confirm-actions">
-        <button type="button" autofocus @click="settle(false)">{{ t("common.cancel") }}</button>
+        <button type="button" @click="settle(false)">{{ t("common.cancel") }}</button>
         <button type="button" :class="current.danger ? 'confirm-danger' : 'primary'" @click="settle(true)">
           {{ t(current.confirmLabel || "confirmation.continue") }}
         </button>
@@ -78,28 +80,28 @@
     width: min(420px, calc(100vw - 40px));
     max-height: calc(100dvh - 48px);
     overflow: auto;
-    padding: 24px;
+    padding: var(--space-24);
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius-card);
     background: var(--bg);
     color: var(--text);
-    box-shadow: 0 22px 70px #14213d33;
+    box-shadow: var(--shadow-popover);
   }
   .confirm-dialog::backdrop {
-    background: #101a2d66;
+    background: var(--overlay);
   }
   .confirm-heading {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-12);
   }
   .confirm-icon {
     display: grid;
     place-items: center;
     flex: none;
     width: 40px;
-    height: 40px;
-    border-radius: 12px;
+    height: var(--control-height);
+    border-radius: var(--radius-card);
     color: var(--accent-text);
     background: var(--nav-on);
   }
@@ -111,7 +113,7 @@
     flex: 1;
     min-width: 0;
     margin: 0;
-    font-size: 18px;
+    font-size: var(--font-heading);
     font-weight: 650;
     line-height: 1.4;
     overflow-wrap: anywhere;
@@ -124,30 +126,30 @@
     color: var(--muted);
   }
   .confirm-dialog p {
-    margin: 18px 0 0;
+    margin: var(--space-18) 0 0;
     color: var(--muted);
-    font-size: 14px;
+    font-size: var(--font-body);
     line-height: 1.7;
     overflow-wrap: anywhere;
   }
   .confirm-details {
-    margin: 16px 0 0;
-    padding: 12px 14px 12px 30px;
+    margin: var(--space-16) 0 0;
+    padding: var(--space-12) var(--space-14) var(--space-12) 30px;
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius-field);
     background: var(--surface);
-    font-size: 13px;
+    font-size: var(--font-body);
     line-height: 1.7;
     overflow-wrap: anywhere;
   }
   .confirm-details li + li {
-    margin-top: 6px;
+    margin-top: var(--space-6);
   }
   .confirm-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 10px;
-    margin-top: 24px;
+    gap: var(--space-10);
+    margin-top: var(--space-24);
   }
   .confirm-actions button {
     min-width: 84px;
@@ -165,7 +167,7 @@
   }
   @media (max-width: 480px) {
     .confirm-dialog {
-      padding: 20px;
+      padding: var(--space-20);
     }
     .confirm-actions button {
       flex: 1;

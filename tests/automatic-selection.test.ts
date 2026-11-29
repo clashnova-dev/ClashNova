@@ -20,3 +20,11 @@ test('choosing another node drops a chain that exits elsewhere',()=>{
  assert.deepEqual(activeChain(['sg','us','br'],''),['sg','us','br']);
  assert.deepEqual(activeChain(['only'],'only'),[]);
 });
+
+test('automatic histories populate all eligible nodes using profile-specific tags', async () => {
+ const { automaticLatencies } = await import('../src/lib/automatic-selection.ts');
+ const candidates = [{id:'abcd-1234',agentOnline:true},{id:'efgh-5678',agentOnline:true},{id:'offline',agentOnline:false}];
+ assert.deepEqual(automaticLatencies({'node-abcd1234':80,'node-efgh5678':150,'node-offline':20},candidates,false),{'abcd-1234':80,'efgh-5678':150});
+ assert.deepEqual(automaticLatencies({'abcd-1234':0,'efgh-5678':150,unrelated:10},candidates,true),{'efgh-5678':150});
+ assert.deepEqual(automaticLatencies({'abcd-1234':NaN,'efgh-5678':-1},candidates,true),{});
+});

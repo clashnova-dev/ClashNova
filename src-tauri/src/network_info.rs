@@ -108,14 +108,20 @@ fn current(state: &Arc<Mutex<Core>>) -> Result<(Option<Endpoint>, u16), String> 
         core.network.proxy_port,
     ))
 }
-async fn bounded(mut response: reqwest::Response) -> Result<Vec<u8>, String> {
+async fn bounded(response: reqwest::Response) -> Result<Vec<u8>, String> {
+    bounded_response(response, 65536).await
+}
+async fn bounded_response(
+    mut response: reqwest::Response,
+    limit: usize,
+) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     while let Some(chunk) = response
         .chunk()
         .await
         .map_err(|_| "native.networkInfoReadFailed")?
     {
-        if bytes.len() + chunk.len() > 65536 {
+        if bytes.len() + chunk.len() > limit {
             return Err("native.networkInfoTooLarge".into());
         }
         bytes.extend_from_slice(&chunk);
@@ -186,6 +192,33 @@ pub(crate) async fn query_exit_info(proxy_port: Option<u16>) -> Result<ExitInfo,
 pub struct AutoSelection {
     tag: String,
     delay: Option<u64>,
+    delays: std::collections::HashMap<String, u64>,
+}
+
+fn parse_auto_selection(value: &serde_json::Value) -> Option<AutoSelection> {
+    let proxies = value.get("proxies")?.as_object()?;
+    let group = proxies.get("__airport_auto__")?;
+    let tag = group["now"]
+        .as_str()
+        .filter(|tag| !tag.is_empty())?
+        .to_owned();
+    let latest_delay = |proxy: &serde_json::Value| {
+        proxy["history"].as_array()?.last()?["delay"]
+            .as_u64()
+            .filter(|delay| *delay > 0)
+    };
+    // Only expose members of our URLTest group, never unrelated imported outbounds.
+    let delays: std::collections::HashMap<String, u64> = group["all"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|member| {
+            let tag = member.as_str()?;
+            Some((tag.to_owned(), latest_delay(proxies.get(tag)?)?))
+        })
+        .collect();
+    let delay = delays.get(&tag).copied().or_else(|| latest_delay(group));
+    Some(AutoSelection { tag, delay, delays })
 }
 /// 惰性缓存的 no-proxy client：`get_auto_selection` 每 5s 轮询一次，复用可免去每次重建
 /// client（含 TLS/连接池初始化），并对本地 Clash API 保持 keep-alive。
@@ -210,32 +243,26 @@ pub async fn get_auto_selection(
     };
     let client = auto_selection_client()?;
     let response = endpoint
-        .request(client, reqwest::Method::GET, "/proxies/__airport_auto__")
+        .request(client, reqwest::Method::GET, "/proxies")
         .send()
         .await
         .map_err(|_| "native.autoNodeUnavailable")?;
     if response.status() == reqwest::StatusCode::NOT_FOUND {
         return Ok(None);
     }
-    let raw = bounded(
+    let raw = bounded_response(
         response
             .error_for_status()
             .map_err(|_| "native.autoNodeUnavailable")?,
+        8 * 1024 * 1024,
     )
     .await?;
     let value: serde_json::Value =
         serde_json::from_slice(&raw).map_err(|_| "native.autoNodeDataInvalid")?;
-    let tag = value["now"].as_str().unwrap_or("").to_owned();
-    // URLTest history describes its selected outbound's most recent probe.
-    let delay = value["history"]
-        .as_array()
-        .and_then(|items| items.last())
-        .and_then(|item| item["delay"].as_u64())
-        .filter(|v| *v > 0);
     if current(state.inner())?.0.as_ref() != Some(endpoint) {
         return Err("native.connectionSessionChanged".into());
     }
-    Ok((!tag.is_empty()).then_some(AutoSelection { tag, delay }))
+    Ok(parse_auto_selection(&value))
 }
 
 /// Hot-switch the exit node on the running core through the Clash API selector, so the
@@ -426,6 +453,24 @@ pub async fn network_check(state: State<'_, Arc<Mutex<Core>>>) -> Result<Network
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn automatic_selection_returns_all_valid_member_histories() {
+        let frame = serde_json::json!({"proxies": {
+            "__airport_auto__": {"now":"a", "all":["a","b","failed","untested"], "history":[{"delay":80}]},
+            "a": {"history":[{"delay":100},{"delay":80}]},
+            "b": {"history":[{"delay":150}]},
+            "failed": {"history":[{"delay":0}]},
+            "untested": {"history":[]},
+            "unrelated": {"history":[{"delay":1}]}
+        }});
+        let result = parse_auto_selection(&frame).unwrap();
+        assert_eq!(result.tag, "a");
+        assert_eq!(result.delay, Some(80));
+        assert_eq!(result.delays.len(), 2);
+        assert_eq!(result.delays.get("b"), Some(&150));
+        assert!(parse_auto_selection(&serde_json::json!({"proxies":{}})).is_none());
+    }
+
     #[tokio::test(flavor = "current_thread")]
     async fn trace_rejects_success_status_without_valid_ip() {
         for body in [

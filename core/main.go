@@ -91,7 +91,9 @@ func buildTags() string {
 
 // create parses the configuration and builds the service without starting it.
 func create(path string) (*box.Box, context.CancelFunc, error) {
-	ctx := include.Context(service.ContextWith(context.Background(), deprecated.NewStderrManager(log.StdLogger())))
+	registry := include.OutboundRegistry()
+	registerCompatGroups(registry)
+	ctx := box.Context(service.ContextWith(context.Background(), deprecated.NewStderrManager(log.StdLogger())), include.InboundRegistry(), registry, include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read config: %w", err)
@@ -115,6 +117,7 @@ func create(path string) (*box.Box, context.CancelFunc, error) {
 		cancel()
 		return nil, nil, fmt.Errorf("create service: %w", err)
 	}
+	isolateRuleCache(ctx)
 	return instance, cancel, nil
 }
 

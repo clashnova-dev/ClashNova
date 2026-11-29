@@ -1,4 +1,5 @@
 <script setup lang="ts">
+  import { openDialog } from "../lib/dialog-focus";
   import { computed, ref } from "vue";
   import { Gauge, ArrowDown, ArrowUp, Zap, X, ShieldAlert } from "@lucide/vue";
   import SpeedGauge from "./SpeedGauge.vue";
@@ -71,7 +72,7 @@
 
   function open() {
     armed.value = false;
-    dialog.value?.showModal();
+    openDialog(dialog.value);
   }
   function close() {
     dialog.value?.close();
@@ -160,20 +161,20 @@
   .speed-dialog {
     width: 360px;
     max-width: calc(100vw - 32px);
-    padding: 22px;
+    padding: var(--space-22);
     border: 0;
-    border-radius: 16px;
+    border-radius: var(--radius-card);
     background: var(--bg);
     color: var(--text);
     box-shadow: var(--shadow-hover);
   }
   .speed-dialog::backdrop {
-    background: #18293e66;
+    background: var(--overlay);
   }
   .speed-head {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-10);
   }
   .speed-icon {
     display: grid;
@@ -181,14 +182,14 @@
     flex: none;
     width: 36px;
     height: 36px;
-    border-radius: 10px;
+    border-radius: var(--radius-field);
     background: var(--selected);
     color: var(--accent-text);
   }
   .speed-head h2 {
     flex: 1;
     margin: 0;
-    font-size: 16px;
+    font-size: var(--font-title);
     font-weight: 600;
   }
   .speed-x {
@@ -198,7 +199,7 @@
     min-height: 0;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: transparent;
     color: var(--muted);
   }
@@ -207,9 +208,9 @@
     color: var(--text);
   }
   .speed-node {
-    margin: 10px 0 4px;
+    margin: var(--space-10) 0 var(--space-4);
     color: var(--muted);
-    font-size: 13px;
+    font-size: var(--font-body);
     text-align: center;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -219,27 +220,27 @@
     display: flex;
     align-items: flex-start;
     gap: 9px;
-    margin: 12px 0 0;
+    margin: var(--space-12) 0 0;
     padding: 11px 13px;
-    border-radius: 10px;
-    background: var(--warning-bg, #fff4e5);
-    color: var(--warning-text, #9a5b00);
-    font-size: 13px;
+    border-radius: var(--radius-field);
+    background: var(--warning-bg, var(--warn-bg));
+    color: var(--warning-text, var(--warn));
+    font-size: var(--font-body);
     line-height: 1.55;
   }
   .speed-warn svg {
     flex: none;
-    margin-top: 1px;
+    margin-top: var(--space-1);
   }
   .speed-cost {
     width: 100%;
-    margin-top: 12px;
+    margin-top: var(--space-12);
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: var(--font-body);
   }
   .speed-cost th,
   .speed-cost td {
-    padding: 8px 10px;
+    padding: var(--space-8) var(--space-10);
     text-align: left;
     border-bottom: 1px solid var(--border);
   }
@@ -261,27 +262,27 @@
   .speed-stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-top: 4px;
+    gap: var(--space-8);
+    margin-top: var(--space-4);
   }
   .speed-stat {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-    padding: 10px 4px;
-    border-radius: 10px;
+    gap: var(--space-4);
+    padding: var(--space-10) var(--space-4);
+    border-radius: var(--radius-field);
     background: var(--surface);
   }
   .speed-stat-key {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--space-4);
     color: var(--muted);
-    font-size: 12px;
+    font-size: var(--font-caption);
   }
   .speed-stat strong {
-    font-size: 19px;
+    font-size: var(--font-heading);
     font-weight: 650;
     font-variant-numeric: tabular-nums;
   }
@@ -292,9 +293,9 @@
     color: var(--accent-text);
   }
   .speed-stat strong small {
-    margin-left: 3px;
+    margin-left: var(--space-3);
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--font-caption);
     font-weight: 500;
   }
   .speed-stat.muted strong {
@@ -302,8 +303,8 @@
   }
   .speed-hint,
   .speed-error {
-    margin: 14px 0 0;
-    font-size: 12px;
+    margin: var(--space-14) 0 0;
+    font-size: var(--font-caption);
     line-height: 1.6;
     text-align: center;
   }
@@ -315,12 +316,12 @@
   }
   .speed-actions {
     display: flex;
-    gap: 10px;
-    margin-top: 16px;
+    gap: var(--space-10);
+    margin-top: var(--space-16);
   }
   .speed-actions button {
     flex: 1;
-    min-height: 40px;
+    min-height: var(--control-height);
   }
   .speed-actions .primary {
     flex: 2;

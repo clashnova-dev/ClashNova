@@ -1,6 +1,7 @@
 //! Private, authenticated IPC for the installed TUN service. No shell/path RPC.
 pub mod message;
 pub mod runtime_log;
+pub mod rule_cache;
 use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
     Aes256Gcm, Nonce,
@@ -324,20 +325,19 @@ pub fn validate_profile_options(config: &Value) -> Result<()> {
         match value {
             Value::Object(map) => {
                 for (key, value) in map {
-                    // rule_set 有两种形态,都要安全:规则里是标签引用(字符串),放行;`route.rule_set`
-                    // 定义里是对象,只放行 SagerNet 官方规则集(经 jsDelivr 可信镜像)的远程 https 源
-                    // ——local 规则集会让 root 核心读本地文件,非 SagerNet 路径(jsDelivr 可托管任意
-                    // 仓库)、非 https 一律拒绝。改源要同步改这里。下方通用检查还会再挡任何内嵌 path。
+                    // 标签引用和内联规则不访问文件；内联内容仍接受下面的递归安全检查。
+                    // 远程来源继续沿用白名单，本地规则集仍禁止特权核心读取。
                     if key == "rule_set"
-                        && !value.as_array().is_some_and(|items| {
+                        && !(value.is_string() || value.as_array().is_some_and(|items| {
                             items.iter().all(|item| {
                                 item.is_string()
+                                    || (item["type"] == "inline" && item["rules"].is_array())
                                     || (item["type"].as_str() == Some("remote")
                                         && item["url"].as_str().is_some_and(|url| {
                                             url.starts_with("https://cdn.jsdelivr.net/gh/SagerNet/")
                                         }))
                             })
-                        })
+                        }))
                     {
                         return Err(msg(
                             "native.tunConfigForbiddenOption",
@@ -473,6 +473,8 @@ pub fn safe_config(mut config: Value) -> Result<Value> {
                     | "dns"
                     | "selector"
                     | "urltest"
+                    | "clash-fallback"
+                    | "clash-load-balance"
                     | "shadowsocks"
                     | "vmess"
                     | "vless"
@@ -547,6 +549,17 @@ mod tests {
         assert!(safe_config(config()).is_ok());
     }
     #[test]
+    fn inline_rule_sets_and_scalar_references_still_validate_nested_options() {
+        let mut c = config();
+        c["route"]["rule_set"] = serde_json::json!([
+            {"type":"inline","tag":"provider","rules":[{"domain_suffix":["example.com"]}]}
+        ]);
+        c["route"]["rules"] = serde_json::json!([{"rule_set":"provider","outbound":"direct"}]);
+        assert!(safe_config(c.clone()).is_ok());
+        c["route"]["rule_set"][0]["rules"][0]["path"] = serde_json::json!("/etc/shadow");
+        assert!(safe_config(c).is_err());
+    }
+    #[test]
     fn allows_only_trusted_remote_rule_sets() {
         // 规则里的标签引用(字符串)放行,配套定义为可信镜像上的远程 https 源。
         let mut c = config();
@@ -555,6 +568,13 @@ mod tests {
         ]);
         c["route"]["rules"] = serde_json::json!([{"rule_set":["geosite-cn"],"outbound":"direct"}]);
         assert!(safe_config(c.clone()).is_ok());
+        // Runtime caching never makes client-supplied privileged file paths legal.
+        let mut untrusted_cache = c.clone();
+        untrusted_cache["experimental"]["cache_file"] =
+            serde_json::json!({"enabled":true,"path":"/tmp/client-selected.db"});
+        assert!(validate_profile_options(&untrusted_cache).is_err());
+        let sanitized = safe_config(untrusted_cache).unwrap();
+        assert!(sanitized["experimental"]["cache_file"].is_null());
         // local 规则集(root 读本地文件)拒绝。
         c["route"]["rule_set"] =
             serde_json::json!([{"type":"local","tag":"x","format":"binary","path":"/etc/shadow"}]);
@@ -573,6 +593,16 @@ mod tests {
         c["route"]["rules"] = serde_json::json!([{"rule_set":[{"type":"local","path":"/etc/shadow"}],"outbound":"direct"}]);
         assert!(safe_config(c).is_err());
     }
+    #[test]
+    fn accepts_compat_groups_in_privileged_tun_config() {
+        let mut c = config();
+        c["outbounds"].as_array_mut().unwrap().extend([
+            serde_json::json!({"type":"clash-fallback","tag":"fb","outbounds":["direct"],"interval":"300s"}),
+            serde_json::json!({"type":"clash-load-balance","tag":"lb","outbounds":["fb","direct"],"strategy":"round-robin"}),
+        ]);
+        assert!(safe_config(c).is_ok());
+    }
+
     #[test]
     fn accepts_live_app_slots_without_granting_file_or_listener_access() {
         let mut c = config();

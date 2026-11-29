@@ -7,7 +7,7 @@ use std::{
     net::{TcpListener, TcpStream},
     process::{Child, Command, Stdio},
     sync::{
-        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc, Mutex,
     },
     time::{Duration, Instant},
@@ -22,7 +22,7 @@ static STOPPING: AtomicBool = AtomicBool::new(false);
 const MAX_ACTIVE_PROBES: usize = 64;
 /// 测速计时窗口 10s(下载/上传共用):消耗随实测网速放大 ≈ 网速 × 10s(如 100Mbps≈125MB、
 /// 1Gbps≈1.25GB),据此在测速弹窗向用户提示流量。MAX_BYTES 仅作安全上限,防计时异常时跑飞
-/// (约 1.7Gbps 以内均由窗口主导)。进度回报间隔 250ms。供下载 `speed()` 与上传流式 body 共享。
+/// (约 1.7Gbps 以内均由窗口主导)。下载进度回报间隔 250ms；上传仅在服务端确认接收后回报。
 const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const WINDOW: Duration = Duration::from_secs(10);
 const EMIT_EVERY: Duration = Duration::from_millis(250);
@@ -348,6 +348,21 @@ pub struct SpeedResult {
     millis: u64,
 }
 
+fn valid_download(response: &reqwest::blocking::Response) -> bool {
+    response.status() != reqwest::StatusCode::NO_CONTENT
+        && response.content_length() != Some(0)
+        && !response
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| {
+                let mime = value.to_ascii_lowercase();
+                mime.contains("text/html")
+                    || mime.contains("application/json")
+                    || mime.contains("text/plain")
+            })
+}
+
 /// 单节点下载测速。复用隔离测试核中该节点的本地端口，经代理流式拉取一段数据并计时，
 /// 期间按固定间隔通过 `on_progress(瞬时Mbps, 累计字节)` 回报进度以驱动前端仪表盘。
 ///
@@ -358,10 +373,8 @@ pub fn speed<F: Fn(f64, u64)>(
     tag: String,
     on_progress: F,
 ) -> Result<SpeedResult, String> {
-    // 多源回退。Cloudflare(全球 anycast)最准,通时首选;被机场/CDN 封则毫秒级落下一个。次选
-    // dl.google.com——同为全球边缘(就近接入故测量准),且为非「测速」域名、机场基本不封,是被封
-    // 时的主力;单区的 OVH/Hetzner 大文件仅作最后兜底(跨洲链路会低估真实速度,排在全球边缘源之后)。
-    // 首项 Cloudflare bytes 取 2GiB 以够高速节点跑满 10s 窗口;其余读满窗口或文件 EOF 即断开。
+    // Prefer an anycast test endpoint, then fall back to public binary mirrors.
+    // This measures the selected node's path to the responding server, not an ISP line limit.
     const SOURCES: &[&str] = &[
         "https://speed.cloudflare.com/__down?bytes=2147483648",
         "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb",
@@ -387,24 +400,33 @@ pub fn speed<F: Fn(f64, u64)>(
         // 通用大文件镜像常带跨区/HTTPS 跳转,允许有限次重定向;上限防重定向环。
         .redirect(reqwest::redirect::Policy::limited(3))
         .user_agent(UA)
-        // 兜底:单次请求(含流式读取)空闲超过该时长即判定失败;正常窗口由下方 10s 控制。
+        // 整个请求（含读取）的超时兜底；正常测速窗口由下方 10s 控制。
         .timeout(Duration::from_secs(25))
         // 连接(含代理 CONNECT)阶段单独限时,让失效源快速失败、尽快回退到下一个。
         .connect_timeout(Duration::from_secs(8))
         .build()
         .map_err(|e| e.to_string())?;
     // 依次尝试各源,记录最后一次失败原因;首个返回 2xx 的即用于测速,全部失败才整体报错。
-    let mut response: Option<reqwest::blocking::Response> = None;
+    let mut response: Option<(reqwest::blocking::Response, Instant)> = None;
     let mut last_error: Option<String> = None;
     for url in SOURCES {
         // 用户关闭弹窗会 end 掉测试核,逐源重试前先感知,避免无谓拉起下一个源。
         if session.cancelled.load(Ordering::SeqCst) {
             return Err("native.probeStopped".into());
         }
-        match client.get(*url).send() {
-            Ok(resp) if resp.status().is_success() => {
-                response = Some(resp);
+        let started = Instant::now();
+        match client
+            .get(*url)
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
+            .header(reqwest::header::CACHE_CONTROL, "no-cache")
+            .send()
+        {
+            Ok(resp) if resp.status().is_success() && valid_download(&resp) => {
+                response = Some((resp, started));
                 break;
+            }
+            Ok(resp) if resp.status().is_success() => {
+                last_error = Some("native.probeInvalidTransfer".into());
             }
             Ok(resp) => {
                 last_error = Some(msg(
@@ -416,20 +438,33 @@ pub fn speed<F: Fn(f64, u64)>(
         }
     }
     // SOURCES 非空,循环至少跑一轮,未命中时 last_error 必有值;兜底键仅为类型完整,不会触达。
-    let mut response = match response {
+    let (response, started) = match response {
         Some(resp) => resp,
         None => return Err(last_error.unwrap_or_else(|| "native.probeTimedOut".into())),
     };
 
-    let started = Instant::now();
+    read_download(
+        response,
+        started,
+        || session.cancelled.load(Ordering::SeqCst),
+        on_progress,
+    )
+}
+
+fn read_download<F: Fn(f64, u64), C: Fn() -> bool>(
+    mut response: reqwest::blocking::Response,
+    started: Instant,
+    cancelled: C,
+    on_progress: F,
+) -> Result<SpeedResult, String> {
     let mut total: u64 = 0;
     let mut peak: f64 = 0.0;
-    let mut window_start = Instant::now();
+    let mut window_start = started;
     let mut window_bytes: u64 = 0;
     let mut buf = [0u8; 65536];
     loop {
         // 用户关闭弹窗会 end 掉测试核，此处提前感知以尽快退出下载循环。
-        if session.cancelled.load(Ordering::SeqCst) {
+        if cancelled() {
             return Err("native.probeStopped".into());
         }
         let read = response.read(&mut buf).map_err(|e| e.to_string())?;
@@ -450,6 +485,9 @@ pub fn speed<F: Fn(f64, u64)>(
             break;
         }
     }
+    if total == 0 {
+        return Err("native.probeInvalidTransfer".into());
+    }
     let secs = started.elapsed().as_secs_f64().max(0.001);
     let mbps = total as f64 * 8.0 / 1_000_000.0 / secs;
     Ok(SpeedResult {
@@ -460,92 +498,81 @@ pub fn speed<F: Fn(f64, u64)>(
     })
 }
 
-/// 上传测速用的流式请求体:按 10s 窗口与安全上限产生数据(全 0;TLS 下不可压缩,测的是真实
-/// 吞吐),按 250ms 间隔经 `cb` 回报瞬时速率;读到窗口/上限或被取消即结束。统计量写入共享
-/// [`UploadStats`],body 被 reqwest 取走后仍可读回最终字节/峰值/时长。
-#[derive(Default)]
-struct UploadStats {
-    bytes: AtomicU64,
-    /// 峰值瞬时速率(Mbps)的 f64 位型;单线程写,无需 CAS。
-    peak_bits: AtomicU64,
-    /// 实际传输时长(ms),自首字节起计。
-    millis: AtomicU64,
-}
-
-struct UploadBody {
-    session: Arc<Session>,
-    stats: Arc<UploadStats>,
-    cb: Arc<dyn Fn(f64, u64) + Send + Sync>,
-    /// 首次被读取(真正开始上传)时才起计,排除连接/握手耗时。
-    start: Option<Instant>,
-    window_start: Instant,
-    window_bytes: u64,
-    total: u64,
-    cap: u64,
-}
-
-impl Read for UploadBody {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        // 弹窗关闭会 end 测试核;以错误中断上传,send() 随之失败并由上层归为取消。
-        if self.session.cancelled.load(Ordering::SeqCst) {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "native.probeStopped",
+/// Measure completed uploads, not bytes copied into reqwest or the local proxy buffer.
+/// Cloudflare acknowledges the received body length in cf-meta-upload-bytes.
+fn measure_upload<F: Fn(f64, u64), C: Fn() -> bool>(
+    client: &reqwest::blocking::Client,
+    url: &str,
+    cancelled: C,
+    window: Duration,
+    on_progress: F,
+) -> Result<SpeedResult, String> {
+    let started = Instant::now();
+    let mut total = 0;
+    let mut peak: f64 = 0.0;
+    let mut size = 64 * 1024_u64;
+    while started.elapsed() < window && total < MAX_BYTES {
+        if cancelled() {
+            return Err("native.probeStopped".into());
+        }
+        let bytes = size.min(MAX_BYTES - total);
+        let body = vec![0u8; bytes as usize];
+        let request_start = Instant::now();
+        let response = client
+            .post(url)
+            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
+            .header(reqwest::header::ACCEPT_ENCODING, "identity")
+            .body(body)
+            .timeout(window.saturating_sub(started.elapsed()) + Duration::from_secs(2))
+            .send()
+            .map_err(|error| describe_request_error(&error))?;
+        if cancelled() {
+            return Err("native.probeStopped".into());
+        }
+        if !response.status().is_success() {
+            return Err(msg(
+                "native.probeHttpStatus",
+                &[("status", text(response.status()))],
             ));
         }
-        let start = match self.start {
-            Some(s) => s,
-            None => {
-                let now = Instant::now();
-                self.start = Some(now);
-                self.window_start = now;
-                now
-            }
-        };
-        let elapsed = start.elapsed();
-        if self.total >= self.cap || elapsed >= WINDOW {
-            self.stats
-                .millis
-                .store(elapsed.as_millis() as u64, Ordering::SeqCst);
-            return Ok(0);
+        let received = response
+            .headers()
+            .get("cf-meta-upload-bytes")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<u64>().ok());
+        if received != Some(bytes) {
+            return Err("native.probeInvalidTransfer".into());
         }
-        let n = buf.len().min((self.cap - self.total) as usize);
-        // memset(编译器优化为块填充),避免把 reqwest 缓冲区残留内存发到网络;测的是纯吞吐。
-        buf[..n].fill(0);
-        self.total += n as u64;
-        self.window_bytes += n as u64;
-        self.stats.bytes.store(self.total, Ordering::SeqCst);
-        let win = self.window_start.elapsed();
-        if win >= EMIT_EVERY {
-            let mbps = self.window_bytes as f64 * 8.0 / 1_000_000.0 / win.as_secs_f64();
-            if mbps > f64::from_bits(self.stats.peak_bits.load(Ordering::SeqCst)) {
-                self.stats.peak_bits.store(mbps.to_bits(), Ordering::SeqCst);
-            }
-            (*self.cb)(mbps, self.total);
-            self.window_start = Instant::now();
-            self.window_bytes = 0;
-        }
-        self.stats
-            .millis
-            .store(elapsed.as_millis() as u64, Ordering::SeqCst);
-        Ok(n)
+        // Drain the small acknowledgement so the same connection can be reused.
+        response
+            .take(4096)
+            .read_to_end(&mut Vec::new())
+            .map_err(|error| error.to_string())?;
+        let elapsed = request_start.elapsed().as_secs_f64().max(0.001);
+        total += bytes;
+        let mbps = bytes as f64 * 8.0 / 1_000_000.0 / elapsed;
+        peak = peak.max(mbps);
+        on_progress(mbps, total);
+        // Aim for ~2 seconds per acknowledged request; bound both memory and traffic.
+        size = ((bytes as f64 / elapsed * 2.0) as u64).clamp(64 * 1024, 64 * 1024 * 1024);
     }
+    if total == 0 {
+        return Err("native.probeInvalidTransfer".into());
+    }
+    let elapsed = started.elapsed();
+    Ok(SpeedResult {
+        mbps: total as f64 * 8.0 / 1_000_000.0 / elapsed.as_secs_f64().max(0.001),
+        peak_mbps: peak,
+        bytes: total,
+        millis: elapsed.as_millis() as u64,
+    })
 }
 
-/// 单节点上传测速。与下载对称:复用隔离测试核中该节点端口,经代理向免鉴权 sink 流式 POST 一段
-/// 数据并计时。源回退:Cloudflare 专用 `__up`(无上限,通时首选)→ 门户 `generate_204`(读大
-/// POST 返 204,机场封测速域名时仍可达,延迟探测即走此域)。两者均接受 chunked body。
 pub fn speed_up<F: Fn(f64, u64) + Send + Sync + 'static>(
     id: String,
     tag: String,
     on_progress: F,
 ) -> Result<SpeedResult, String> {
-    const SOURCES: &[&str] = &[
-        "https://speed.cloudflare.com/__up",
-        "https://cp.cloudflare.com/generate_204",
-    ];
-    const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
-
     let session = SESSION
         .lock()
         .unwrap()
@@ -559,76 +586,137 @@ pub fn speed_up<F: Fn(f64, u64) + Send + Sync + 'static>(
     let port = session.ports.get(&tag).ok_or("native.probeNodeNotFound")?;
     let client = reqwest::blocking::Client::builder()
         .proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{port}")).map_err(|e| e.to_string())?)
-        .redirect(reqwest::redirect::Policy::limited(3))
-        .user_agent(UA)
+        .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(25))
         .connect_timeout(Duration::from_secs(8))
         .build()
         .map_err(|e| e.to_string())?;
-    // on_progress 需跨多次源尝试复用,包进 Arc 以便每次新建 body 时克隆。
-    let cb: Arc<dyn Fn(f64, u64) + Send + Sync> = Arc::new(on_progress);
-
-    let mut last_error: Option<String> = None;
-    let mut measured: Option<Arc<UploadStats>> = None;
-    for url in SOURCES {
-        if session.cancelled.load(Ordering::SeqCst) {
-            return Err("native.probeStopped".into());
-        }
-        let stats = Arc::new(UploadStats::default());
-        let body = UploadBody {
-            session: session.clone(),
-            stats: stats.clone(),
-            cb: cb.clone(),
-            start: None,
-            window_start: Instant::now(),
-            window_bytes: 0,
-            total: 0,
-            cap: MAX_BYTES,
-        };
-        match client
-            .post(*url)
-            .header(reqwest::header::CONTENT_TYPE, "application/octet-stream")
-            .body(reqwest::blocking::Body::new(body))
-            .send()
-        {
-            Ok(resp) if resp.status().is_success() => {
-                measured = Some(stats);
-                break;
-            }
-            Ok(resp) => {
-                last_error = Some(msg(
-                    "native.probeHttpStatus",
-                    &[("status", text(resp.status()))],
-                ));
-            }
-            Err(error) => {
-                // 取消引发的 body 中断会以请求错误冒出,优先按取消处理。
-                if session.cancelled.load(Ordering::SeqCst) {
-                    return Err("native.probeStopped".into());
-                }
-                last_error = Some(describe_request_error(&error));
-            }
-        }
-    }
-    let stats = match measured {
-        Some(stats) => stats,
-        None => return Err(last_error.unwrap_or_else(|| "native.probeTimedOut".into())),
-    };
-    let bytes = stats.bytes.load(Ordering::SeqCst);
-    let millis = stats.millis.load(Ordering::SeqCst).max(1);
-    let mbps = bytes as f64 * 8.0 / 1_000_000.0 / (millis as f64 / 1000.0);
-    let peak = f64::from_bits(stats.peak_bits.load(Ordering::SeqCst)).max(mbps);
-    Ok(SpeedResult {
-        mbps,
-        peak_mbps: peak,
-        bytes,
-        millis,
-    })
+    // Connectivity endpoints can answer before reading a POST body, so are not upload sinks.
+    measure_upload(
+        &client,
+        "https://speed.cloudflare.com/__up",
+        || session.cancelled.load(Ordering::SeqCst),
+        WINDOW,
+        on_progress,
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn local_client() -> reqwest::blocking::Client {
+        reqwest::blocking::Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(3))
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn upload_waits_for_server_acknowledgement_and_rejects_false_success() {
+        for acknowledgement in [Some(65536), Some(1), None] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                let mut header = Vec::new();
+                while !header.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    header.push(byte[0]);
+                }
+                let mut body = vec![0; 65536];
+                stream.read_exact(&mut body).unwrap();
+                // The local send buffer fills immediately, but the receiver confirms much later.
+                std::thread::sleep(Duration::from_millis(300));
+                let ack = acknowledgement
+                    .map(|n| format!("cf-meta-upload-bytes: {n}\r\n"))
+                    .unwrap_or_default();
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\n{ack}Content-Length: 0\r\nConnection: close\r\n\r\n"
+                )
+                .unwrap();
+            });
+            let progress = Mutex::new(Vec::new());
+            let result = measure_upload(
+                &local_client(),
+                &format!("http://{address}/__up"),
+                || false,
+                Duration::from_millis(100),
+                |rate, bytes| progress.lock().unwrap().push((rate, bytes)),
+            );
+            server.join().unwrap();
+            if acknowledgement == Some(65536) {
+                let result = result.unwrap();
+                assert_eq!(result.bytes, 65536);
+                assert!(result.millis >= 300);
+                assert!(result.mbps > 0.0 && result.mbps <= 1.75);
+                assert_eq!(progress.lock().unwrap().len(), 1);
+            } else {
+                assert_eq!(result.unwrap_err(), "native.probeInvalidTransfer");
+                assert!(progress.lock().unwrap().is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn buffered_download_keeps_request_time_and_rejects_error_documents() {
+        for content_type in ["application/octet-stream", "text/html", "application/json"] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(3)))
+                    .unwrap();
+                let mut header = Vec::new();
+                while !header.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    header.push(byte[0]);
+                }
+                std::thread::sleep(Duration::from_millis(150));
+                write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: {content_type}\r\nContent-Length: 65536\r\nConnection: close\r\n\r\n").unwrap();
+                let _ = stream.write_all(&vec![0; 65536]);
+            });
+            let started = Instant::now();
+            let response = local_client()
+                .get(format!("http://{address}/__down"))
+                .send()
+                .unwrap();
+            assert_eq!(
+                valid_download(&response),
+                content_type == "application/octet-stream"
+            );
+            if valid_download(&response) {
+                let result = read_download(response, started, || false, |_, _| {}).unwrap();
+                assert_eq!(result.bytes, 65536);
+                assert!(result.millis >= 150);
+                assert!(result.mbps > 0.0 && result.mbps <= 3.50);
+            }
+            server.join().unwrap();
+        }
+    }
+
+    #[test]
+    fn cancelled_upload_sends_nothing() {
+        assert_eq!(
+            measure_upload(
+                &local_client(),
+                "http://127.0.0.1:1",
+                || true,
+                WINDOW,
+                |_, _| panic!("no progress after cancellation")
+            )
+            .unwrap_err(),
+            "native.probeStopped"
+        );
+    }
+
     #[test]
     fn probes_refuse_subscriptions_that_reference_local_files() {
         let raw = r#"{"outbounds":[{"type":"trojan","tag":"qa","server":"example.invalid","server_port":443,"tls":{"key_path":"/tmp/private.key"}}]}"#;

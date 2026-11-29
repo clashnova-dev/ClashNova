@@ -114,7 +114,7 @@
   }
   .lan-address-row .setting-description {
     max-width: 380px;
-    font-size: 12px;
+    font-size: var(--font-caption);
     font-weight: 400;
     line-height: 1.6;
     color: var(--muted);
@@ -122,7 +122,7 @@
   .lan-addresses {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 26px;
-    gap: 6px 8px;
+    gap: var(--space-6) var(--space-8);
     min-width: 200px;
     max-width: 55%;
     flex: none;
@@ -132,10 +132,10 @@
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    gap: 8px;
-    padding: 6px 8px 6px 12px;
+    gap: var(--space-8);
+    padding: var(--space-6) var(--space-8) var(--space-6) var(--space-12);
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-field);
     background: var(--surface);
   }
   .lan-address > div {
@@ -162,7 +162,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted);
-    font-size: 11px;
+    font-size: var(--font-caption);
   }
   .lan-addresses button {
     width: 26px;
@@ -170,7 +170,7 @@
     min-height: 26px;
     padding: 0;
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--muted);
     flex: none;
@@ -189,7 +189,7 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 8px;
+    gap: var(--space-8);
     color: var(--muted);
   }
   .lan-addresses.empty .lan-address-status {
@@ -198,7 +198,7 @@
     align-self: center;
   }
   .lan-address-status small {
-    font-size: 12px;
+    font-size: var(--font-caption);
     line-height: 1.6;
     overflow-wrap: anywhere;
   }

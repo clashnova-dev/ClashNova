@@ -250,7 +250,7 @@
 
   async function reloadTrusted() {
     try {
-      trusted.value = await (await bridge()).lanListTrusted();
+      trusted.value = await (await bridge()).lan.listTrusted();
     } catch (e) {
       showError(e);
     }
@@ -262,7 +262,7 @@
     }
     try {
       const fp = selected.value;
-      const rows = await (await bridge()).lanGetConversation(fp);
+      const rows = await (await bridge()).lan.getConversation(fp);
       if (!disposed && selected.value === fp) {
         messages.value = rows;
         void scrollToEnd();
@@ -276,12 +276,12 @@
     busy.value = true;
     try {
       const b = await bridge();
-      await b.lanStart();
+      await b.lan.start();
       if (disposed) return;
       const [device, config, tasks] = await Promise.all([
-        b.lanGetLocalDevice(),
-        b.lanGetSettings(),
-        b.lanListTransfers(),
+        b.lan.getLocalDevice(),
+        b.lan.getSettings(),
+        b.lan.listTransfers(),
       ]);
       if (disposed) return;
       localDevice.value = device;
@@ -291,12 +291,12 @@
       unlisten.forEach(stop => stop());
       unlisten = [];
       await keepListener(
-        b.onLanDevices?.(d => {
+        b.lan.onDevices(d => {
           if (!disposed) devices.value = d;
         })
       );
       await keepListener(
-        b.onLanPair?.(req => {
+        b.lan.onPair(req => {
           if (disposed) return;
           // Don't enqueue the same request twice (showing or already queued); if one is being handled, queue it to avoid overwriting/losing it.
           if (
@@ -309,7 +309,7 @@
         })
       );
       await keepListener(
-        b.onLanIncoming?.(r => {
+        b.lan.onIncoming(r => {
           if (disposed) return;
           // Don't enqueue the same request twice; if one is awaiting confirmation, queue it so concurrent incoming requests aren't silently dropped.
           if (incoming.value?.taskId === r.taskId || incomingQueue.value.some(x => x.taskId === r.taskId)) return;
@@ -318,7 +318,7 @@
         })
       );
       await keepListener(
-        b.onLanTransfer?.(task => {
+        b.lan.onTransfer(task => {
           if (disposed) return;
           if (isTerminal(task.state)) {
             liveTasks.value = liveTasks.value.filter(x => x.id !== task.id);
@@ -337,21 +337,21 @@
         })
       );
       await keepListener(
-        b.onLanProgress?.(p => {
+        b.lan.onProgress(p => {
           if (!disposed) progress.value = { ...progress.value, [p.taskId]: p };
         })
       );
       await keepListener(
-        b.onLanText?.(row => {
+        b.lan.onText(row => {
           if (disposed) return;
           if (row.peerFingerprint === selected.value) void reloadConversation();
           else showNotice(t("lan.textReceived"), "info");
         })
       );
       if (disposed) return;
-      await b.lanRefreshDevices();
+      await b.lan.refreshDevices();
       // TCP 单播扫描兜底：组播被路由挡住时也能发现对端。后台跑，发现即流式更新列表。
-      void b.lanScanSubnet().catch(() => {});
+      void b.lan.scanSubnet().catch(() => {});
       if (!disposed) ready.value = true;
     } catch (error) {
       showError(error);
@@ -365,8 +365,8 @@
     if (!ready.value) return load();
     try {
       const b = await bridge();
-      await b.lanRefreshDevices();
-      void b.lanScanSubnet().catch(() => {}); // 刷新同时跑一次单播扫描
+      await b.lan.refreshDevices();
+      void b.lan.scanSubnet().catch(() => {}); // 刷新同时跑一次单播扫描
       await reloadTrusted();
     } catch (error) {
       showError(error);
@@ -385,7 +385,7 @@
     if (pairingFp.value) return;
     pairingFp.value = fp;
     try {
-      await (await bridge()).lanPair(fp);
+      await (await bridge()).lan.pair(fp);
       if (disposed) return;
       await reloadTrusted();
       showNotice(t("lan.paired"));
@@ -402,7 +402,7 @@
     if (!req || responding.value) return;
     responding.value = true;
     try {
-      await (await bridge()).lanRespondPair(req.requestId, accept);
+      await (await bridge()).lan.respondPair(req.requestId, accept);
       if (disposed) return;
       pairRequest.value = pairQueue.value.shift() ?? null;
       if (accept) {
@@ -419,7 +419,7 @@
   async function unpairDevice(fp: string) {
     if (!fp || !window.confirm(t("lan.unpair") + "?")) return;
     try {
-      await (await bridge()).lanUnpair(fp);
+      await (await bridge()).lan.unpair(fp);
       if (disposed) return;
       await reloadTrusted();
       if (selected.value === fp) {
@@ -485,7 +485,7 @@
     if (adding.value || !addr) return;
     adding.value = true;
     try {
-      await (await bridge()).lanAddManualDevice(addr);
+      await (await bridge()).lan.addManualDevice(addr);
       manualAddr.value = "";
       addDialog.value?.close();
       showNotice(t("lan.added"));
@@ -501,7 +501,7 @@
     try {
       const updated = await (
         await bridge()
-      ).lanUpdateSettings({
+      ).lan.updateSettings({
         ...settings.value,
         alias: nameInput.value.trim(),
         discoverable: discoverableInput.value,
@@ -530,7 +530,7 @@
     const body = draft.value,
       fingerprint = selected.value;
     try {
-      await (await bridge()).lanSendText(fingerprint, body);
+      await (await bridge()).lan.sendText(fingerprint, body);
       if (disposed) return;
       if (selected.value === fingerprint && draft.value === body) draft.value = "";
       await reloadConversation();
@@ -545,9 +545,9 @@
     if (!canSend.value) return;
     try {
       const b = await bridge();
-      const paths = await b.lanPickFiles();
+      const paths = await b.lan.pickFiles();
       if (disposed || !paths.length) return;
-      await b.lanSendFiles(selected.value, paths);
+      await b.lan.sendFiles(selected.value, paths);
     } catch (error) {
       showError(error);
     }
@@ -557,13 +557,13 @@
     closeMenu();
     if (!canSend.value) return;
     try {
-      const files = await (await bridge()).lanClipboardFiles();
+      const files = await (await bridge()).lan.clipboardFiles();
       if (disposed) return;
       if (!files.length) {
         showNotice(t("lan.noClipFiles"), "info");
         return;
       }
-      await (await bridge()).lanSendFiles(selected.value, files);
+      await (await bridge()).lan.sendFiles(selected.value, files);
     } catch (error) {
       showError(error);
     }
@@ -636,7 +636,7 @@
     closeMenu();
     if (item.savePath) {
       try {
-        await (await bridge()).lanOpenPath(item.savePath);
+        await (await bridge()).lan.openPath(item.savePath);
       } catch (e) {
         showError(e);
       }
@@ -646,7 +646,7 @@
     closeMenu();
     if (item.savePath) {
       try {
-        await (await bridge()).lanRevealPath(item.savePath);
+        await (await bridge()).lan.revealPath(item.savePath);
       } catch (e) {
         showError(e);
       }
@@ -656,7 +656,7 @@
     closeMenu();
     if (item.savePath) {
       try {
-        await (await bridge()).lanCopyFileToClipboard(item.savePath);
+        await (await bridge()).lan.copyFileToClipboard(item.savePath);
         showNotice(t("lan.fileCopied"));
       } catch (e) {
         showError(e);
@@ -677,7 +677,7 @@
     closeMenu();
     if (!window.confirm(t("lan.deleteConfirm"))) return;
     try {
-      await (await bridge()).lanDeleteFile(item.id, item.savePath ?? null);
+      await (await bridge()).lan.deleteFile(item.id, item.savePath ?? null);
       if (disposed) return;
       messages.value = messages.value.filter(m => !(m.id === item.id && m.direction === item.direction));
       showNotice(t("lan.deleted"));
@@ -696,14 +696,14 @@
       const b = await bridge();
       // 先移除旧的失败条目，再重发。lanSendFiles 要等整段传输结束才 resolve，
       // 若放在发送之后删除，重发期间会同时出现「旧失败 + 新传输中」两个气泡。
-      await b.lanDeleteFile(item.id, null);
+      await b.lan.deleteFile(item.id, null);
       if (!disposed) {
         messages.value = messages.value.filter(m => !(m.id === item.id && m.direction === item.direction));
       }
       if (item.text != null) {
-        await b.lanSendText(fp, item.text);
+        await b.lan.sendText(fp, item.text);
       } else if (item.savePath) {
-        await b.lanSendFiles(fp, [item.savePath]);
+        await b.lan.sendFiles(fp, [item.savePath]);
       }
     } catch (e) {
       showError(e);
@@ -712,21 +712,21 @@
 
   async function cancelTask(id: string) {
     try {
-      await (await bridge()).lanCancelTransfer(id);
+      await (await bridge()).lan.cancelTransfer(id);
     } catch (e) {
       showError(e);
     }
   }
   async function pauseTask(id: string) {
     try {
-      await (await bridge()).lanPauseTransfer(id);
+      await (await bridge()).lan.pauseTransfer(id);
     } catch (e) {
       showError(e);
     }
   }
   async function resumeTask(id: string) {
     try {
-      await (await bridge()).lanResumeTransfer(id);
+      await (await bridge()).lan.resumeTransfer(id);
     } catch (e) {
       showError(e);
     }
@@ -763,7 +763,7 @@
     const req = incoming.value;
     responding.value = true;
     try {
-      await (await bridge()).lanRespondIncoming(req.taskId, accept, null);
+      await (await bridge()).lan.respondIncoming(req.taskId, accept, null);
       if (!disposed) incoming.value = incomingQueue.value.shift() ?? null;
     } catch (error) {
       showError(error);
