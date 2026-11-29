@@ -71,13 +71,29 @@ Inspectez la table de routage réellement en vigueur — le type de chaque règl
 
 ## 📸 Captures d'écran
 
-| Vue d'ensemble | Nœuds | Abonnements |
-| :-: | :-: | :-: |
-| <img src="../screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="../screenshots/nodes.jpg?v=20261129" width="240"> | <img src="../screenshots/subscriptions.jpg?v=20261129" width="240"> |
+### Vue d'ensemble
 
-| Connexions | Journaux | Paramètres |
-| :-: | :-: | :-: |
-| <img src="../screenshots/connections.jpg?v=20261129" width="240"> | <img src="../screenshots/logs.jpg?v=20261129" width="240"> | <img src="../screenshots/settings.jpg?v=20261129" width="240"> |
+<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="Vue d'ensemble"></p>
+
+### Nœuds
+
+<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="Nœuds"></p>
+
+### Abonnements
+
+<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="Abonnements"></p>
+
+### Connexions
+
+<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="Connexions"></p>
+
+### Journaux
+
+<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="Journaux"></p>
+
+### Paramètres
+
+<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="Paramètres"></p>
 
 ## 🛠️ Compilation
 

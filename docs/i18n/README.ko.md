@@ -71,13 +71,29 @@
 
 ## 📸 스크린샷
 
-| 개요 | 노드 | 구독 |
-| :-: | :-: | :-: |
-| <img src="../screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="../screenshots/nodes.jpg?v=20261129" width="240"> | <img src="../screenshots/subscriptions.jpg?v=20261129" width="240"> |
+### 개요
 
-| 연결 | 로그 | 설정 |
-| :-: | :-: | :-: |
-| <img src="../screenshots/connections.jpg?v=20261129" width="240"> | <img src="../screenshots/logs.jpg?v=20261129" width="240"> | <img src="../screenshots/settings.jpg?v=20261129" width="240"> |
+<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="개요"></p>
+
+### 노드
+
+<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="노드"></p>
+
+### 구독
+
+<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="구독"></p>
+
+### 연결
+
+<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="연결"></p>
+
+### 로그
+
+<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="로그"></p>
+
+### 설정
+
+<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="설정"></p>
 
 ## 🛠️ 빌드
 

@@ -71,13 +71,29 @@
 
 ## 📸 スクリーンショット
 
-| 概要 | ノード | サブスクリプション |
-| :-: | :-: | :-: |
-| <img src="../screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="../screenshots/nodes.jpg?v=20261129" width="240"> | <img src="../screenshots/subscriptions.jpg?v=20261129" width="240"> |
+### 概要
 
-| 接続 | ログ | 設定 |
-| :-: | :-: | :-: |
-| <img src="../screenshots/connections.jpg?v=20261129" width="240"> | <img src="../screenshots/logs.jpg?v=20261129" width="240"> | <img src="../screenshots/settings.jpg?v=20261129" width="240"> |
+<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="概要"></p>
+
+### ノード
+
+<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="ノード"></p>
+
+### サブスクリプション
+
+<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="サブスクリプション"></p>
+
+### 接続
+
+<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="接続"></p>
+
+### ログ
+
+<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="ログ"></p>
+
+### 設定
+
+<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="設定"></p>
 
 ## 🛠️ ビルド
 

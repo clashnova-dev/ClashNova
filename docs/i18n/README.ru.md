@@ -71,13 +71,29 @@
 
 ## 📸 Скриншоты
 
-| Обзор | Узлы | Подписки |
-| :-: | :-: | :-: |
-| <img src="../screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="../screenshots/nodes.jpg?v=20261129" width="240"> | <img src="../screenshots/subscriptions.jpg?v=20261129" width="240"> |
+### Обзор
 
-| Соединения | Журналы | Настройки |
-| :-: | :-: | :-: |
-| <img src="../screenshots/connections.jpg?v=20261129" width="240"> | <img src="../screenshots/logs.jpg?v=20261129" width="240"> | <img src="../screenshots/settings.jpg?v=20261129" width="240"> |
+<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="Обзор"></p>
+
+### Узлы
+
+<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="Узлы"></p>
+
+### Подписки
+
+<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="Подписки"></p>
+
+### Соединения
+
+<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="Соединения"></p>
+
+### Журналы
+
+<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="Журналы"></p>
+
+### Настройки
+
+<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="Настройки"></p>
 
 ## 🛠️ Сборка
 

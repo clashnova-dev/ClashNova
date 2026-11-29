@@ -71,13 +71,29 @@
 
 ## 📸 截图
 
-| 概览 | 节点 | 订阅 |
-| :-: | :-: | :-: |
-| <img src="../screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="../screenshots/nodes.jpg?v=20261129" width="240"> | <img src="../screenshots/subscriptions.jpg?v=20261129" width="240"> |
+### 概览
 
-| 连接 | 日志 | 设置 |
-| :-: | :-: | :-: |
-| <img src="../screenshots/connections.jpg?v=20261129" width="240"> | <img src="../screenshots/logs.jpg?v=20261129" width="240"> | <img src="../screenshots/settings.jpg?v=20261129" width="240"> |
+<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="概览"></p>
+
+### 节点
+
+<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="节点"></p>
+
+### 订阅
+
+<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="订阅"></p>
+
+### 连接
+
+<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="连接"></p>
+
+### 日志
+
+<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="日志"></p>
+
+### 设置
+
+<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="设置"></p>
 
 ## 🛠️ 构建
 

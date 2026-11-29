@@ -71,13 +71,29 @@ Inspect the routing table that is actually in effect — each rule's type, what 
 
 ## 📸 Screenshots
 
-| Overview | Nodes | Subscriptions |
-| :-: | :-: | :-: |
-| <img src="docs/screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="docs/screenshots/nodes.jpg?v=20261129" width="240"> | <img src="docs/screenshots/subscriptions.jpg?v=20261129" width="240"> |
+### Overview
 
-| Connections | Logs | Settings |
-| :-: | :-: | :-: |
-| <img src="docs/screenshots/connections.jpg?v=20261129" width="240"> | <img src="docs/screenshots/logs.jpg?v=20261129" width="240"> | <img src="docs/screenshots/settings.jpg?v=20261129" width="240"> |
+<p align="center"><img src="docs/screenshots/overview-dark.jpg?v=20261129" width="840" alt="Overview"></p>
+
+### Nodes
+
+<p align="center"><img src="docs/screenshots/nodes.jpg?v=20261129" width="840" alt="Nodes"></p>
+
+### Subscriptions
+
+<p align="center"><img src="docs/screenshots/subscriptions.jpg?v=20261129" width="840" alt="Subscriptions"></p>
+
+### Connections
+
+<p align="center"><img src="docs/screenshots/connections.jpg?v=20261129" width="840" alt="Connections"></p>
+
+### Logs
+
+<p align="center"><img src="docs/screenshots/logs.jpg?v=20261129" width="840" alt="Logs"></p>
+
+### Settings
+
+<p align="center"><img src="docs/screenshots/settings.jpg?v=20261129" width="840" alt="Settings"></p>
 
 ## 🛠️ Building
 

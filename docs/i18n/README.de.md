@@ -71,13 +71,29 @@ Sieh dir die tatsächlich wirksame Routing-Tabelle an — Typ jeder Regel, was s
 
 ## 📸 Screenshots
 
-| Übersicht | Knoten | Abonnements |
-| :-: | :-: | :-: |
-| <img src="../screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="../screenshots/nodes.jpg?v=20261129" width="240"> | <img src="../screenshots/subscriptions.jpg?v=20261129" width="240"> |
+### Übersicht
 
-| Verbindungen | Logs | Einstellungen |
-| :-: | :-: | :-: |
-| <img src="../screenshots/connections.jpg?v=20261129" width="240"> | <img src="../screenshots/logs.jpg?v=20261129" width="240"> | <img src="../screenshots/settings.jpg?v=20261129" width="240"> |
+<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="Übersicht"></p>
+
+### Knoten
+
+<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="Knoten"></p>
+
+### Abonnements
+
+<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="Abonnements"></p>
+
+### Verbindungen
+
+<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="Verbindungen"></p>
+
+### Logs
+
+<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="Logs"></p>
+
+### Einstellungen
+
+<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="Einstellungen"></p>
 
 ## 🛠️ Erstellen
 
