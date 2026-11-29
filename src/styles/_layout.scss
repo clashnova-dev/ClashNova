@@ -50,7 +50,7 @@
   background: transparent;
   border: 0;
   color: var(--muted);
-  /* 导航单独放大；长语言保留省略与完整提示，避免挤压主内容。 */
+  /* 默认保持设计字号；长文案由 SidebarNav 按可用宽度缩小。 */
   font-size: var(--font-nav);
 }
 .nav__item:not(.on) .nav-label {

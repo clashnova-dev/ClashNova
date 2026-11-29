@@ -1,16 +1,72 @@
 <script setup lang="ts">
-  import type { Component } from "vue";
+  import { ref, watch, onMounted, onBeforeUnmount, type Component } from "vue";
   import BaseButton from "./BaseButton.vue";
   import icon from "../../assets/icon/favicon.png";
-  defineProps<{
+  const props = defineProps<{
     modelValue: string;
     items: { key: string; label: string; icon: Component }[];
     mac: boolean;
   }>();
+  const nav = ref<HTMLElement>();
+  let frame = 0;
+  let mounted = false;
+  let observer: ResizeObserver;
+
+  function fitLabels() {
+    const labels = Array.from(nav.value?.querySelectorAll<HTMLElement>(".nav-label") ?? []);
+    // 先恢复设计字号再测量，切回短文案时可以放大；按真实字宽适配不同语言与选中态字重。
+    for (const label of labels) label.style.removeProperty("font-size");
+    // 系统字体的字宽并非严格按字号缩放，批量测量后再做有界校正，避免仍露出省略号。
+    for (let pass = 0; pass < 3; pass++) {
+      const sizes = labels.map(label => {
+        const style = getComputedStyle(label);
+        const available = label.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const width = range.getBoundingClientRect().width;
+        const size = parseFloat(style.fontSize);
+        return available > 0 && width > available
+          ? Math.max(0.1, Math.floor(((size * (available - 0.5)) / width) * 10) / 10)
+          : null;
+      });
+      if (sizes.every(size => size === null)) break;
+      labels.forEach((label, index) => {
+        if (sizes[index] !== null) label.style.fontSize = `${sizes[index]}px`;
+      });
+    }
+  }
+  function scheduleFit() {
+    if (!mounted) return;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(fitLabels);
+  }
+  watch(() => [props.modelValue, ...props.items.map(item => item.label)], scheduleFit, { flush: "post" });
+  onMounted(() => {
+    mounted = true;
+    let width = -1;
+    observer = new ResizeObserver(entries => {
+      const next = entries[0].contentRect.width;
+      // 只观察可用宽度，避免字号变化引起重复布局与观察器循环。
+      if (next !== width) {
+        width = next;
+        scheduleFit();
+      }
+    });
+    if (nav.value) observer.observe(nav.value);
+    document.fonts.ready.then(scheduleFit);
+    document.fonts.addEventListener("loadingdone", scheduleFit);
+    scheduleFit();
+  });
+  onBeforeUnmount(() => {
+    mounted = false;
+    cancelAnimationFrame(frame);
+    observer?.disconnect();
+    document.fonts.removeEventListener("loadingdone", scheduleFit);
+  });
   const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 </script>
 <template>
-  <aside class="nav">
+  <aside ref="nav" class="nav">
     <div v-if="mac" class="mac-traffic-space" data-tauri-drag-region aria-hidden="true" />
     <div class="logo" data-tauri-drag-region>
       <img class="logo-img" :src="icon" alt="" /><span><strong>ClashNova</strong></span>
