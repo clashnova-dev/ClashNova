@@ -28,7 +28,7 @@
   <a href="README.ru.md">Русский</a>
 </p>
 
-<img src="../screenshots/overview-light.jpg" width="840" alt="ClashNova Desktop" />
+<img src="../screenshots/overview-light.jpg?v=20261129" width="840" alt="ClashNova Desktop" />
 
 </div>
 
@@ -49,35 +49,35 @@
 
 트래픽을 여러 노드를 순서대로 거치게 합니다 — 입구 하나, 임의 개수의 중계, 출구 하나. 체인을 직접 구성하고 종단 간 지연 시간을 측정하며, 자주 쓰는 체인은 이름을 붙여 프리셋으로 저장할 수 있습니다. 지연 시간은 홉마다 쌓이고 체인은 가장 약한 고리만큼만 안정적이므로, 편집기는 전체 경로를 항상 보여 줍니다.
 
-<p align="center"><img src="../screenshots/special-chain.jpg" width="760" alt="프록시 체인 편집기"></p>
+<p align="center"><img src="../screenshots/special-chain.jpg?v=20261129" width="760" alt="프록시 체인 편집기"></p>
 
 ### 네트워크 보호 및 점검
 
 **네트워크** 페이지는 트래픽이 기기를 어떻게 빠져나가는지에 관한 모든 것을 모아 둡니다. 프록시 적용 방식 — 시스템 프록시, TUN, 수동 — 을 고를 수 있고, 각 모드가 무엇을 포함하고 포함하지 않는지 쉬운 말로 설명합니다. **킬 스위치**(TUN 모드)는 터널이 끊기는 순간 모든 트래픽을 차단해 실제 연결로 새어 나가지 않게 합니다. 필요할 때 상태 점검(로컬 네트워크, 프록시 도달성, DNS, 출구 IP), DNS / IPv6 / WebRTC 누출 검사, 스트리밍 / AI 서비스 잠금 해제 감지를 실행할 수 있습니다.
 
-<p align="center"><img src="../screenshots/special-network.jpg" width="760" alt="네트워크 보호 및 점검"></p>
+<p align="center"><img src="../screenshots/special-network.jpg?v=20261129" width="760" alt="네트워크 보호 및 점검"></p>
 
 ### LAN 전송
 
 같은 네트워크에 있는 자신의 다른 기기로 서버나 클라우드를 거치지 않고 텍스트와 파일을 보냅니다. 개인용 파일 도우미 대화처럼 작동합니다: 기기를 한 번 페어링하면 이후에는 대화 스레드에서 메시지와 파일을 주고받습니다. 페어링으로 신뢰가 성립되므로, 페어링된 기기는 자동으로 수신할 수 있습니다.
 
-<p align="center"><img src="../screenshots/special-lan.jpg" width="760" alt="LAN 전송"></p>
+<p align="center"><img src="../screenshots/special-lan.jpg?v=20261129" width="760" alt="LAN 전송"></p>
 
 ### 라우팅 규칙
 
 실제로 적용 중인 라우팅 테이블을 살펴봅니다 — 각 규칙의 유형, 무엇과 일치하는지, 트래픽을 어디로 보내는지(직접 / 프록시 / 차단), 그리고 그것이 구독에서 왔는지 내장 기본값에서 왔는지. 내용, 유형, 대상으로 검색해 특정 도메인이 왜 그 경로를 타는지 확인할 수 있습니다.
 
-<p align="center"><img src="../screenshots/special-rules.jpg" width="760" alt="라우팅 규칙"></p>
+<p align="center"><img src="../screenshots/special-rules.jpg?v=20261129" width="760" alt="라우팅 규칙"></p>
 
 ## 📸 스크린샷
 
 | 개요 | 노드 | 구독 |
 | :-: | :-: | :-: |
-| <img src="../screenshots/overview-dark.jpg" width="240"> | <img src="../screenshots/nodes.jpg" width="240"> | <img src="../screenshots/subscriptions.jpg" width="240"> |
+| <img src="../screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="../screenshots/nodes.jpg?v=20261129" width="240"> | <img src="../screenshots/subscriptions.jpg?v=20261129" width="240"> |
 
 | 연결 | 로그 | 설정 |
 | :-: | :-: | :-: |
-| <img src="../screenshots/connections.jpg" width="240"> | <img src="../screenshots/logs.jpg" width="240"> | <img src="../screenshots/settings.jpg" width="240"> |
+| <img src="../screenshots/connections.jpg?v=20261129" width="240"> | <img src="../screenshots/logs.jpg?v=20261129" width="240"> | <img src="../screenshots/settings.jpg?v=20261129" width="240"> |
 
 ## 🛠️ 빌드
 

@@ -28,7 +28,7 @@
   <a href="docs/i18n/README.ru.md">Русский</a>
 </p>
 
-<img src="docs/screenshots/overview-light.jpg" width="840" alt="ClashNova Desktop — Overview" />
+<img src="docs/screenshots/overview-light.jpg?v=20261129" width="840" alt="ClashNova Desktop — Overview" />
 
 </div>
 
@@ -49,35 +49,35 @@ A few things that go beyond a plain subscription client.
 
 Relay traffic through several nodes in order — an entry, any number of relays, and an exit. Build a chain by hand, measure its end-to-end latency, and save the ones you use as named presets. Latency adds up across the hops and the whole chain is only as good as its weakest link, so the editor keeps the full path in view.
 
-<p align="center"><img src="docs/screenshots/special-chain.jpg" width="760" alt="Proxy chain editor"></p>
+<p align="center"><img src="docs/screenshots/special-chain.jpg?v=20261129" width="760" alt="Proxy chain editor"></p>
 
 ### Network protection & checks
 
 The **Network** page gathers everything about how traffic leaves the machine. Choose how proxying is applied — system proxy, TUN, or manual — with a plain-language note on what each mode does and doesn't cover. The **kill switch** (TUN mode) blocks all traffic the moment the tunnel drops, so nothing falls back to your real connection. On demand, run a health check (local network, proxy reachability, DNS, exit IP), DNS / IPv6 / WebRTC leak tests, and streaming / AI-service unlock detection.
 
-<p align="center"><img src="docs/screenshots/special-network.jpg" width="760" alt="Network protection and checks"></p>
+<p align="center"><img src="docs/screenshots/special-network.jpg?v=20261129" width="760" alt="Network protection and checks"></p>
 
 ### LAN transfer
 
 Send text and files to your own devices on the same network, with no server or cloud in between. It works like a personal file-helper chat: pair a device once, then exchange messages and files in a thread. Pairing establishes trust, so a paired device can receive automatically.
 
-<p align="center"><img src="docs/screenshots/special-lan.jpg" width="760" alt="LAN transfer"></p>
+<p align="center"><img src="docs/screenshots/special-lan.jpg?v=20261129" width="760" alt="LAN transfer"></p>
 
 ### Routing rules
 
 Inspect the routing table that is actually in effect — each rule's type, what it matches, where it sends traffic (direct / proxy / block), and whether it came from your subscription or the built-in defaults. Search by content, type, or target to see why a given domain goes where it goes.
 
-<p align="center"><img src="docs/screenshots/special-rules.jpg" width="760" alt="Routing rules"></p>
+<p align="center"><img src="docs/screenshots/special-rules.jpg?v=20261129" width="760" alt="Routing rules"></p>
 
 ## 📸 Screenshots
 
 | Overview | Nodes | Subscriptions |
 | :-: | :-: | :-: |
-| <img src="docs/screenshots/overview-dark.jpg" width="240"> | <img src="docs/screenshots/nodes.jpg" width="240"> | <img src="docs/screenshots/subscriptions.jpg" width="240"> |
+| <img src="docs/screenshots/overview-dark.jpg?v=20261129" width="240"> | <img src="docs/screenshots/nodes.jpg?v=20261129" width="240"> | <img src="docs/screenshots/subscriptions.jpg?v=20261129" width="240"> |
 
 | Connections | Logs | Settings |
 | :-: | :-: | :-: |
-| <img src="docs/screenshots/connections.jpg" width="240"> | <img src="docs/screenshots/logs.jpg" width="240"> | <img src="docs/screenshots/settings.jpg" width="240"> |
+| <img src="docs/screenshots/connections.jpg?v=20261129" width="240"> | <img src="docs/screenshots/logs.jpg?v=20261129" width="240"> | <img src="docs/screenshots/settings.jpg?v=20261129" width="240"> |
 
 ## 🛠️ Building
 
