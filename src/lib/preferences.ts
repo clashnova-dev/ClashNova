@@ -9,7 +9,7 @@ export type Preferences = {
   baseUrl: string;
   email: string;
   connectionMode: "system" | "manual" | "tun";
-  routeMode: "rule" | "global";
+  routeMode: "rule" | "global" | "direct";
   activeProfileId: string;
   nodeSort: "default" | "latency";
   // How many nodes are latency-tested at once (1–64).
@@ -76,7 +76,7 @@ export function parsePreferences(raw: string | null): Preferences | null {
       baseUrl: typeof value.baseUrl === "string" ? value.baseUrl : "",
       email: typeof value.email === "string" ? value.email : "",
       connectionMode: ["system", "manual", "tun"].includes(value.connectionMode) ? value.connectionMode : "system",
-      routeMode: value.routeMode === "global" ? "global" : "rule",
+      routeMode: value.routeMode === "global" || value.routeMode === "direct" ? value.routeMode : "rule",
       activeProfileId: typeof value.activeProfileId === "string" ? value.activeProfileId : "",
       nodeSort: value.nodeSort === "latency" ? "latency" : "default",
       probeConcurrency: Number.isInteger(value.probeConcurrency)

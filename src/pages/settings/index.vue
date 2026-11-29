@@ -69,7 +69,7 @@
       return;
     if (!busy.value && connectionMode.value === previous) await setConnectionMode(value);
   }
-  async function changeRoute(value: "rule" | "global") {
+  async function changeRoute(value: "rule" | "global" | "direct") {
     const previous = routeMode.value;
     if (previous === value || busy.value) return;
     if (
@@ -177,8 +177,13 @@
             :class="{ chosen: routeMode === 'global' }"
             @click="changeRoute('global')"
           >
-            {{ t("settings.globalMode") }}
-          </BaseButton>
+            {{ t("settings.globalMode") }} </BaseButton
+          ><BaseButton
+            :aria-pressed="routeMode === 'direct'"
+            :class="{ chosen: routeMode === 'direct' }"
+            @click="changeRoute('direct')"
+            >{{ t("connections.direct") }}</BaseButton
+          >
         </div>
       </div>
       <div class="setting-row">

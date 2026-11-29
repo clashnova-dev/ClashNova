@@ -1,8 +1,10 @@
 <template>
-  <section class="ip-card" :aria-label="t('exit.exitInfo')">
+  <section class="ip-card" :aria-label="t('exit.exitInfo')" :aria-busy="pending || loading">
     <header>
       <h2>{{ t("exit.exitInfo") }}</h2>
-      <span class="ip-route">{{ t(connected ? "exit.proxyExit" : "exit.directExit") }}</span><IconButton
+      <span class="ip-route">{{
+        t((data?.viaProxy ?? connected) && !direct ? "exit.proxyExit" : "exit.directExit")
+      }}</span><IconButton
         class="icon-button"
         :disabled="!data?.ip || !preferencesReady"
         :label="t(visible ? 'exit.hideIp' : 'exit.showIp')"
@@ -14,10 +16,10 @@
         class="icon-button"
         :label="t('exit.refreshExitIp')"
         :title="t('exit.refreshExitIp')"
-        :disabled="loading"
+        :disabled="loading || pending"
         @click="refresh"
       >
-        <RefreshCw :size="15" :class="{ spin: loading }" />
+        <RefreshCw :size="15" :class="{ spin: loading || pending }" />
       </IconButton>
     </header>
     <strong
@@ -52,15 +54,26 @@
 <script setup lang="ts">
   import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
   import { invoke } from "@tauri-apps/api/core";
-  import { cachedExitInfo, refreshExitInfo, type ExitInfo as Info } from "../lib/exit-info-cache";
+  import {
+    cachedExitInfo,
+    refreshExitInfo,
+    invalidateExitInfoRequest,
+    type ExitInfo as Info,
+  } from "../lib/exit-info-cache";
   import { RefreshCw, Eye, EyeOff } from "@lucide/vue";
   import ToggleSwitch from "./ui/ToggleSwitch.vue";
   import IconButton from "./ui/IconButton.vue";
   import { readClientSetting, writeClientSetting, acceptBoolean, legacyBoolean } from "../lib/settings-store";
   import { translator, type Locale } from "../i18n";
-  const props = defineProps<{ locale: Locale; connected: boolean; networkKey: string }>();
+  const props = defineProps<{
+    locale: Locale;
+    connected: boolean;
+    networkKey: string;
+    pending?: boolean;
+    direct?: boolean;
+  }>();
   const { t, tx } = translator(() => props.locale);
-  const data = ref<Info | null>(cachedExitInfo(props.networkKey)),
+  const data = ref<Info | null>(props.pending ? null : cachedExitInfo(props.networkKey)),
     loading = ref(false),
     error = ref("");
   const visible = ref(false),
@@ -94,7 +107,7 @@
     timer: ReturnType<typeof setTimeout> | undefined;
   function schedule() {
     clearTimeout(timer);
-    if (autoRefresh.value && !stopped) timer = setTimeout(refresh, 300000);
+    if (autoRefresh.value && !stopped && !props.pending) timer = setTimeout(refresh, 300000);
   }
   watch([visible, autoRefresh], async () => {
     schedule();
@@ -110,6 +123,7 @@
     }
   });
   async function refresh() {
+    if (stopped || props.pending || loading.value) return;
     clearTimeout(timer);
     const run = ++generation;
     const key = props.networkKey;
@@ -123,9 +137,9 @@
     }
     try {
       const value = await refreshExitInfo(key, async () => {
-        const result = await invoke<Info>("get_exit_info");
+        const result = await invoke<Info>("get_exit_info", { viaProxy });
         // 切换期间收到的旧网络结果不能进入当前路径的缓存。
-        if (result.viaProxy !== viaProxy || key !== props.networkKey) {
+        if (run !== generation || props.pending || result.viaProxy !== viaProxy || key !== props.networkKey) {
           throw new Error("native.networkChangedRecheckExit");
         }
         return result;
@@ -143,9 +157,16 @@
     }
   }
   watch(
-    () => props.networkKey,
-    () => {
-      data.value = cachedExitInfo(props.networkKey);
+    () => [props.networkKey, props.connected, props.pending] as const,
+    (_, previous) => {
+      generation++;
+      invalidateExitInfoRequest(previous[0]);
+      clearTimeout(timer);
+      loading.value = false;
+      error.value = "";
+      // 重连中的 IDLE 不是用户主动断开；保留已显示的信息，也不能读取直连缓存。
+      if (props.pending) return;
+      data.value = cachedExitInfo(props.networkKey) ?? (data.value?.viaProxy === props.connected ? data.value : null);
       void refresh();
     }
   );
@@ -174,6 +195,7 @@
   onUnmounted(() => {
     stopped = true;
     generation++;
+    invalidateExitInfoRequest(props.networkKey);
     clearTimeout(timer);
   });
 </script>

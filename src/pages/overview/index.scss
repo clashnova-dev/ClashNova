@@ -117,11 +117,13 @@
   color: var(--danger);
 }
 .ov-band {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-12);
 }
 .ov-field {
+  // 长翻译按内容分配宽度，空间不足时整组换行，避免三项路由按钮挤出卡片。
+  flex: 1 0 max-content;
   display: flex;
   flex-direction: column;
   align-items: flex-start;

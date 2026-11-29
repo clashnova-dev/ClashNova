@@ -1,7 +1,7 @@
 //! Private, authenticated IPC for the installed TUN service. No shell/path RPC.
 pub mod message;
-pub mod runtime_log;
 pub mod rule_cache;
+pub mod runtime_log;
 use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
     Aes256Gcm, Nonce,
@@ -20,7 +20,8 @@ pub const PORT: u16 = 47653;
 /// instead of sending a config the installed service would reject.
 /// 2: device options (stack, route exclusions, Linux auto_redirect), binary digests in responses,
 ///    and the kill switch (`Arm`, `Release`, `blocking`).
-pub const PROTOCOL: u32 = 2;
+// 3: 受保护的模式交接，以及只含 mixed 入站的服务进程。
+pub const PROTOCOL: u32 = 3;
 /// The virtual device's own addresses. They are fixed because the kill switch recognises
 /// traffic that is already inside the tunnel by them.
 pub const TUN_ADDRESS_V4: &str = "172.19.0.1";
@@ -107,6 +108,12 @@ impl Credentials {
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     Status,
+    /// 交接前先阻断直连；必须明确完成或取消，不能因启动较慢而超时放行。
+    ProtectSwitch,
+    FinishSwitch {
+        session: String,
+        arm: bool,
+    },
     Start {
         config: Value,
         session: String,
@@ -137,6 +144,8 @@ pub struct Response {
     pub id: String,
     pub protocol: u32,
     pub running: bool,
+    #[serde(default)]
+    pub ready: bool,
     pub session: Option<String>,
     pub error: Option<String>,
     #[serde(default)]
@@ -421,7 +430,9 @@ pub fn safe_config(mut config: Value) -> Result<Value> {
     let inbounds = config["inbounds"]
         .as_array()
         .ok_or("native.tunInboundsMissing")?;
-    if inbounds.len() != 2 || inbounds.iter().filter(|i| i["type"] == "tun").count() != 1 {
+    let mixed = inbounds.iter().filter(|i| i["type"] == "mixed").count();
+    let tun = inbounds.iter().filter(|i| i["type"] == "tun").count();
+    if mixed != 1 || tun > 1 || inbounds.len() != mixed + tun {
         return Err("native.tunInboundsInvalid".into());
     }
     for inbound in inbounds {
@@ -508,6 +519,21 @@ pub fn safe_config(mut config: Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn system_mode_keeps_the_same_privileged_config_boundary() {
+        let mut config = config();
+        config["inbounds"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|i| i["type"] != "tun");
+        assert!(safe_config(config.clone()).is_ok());
+        let mixed = config["inbounds"][0].clone();
+        config["inbounds"].as_array_mut().unwrap().push(mixed);
+        assert!(safe_config(config.clone()).is_err());
+        config["inbounds"].as_array_mut().unwrap().truncate(1);
+        config["inbounds"][0]["listen_port"] = 80.into();
+        assert!(safe_config(config).is_err());
+    }
     #[test]
     fn ipc_rejects_tampering_wrong_key_and_reflection() {
         let c = Credentials::generate().unwrap();

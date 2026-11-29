@@ -28,7 +28,7 @@ export interface CommandMap {
   connection_state: { args: void; result: Snapshot };
   connect: { args: { mode: ConnectionMode }; result: Snapshot };
   disconnect: { args: void; result: Snapshot };
-  set_connection_mode: { args: { mode: ConnectionMode }; result: void };
+  set_connection_mode: { args: { mode: ConnectionMode; config?: string }; result: void };
   select_node: { args: { tag: string }; result: void };
 
   // —— profile ——

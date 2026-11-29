@@ -8,6 +8,7 @@ mod startup;
 mod subscription_url;
 use startup::check_proxy_egress;
 mod connection;
+mod mode_switch;
 mod connections;
 mod lan;
 mod lan_transfer;
@@ -83,6 +84,8 @@ struct Core {
     /// The kill switch was armed for this connection. While it is set and no core runs, the
     /// service may be blocking the network: the block is kept alive, shown, and must be released.
     tun_guard: bool,
+    switch_guard: bool,
+    service_core: bool,
     guard_checked: Option<Instant>,
     /// Boot-time kill-switch release. TUN connect waits so that release cannot disarm a new session.
     startup_gate: Option<tun_service::StartupGate>,
@@ -105,6 +108,7 @@ type ProxyBackup = unix_proxy::Backup;
 
 #[derive(Serialize, Clone)]
 struct Snapshot {
+    mode: String,
     phase: Phase,
     message: String,
     logs: Vec<String>,
@@ -158,6 +162,8 @@ impl Core {
             proxy_backup: None,
             proxy_backup_path: None,
             tun_guard: false,
+            switch_guard: false,
+            service_core: false,
             guard_checked: None,
             startup_gate: None,
         }
@@ -179,10 +185,11 @@ impl Core {
 
     fn snapshot(&self) -> Snapshot {
         Snapshot {
+            mode: self.mode.clone(),
             phase: self.phase,
             message: self.message.clone(),
             logs: self.logs.lock().expect("log buffer").clone(),
-            blocked: self.tun_guard && self.child.is_none(),
+            blocked: self.switch_guard || (self.tun_guard && self.child.is_none()),
             guarded: self.tun_guard,
         }
     }
@@ -880,7 +887,7 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
     // (local proxy) or is caught by the TUN service's own `safe_config`, instead of blocking the
     // connect on an extra launch each time.
     startup_progress(core, app, "startup.starting", started);
-    let process = if core.mode == "tun" {
+    let process = if core.mode == "tun" || core.service_core {
         if let Some(gate) = core.startup_gate.clone() {
             gate.wait();
         }
@@ -935,6 +942,12 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                 core.message = error;
                 core.push_log(core.message.clone());
                 return Err(core.message.clone());
+            }
+            if let Some(CoreProcess::Service(service)) = core.child.as_mut() {
+                if let Err(error) = service.wait_ready() {
+                    let _ = core.apply(ConnEvent::Fail);
+                    return Err(error);
+                }
             }
             startup_progress(core, app, "startup.verifying", started);
             // Heartbeat while the check runs. This thread holds the core lock, so the watcher
@@ -994,7 +1007,7 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
             }
             // The tunnel is verified end to end, which is the moment the kill switch can take over:
             // armed any earlier, a core that fails to start would block a network it never served.
-            if core.mode == "tun" && (core.network.tun.kill_switch || core.tun_guard) {
+            if !core.switch_guard && core.mode == "tun" && (core.network.tun.kill_switch || core.tun_guard) {
                 let wanted = core.network.tun.kill_switch;
                 let armed = match core.child.as_ref() {
                     Some(CoreProcess::Service(service)) if wanted => service.arm(),
@@ -1061,6 +1074,13 @@ async fn connect(
         }
         core.mode = mode;
         if let Err(error) = start_core(&mut core, Some(&app)) {
+            if core.phase == Phase::Connected && core.switch_guard {
+                // 新通路已经验证，只是解除保护的应答不确定；不能通过清理再次拆除通路。
+                core.message = error;
+                guard_notice(&mut core);
+                emit_state(&app, &core);
+                return Err(core.message.clone());
+            }
             if let Err(cleanup) = failed_recovery_cleanup(&mut core) {
                 stop_unsafe_recovery(&mut core, cleanup);
                 return Err(core.message.clone());
@@ -1077,16 +1097,36 @@ async fn connect(
 }
 
 #[tauri::command]
-fn set_connection_mode(state: State<Arc<Mutex<Core>>>, mode: String) -> Result<(), String> {
-    if mode != "system" && mode != "tun" && mode != "manual" {
+async fn set_connection_mode(
+    app: AppHandle,
+    state: State<'_, Arc<Mutex<Core>>>,
+    mode: String,
+    config: Option<String>,
+) -> Result<(), String> {
+    if !matches!(mode.as_str(), "system" | "tun" | "manual") {
         return Err("native.connectionModeInvalid".into());
     }
-    let mut core = state.lock().map_err(|err| err.to_string())?;
-    if core.phase != Phase::Idle && core.phase != Phase::Failed {
-        return Err("native.disconnectToChangeMode".into());
-    }
-    core.mode = mode;
-    Ok(())
+    let state = state.inner().clone();
+    blocking(move || {
+        let mut core = state.lock().map_err(|err| err.to_string())?;
+        if core.mode == mode {
+            return Ok(());
+        }
+        if core.phase == Phase::Connected
+            && matches!(core.mode.as_str(), "system" | "tun")
+            && matches!(mode.as_str(), "system" | "tun")
+        {
+            let result = mode_switch::switch(&mut core, Some(&app), &mode, config.as_deref());
+            emit_state(&app, &core);
+            return result;
+        }
+        if !matches!(core.phase, Phase::Idle | Phase::Failed) {
+            return Err("native.disconnectToChangeMode".into());
+        }
+        core.mode = mode;
+        Ok(())
+    })
+    .await
 }
 
 /// The egress check can take several seconds. Pump TUN heartbeats until it finishes, and
@@ -1138,7 +1178,7 @@ fn start_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
     core.recovery.reset();
     // A block left by a dropped tunnel is only lifted by a tunnel coming back. Connecting any
     // other way is choosing to go without one.
-    if core.mode != "tun" {
+    if core.mode != "tun" && !core.switch_guard {
         release_tun_guard(core);
     }
     core.message = "status.preparing".into();
@@ -1146,6 +1186,7 @@ fn start_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
         emit_state(app, core);
     }
     spawn_core(core, app)?;
+    mode_switch::finish(core)?;
     core.recovery.healthy(Instant::now());
     core.record_recovery_intent(true);
     Ok(())
@@ -1248,7 +1289,7 @@ fn release_tun_guard(core: &mut Core) {
 
 /// Words a failure for a user whose network is being held closed by the kill switch.
 fn guard_notice(core: &mut Core) {
-    if core.tun_guard && core.child.is_none() {
+    if core.switch_guard || (core.tun_guard && core.child.is_none()) {
         core.message = msg("native.tunGuardBlocking", &[("error", text(&core.message))]);
     }
 }
@@ -1258,7 +1299,13 @@ fn stop_core(core: &mut Core) -> Result<(), String> {
     core.recovery.reset();
     core.traffic_endpoint = None;
     core.auto_reconnect = false;
+    // 明确断开才允许退出交接保护；释放失败保留标记供用户重试。
+    if core.switch_guard {
+        tun_service::release_guard(core.tun_credentials.as_deref().ok_or("native.tunServiceNotInitialized")?)?;
+        core.switch_guard = false;
+    }
     release_tun_guard(core);
+    core.service_core = false;
     let recovery = restore_active_proxy(core);
     if core.phase == Phase::Idle && core.child.is_none() {
         return recovery;
@@ -1412,10 +1459,14 @@ fn watch_child(app: AppHandle, state: Arc<Mutex<Core>>) {
             && core.phase == Phase::Reconnecting
             && core.recovery.due(Instant::now())
         {
-            match spawn_core(&mut core, Some(&app)) {
+            match spawn_core(&mut core, Some(&app)).and_then(|_| mode_switch::finish(&mut core)) {
                 Ok(()) => {
                     core.recovery.healthy(Instant::now());
                     core.record_recovery_intent(true);
+                }
+                Err(error) if core.phase == Phase::Connected && core.switch_guard => {
+                    core.message = error;
+                    guard_notice(&mut core);
                 }
                 Err(error) => match failed_recovery_cleanup(&mut core) {
                     Ok(()) => queue_core_recovery(&mut core, error),
@@ -1671,8 +1722,9 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("desktop client failed to start")
         .run(|app, event| {
-            if matches!(event, tauri::RunEvent::ExitRequested { .. }) {
-                // Mark an intentional exit before updater/relaunch or slow network cleanup.
+            if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+                // macOS 原生菜单 / Cmd+Q 可能跳过 ExitRequested，直接收到 Exit。
+                // 两条退出路径都先通知守护进程，再清理网络；stop() 可重复调用。
                 if let Err(error) = app.state::<watchdog::Guard>().stop() {
                     log::error!("Could not mark normal client exit: {error}");
                 }

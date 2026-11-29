@@ -102,7 +102,7 @@ export const useConnectionStore = defineStore(
       windowStore;
     const { installedVersion } = storeToRefs(useUpdateStore());
 
-    const routeMode = ref<"rule" | "global">("rule");
+    const routeMode = ref<"rule" | "global" | "direct">("rule");
     const chinaGeosite = ref(true);
     const adBlock = ref(false);
 
@@ -119,6 +119,7 @@ export const useConnectionStore = defineStore(
     });
 
     function applySnapshot(snapshot: Snapshot) {
+      if (snapshot.phase === "CONNECTED" && snapshot.mode) connectionMode.value = snapshot.mode;
       phase.value = snapshot.phase;
       guardBlocking.value = snapshot.blocked === true;
       guardArmed.value = snapshot.guarded === true;
@@ -221,6 +222,7 @@ export const useConnectionStore = defineStore(
       "route-title": "tray.routeTitle",
       global: "tray.global",
       rule: "tray.rule",
+      direct: "connections.direct",
       profile: "tray.profile",
       "node-list": "tray.nodeList",
       connect: "tray.connect",
@@ -295,7 +297,7 @@ export const useConnectionStore = defineStore(
       else if (["system", "manual", "tun"].includes(action))
         await setConnectionMode(action === connectionMode.value ? "manual" : (action as "system" | "manual" | "tun"));
       else if (action.startsWith("select-node:")) await selectNode(action.slice("select-node:".length));
-      else if (action === "rule" || action === "global") await setRouteMode(action);
+      else if (action === "rule" || action === "global" || action === "direct") await setRouteMode(action);
       else if (action === "nodes" || action === "settings" || action === "sub" || action === "help") tab.value = action;
       await syncTray();
     }
@@ -320,7 +322,9 @@ export const useConnectionStore = defineStore(
       const chainExit = applyChain(cfg, external);
       configureSelection(cfg, chainExit ?? selectedNode.value, nodes.value, external);
       cfg.route ??= {};
-      if (routeMode.value === "global" || !external || !cfg.route.final) cfg.route.final = "select";
+      // 直连仍由 sing-box 接管流量，只把默认出口改为 direct，不关闭系统代理或 TUN。
+      if (routeMode.value === "direct") cfg.route.final = "direct";
+      else if (routeMode.value === "global" || !external || !cfg.route.final) cfg.route.final = "select";
       const ruleToggles = {
         chinaGeosite: chinaGeosite.value,
         adBlock: adBlock.value,
@@ -441,13 +445,18 @@ export const useConnectionStore = defineStore(
       const previous = connectionMode.value;
       const reconnect = connected.value;
       try {
-        if (value === "tun") {
-          if (connected.value) applySnapshot(await (await bridge()).connection.disconnect());
-          await ensureTunService(locale.value);
+        // 系统代理与 TUN 的在线切换交给后端事务；前端不能先断开、恢复直连。
+        const protectedSwitch = reconnect && previous !== "manual" && value !== "manual";
+        if (value === "tun") await ensureTunService(locale.value);
+        if (protectedSwitch) {
+          const client = await bridge();
+          await client.connection.setMode(value, buildProfileConfig());
+          connectionMode.value = value;
+          applySnapshot(await client.connection.state());
+        } else {
+          connectionMode.value = value;
+          await updateMode();
         }
-        connectionMode.value = value;
-        await updateMode();
-        if (value === "tun" && reconnect) applySnapshot(await (await bridge()).connection.connect(value));
         addActivity(
           msg("log.connectionMode", {
             mode: value === "tun" ? "TUN" : msg(value === "manual" ? "settings.manualProxy" : "common.systemProxy"),
@@ -460,7 +469,7 @@ export const useConnectionStore = defineStore(
         busy.value = false;
       }
     }
-    async function setRouteMode(value: "rule" | "global") {
+    async function setRouteMode(value: "rule" | "global" | "direct") {
       if (routeMode.value === value || busy.value) return;
       busy.value = true;
       routeMode.value = value;
@@ -468,7 +477,7 @@ export const useConnectionStore = defineStore(
         await updateMode();
         addActivity(
           msg("log.routeMode", {
-            mode: msg(value === "rule" ? "common.rule" : "overview.global"),
+            mode: msg(value === "rule" ? "common.rule" : value === "global" ? "overview.global" : "connections.direct"),
           })
         );
       } catch (error) {
@@ -759,9 +768,12 @@ export const useConnectionStore = defineStore(
       try {
         // Migrate an existing installation with saved subscriptions once; explicit logout stays logged out.
         const restoredId = await loadActiveSubscription(settingsStore, webviewSelection, activeExternalId.value);
-        const profile = restoredId !== null
-          ? externalProfiles.value.find(item => item.id === restoredId)
-          : hadStoredPrefs ? undefined : externalProfiles.value[0];
+        const profile =
+          restoredId !== null
+            ? externalProfiles.value.find(item => item.id === restoredId)
+            : hadStoredPrefs
+              ? undefined
+              : externalProfiles.value[0];
         activeExternalId.value = profile?.id ?? "";
         if (profile) {
           await activateExternal(profile);

@@ -19,6 +19,7 @@
     phaseTone,
     connected,
     busy,
+    guardBlocking,
     connectionAction,
     connectionProgress,
     rawProfile,
@@ -214,9 +215,10 @@
             :options="[
               { value: 'rule', label: t('common.rule') },
               { value: 'global', label: t('overview.global') },
+              { value: 'direct', label: t('connections.direct') },
             ]"
             :disabled="busy"
-            @update:model-value="setRouteMode($event as 'rule' | 'global')"
+            @update:model-value="setRouteMode($event as 'rule' | 'global' | 'direct')"
           />
         </div>
       </div>
@@ -268,8 +270,10 @@
     </div>
     <div class="ov-row">
       <ExitInfo
+        :direct="routeMode === 'direct'"
         :locale="locale"
-        :connected="phase === 'CONNECTED'"
+        :connected="connected"
+        :pending="busy || pending || guardBlocking"
         :network-key="`${connected ? 'proxy' : 'direct'}:${selectedNode}:${automaticSelection?.tag || ''}:${routeMode}`"
       />
       <Card class="card ov-quick" :aria-label="t('overview.quickAccess')">

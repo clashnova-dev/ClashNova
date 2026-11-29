@@ -141,6 +141,9 @@ struct Running {
     heartbeat: Instant,
     /// The app confirmed the tunnel works and asked for the kill switch (`Action::Arm`).
     armed: bool,
+    tun: bool,
+    ready: bool,
+    ready_path: Option<PathBuf>,
     /// Destinations the tunnel leaves alone; they stay reachable while the kill switch blocks.
     bypass: Vec<String>,
     /// The LAN-exposed proxy port a firewall rule was opened for (allow LAN); closed on stop.
@@ -149,6 +152,9 @@ struct Running {
 impl Drop for Running {
     fn drop(&mut self) {
         platform::terminate(&mut self.child);
+        if let Some(path) = &self.ready_path {
+            let _ = fs::remove_file(path);
+        }
         if let Some(port) = self.lan_port {
             platform::close_lan_port(port);
         }
@@ -189,6 +195,7 @@ struct Engine {
     /// The kill switch is engaged: the network is blocked until the app arms a working
     /// tunnel again, releases it, or stops answering.
     blocking: bool,
+    switching: bool,
     /// When the app was last heard from. A block is only held for an app that is there to
     /// lift it; like the core, it does not outlive the lease.
     seen: Instant,
@@ -223,6 +230,7 @@ impl Engine {
         match self.guard.release() {
             Ok(()) => {
                 self.blocking = false;
+                self.switching = false;
                 self.unblock_after = None;
                 self.note("Kill switch: the network is no longer blocked");
                 Ok(())
@@ -250,6 +258,11 @@ impl Engine {
         let mut exposed = None;
         let mut ended = false;
         if let Some(running) = self.running.as_mut() {
+            if !running.ready {
+                running.ready = running.ready_path.as_ref().is_some_and(|path| {
+                    fs::read_to_string(path).is_ok_and(|token| token == running.session)
+                });
+            }
             let expired = running.heartbeat.elapsed() > lease;
             let exited = !matches!(running.child.try_wait(), Ok(None));
             if expired || exited {
@@ -266,16 +279,21 @@ impl Engine {
         if ended {
             // The tunnel is gone, so the resolver it answered for goes back with it.
             let _ = self.dns.restore();
-        } else if self.running.is_some() && self.dns_checked.elapsed() > RESOLVER_REFRESH {
+        } else if self.running.as_ref().is_some_and(|running| running.tun)
+            && self.dns_checked.elapsed() > RESOLVER_REFRESH
+        {
             self.dns_checked = Instant::now();
             if let Err(error) = self.dns.refresh() {
                 self.note(&format!("Resolver refresh failed: {error}"));
             }
         }
         if let Some(bypass) = exposed {
-            self.block(&bypass);
+            if !self.switching {
+                self.block(&bypass);
+            }
         }
         if self.blocking
+            && !self.switching
             && self.seen.elapsed() > lease
             && self.unblock_after.is_none_or(|at| Instant::now() >= at)
         {
@@ -285,6 +303,43 @@ impl Engine {
     fn apply(&mut self, action: Action) -> Result<()> {
         match action {
             Action::Status => {}
+            Action::ProtectSwitch => {
+                if self.switching && self.blocking {
+                    return Ok(());
+                }
+                // 不继承 TUN 的直连排除网段：交接期间仅内核、隧道和环回可以出站。
+                self.guard.engage(&[])?;
+                self.blocking = true;
+                self.switching = true;
+                self.unblock_after = None;
+            }
+            Action::FinishSwitch { session, arm } => {
+                let running = self.running.as_mut().ok_or("native.tunCoreStopped")?;
+                if running.session != session || !running.ready || (arm && !running.tun) {
+                    return Err("native.tunSessionChanged".into());
+                }
+                if running
+                    .child
+                    .try_wait()
+                    .map_err(|e| e.to_string())?
+                    .is_some()
+                {
+                    return Err("native.tunCoreStopped".into());
+                }
+                // 应答丢失后的重试是幂等的；错误会话不能解除其他连接的保护。
+                if !self.switching {
+                    return if !self.blocking && running.armed == arm {
+                        Ok(())
+                    } else {
+                        Err("native.connectionBusy".into())
+                    };
+                }
+                // 只有调用方验证新代理就绪并完成系统设置后，才能提交交接。
+                self.unblock()?;
+                let running = self.running.as_mut().unwrap();
+                running.armed = arm;
+                running.heartbeat = Instant::now();
+            }
             Action::Start { config, session } => {
                 if !valid_id(&session) {
                     return Err("native.tunSessionIdInvalid".into());
@@ -296,6 +351,11 @@ impl Engine {
                     return Err("native.tunSessionExists".into());
                 }
                 let mut config = safe_config(config)?;
+                let tun = config["inbounds"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|i| i["type"] == "tun");
                 // Only the installed service may choose a privileged cache path.
                 airport_tun_service::rule_cache::configure(&mut config, &self.root);
                 let path = self.root.join("runtime.json");
@@ -331,7 +391,11 @@ impl Engine {
                         .map_err(|e| e.to_string())?;
                 log.lock().unwrap().drain();
                 self.journal = Some(log.clone());
+                let ready_path = self.root.join(format!("ready-{session}"));
+                let _ = fs::remove_file(&ready_path);
                 let mut child = platform::core_command(&self.root)
+                    .env("CLASHNOVA_READY_FILE", &ready_path)
+                    .env("CLASHNOVA_READY_TOKEN", &session)
                     .args(["run", "-c"])
                     .arg(&path)
                     .stdin(Stdio::null())
@@ -368,12 +432,15 @@ impl Engine {
                     session,
                     heartbeat: Instant::now(),
                     armed: false,
+                    tun,
+                    ready: false,
+                    ready_path: Some(ready_path),
                     bypass: airport_tun_service::route_exclusions(&config),
                     lan_port,
                 });
                 // The core has the device; the machine must now resolve through it. Failing here
                 // is a failed connect, not a tunnel without DNS: the core is taken down first.
-                if let Err(error) = self.dns.apply() {
+                if let Err(error) = if tun { self.dns.apply() } else { Ok(()) } {
                     self.running.take();
                     let _ = fs::remove_file(self.root.join("runtime.json"));
                     let _ = self.dns.restore();
@@ -410,7 +477,9 @@ impl Engine {
                 }
                 running.armed = true;
                 // The tunnel is carrying traffic again: what was blocked now has somewhere to go.
-                self.unblock()?;
+                if !self.switching {
+                    self.unblock()?;
+                }
             }
             Action::Release => {
                 if let Some(running) = self.running.as_mut() {
@@ -513,6 +582,7 @@ fn daemon() -> Result<()> {
         dns: Box::new(system_dns::Platform::new(&root)),
         dns_checked: Instant::now(),
         blocking: false,
+        switching: false,
         seen: Instant::now(),
         unblock_after: None,
         root,
@@ -574,6 +644,7 @@ fn daemon() -> Result<()> {
                 id: request.id,
                 protocol: PROTOCOL,
                 running: engine.running.is_some(),
+                ready: engine.running.as_ref().is_some_and(|running| running.ready),
                 session: engine.running.as_ref().map(|r| r.session.clone()),
                 logs: if fetch_logs && error.is_none() {
                     engine
@@ -618,9 +689,13 @@ mod tests {
     struct Recorder {
         calls: Arc<Mutex<Vec<String>>>,
         refuse_release: Arc<AtomicBool>,
+        refuse_engage: bool,
     }
     impl Guard for Recorder {
         fn engage(&mut self, bypass: &[String]) -> Result<()> {
+            if self.refuse_engage {
+                return Err("firewall unavailable".into());
+            }
             self.calls
                 .lock()
                 .unwrap()
@@ -650,6 +725,7 @@ mod tests {
                 dns: Box::new(DnsRecorder::default()),
                 dns_checked: Instant::now(),
                 blocking: false,
+                switching: false,
                 seen: Instant::now(),
                 unblock_after: None,
             },
@@ -696,6 +772,9 @@ mod tests {
             session: name.repeat(32),
             heartbeat: Instant::now(),
             armed,
+            tun: true,
+            ready: true,
+            ready_path: None,
             bypass: vec!["192.168.0.0/16".into()],
             lan_port: None,
         }
@@ -924,6 +1003,133 @@ mod tests {
     }
     fn root() -> PathBuf {
         std::env::temp_dir().join("airport-no-runtime")
+    }
+    #[test]
+    fn refused_switch_protection_does_not_stop_the_old_core() {
+        let (mut e, _, _) = engine(root(), Some(session("exec sleep 30", "a", false)));
+        e.guard = Box::new(Recorder {
+            refuse_engage: true,
+            ..Default::default()
+        });
+        let pid = e.running.as_ref().unwrap().child.id();
+        assert!(e.apply(Action::ProtectSwitch).is_err());
+        assert_eq!(e.running.as_ref().unwrap().child.id(), pid);
+        assert!(e
+            .running
+            .as_mut()
+            .unwrap()
+            .child
+            .try_wait()
+            .unwrap()
+            .is_none());
+        assert!(!e.switching && !e.blocking);
+    }
+
+    #[test]
+    fn switch_cannot_commit_until_the_matching_core_has_finished_starting() {
+        let root = std::env::temp_dir().join(airport_tun_service::random_id().unwrap());
+        fs::create_dir(&root).unwrap();
+        let marker = root.join("ready");
+        let mut running = session("exec sleep 30", "a", false);
+        running.ready = false;
+        running.ready_path = Some(marker.clone());
+        let (mut e, _, _) = engine(root.clone(), Some(running));
+        e.apply(Action::ProtectSwitch).unwrap();
+        let finish = || Action::FinishSwitch { session: "a".repeat(32), arm: true };
+        assert!(e.apply(finish()).is_err());
+        fs::write(&marker, "b".repeat(32)).unwrap();
+        e.tick();
+        assert!(e.apply(finish()).is_err());
+        assert!(e.blocking);
+        fs::write(&marker, "a".repeat(32)).unwrap();
+        e.tick();
+        e.apply(finish()).unwrap();
+        assert!(!e.blocking);
+        drop(e);
+        assert!(!marker.exists());
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn switch_protection_survives_stop_expiry_and_legacy_arm() {
+        let (mut e, calls, _) = engine(root(), Some(session("exec sleep 30", "a", true)));
+        e.apply(Action::ProtectSwitch).unwrap();
+        assert_eq!(*calls.lock().unwrap(), ["engage "]);
+        e.apply(Action::Arm {
+            session: "a".repeat(32),
+        })
+        .unwrap();
+        assert!(e.blocking);
+        e.apply(Action::Stop {
+            session: "a".repeat(32),
+        })
+        .unwrap();
+        e.seen = Instant::now() - Duration::from_secs(LEASE_SECONDS * 4);
+        e.tick();
+        assert!(e.blocking && e.switching);
+        assert!(e
+            .apply(Action::FinishSwitch {
+                session: "a".repeat(32),
+                arm: false
+            })
+            .is_err());
+        assert!(e.blocking);
+        e.running = Some(session("exec sleep 30", "b", false));
+        e.running.as_mut().unwrap().tun = false;
+        assert!(e
+            .apply(Action::FinishSwitch {
+                session: "a".repeat(32),
+                arm: false
+            })
+            .is_err());
+        assert!(e
+            .apply(Action::FinishSwitch {
+                session: "b".repeat(32),
+                arm: true
+            })
+            .is_err());
+        assert!(e.blocking);
+        e.apply(Action::FinishSwitch {
+            session: "b".repeat(32),
+            arm: false,
+        })
+        .unwrap();
+        assert!(!e.blocking && !e.switching);
+        e.apply(Action::FinishSwitch {
+            session: "b".repeat(32),
+            arm: false,
+        })
+        .unwrap();
+        assert_eq!(*calls.lock().unwrap(), ["engage ", "release"]);
+    }
+
+    #[test]
+    fn failed_switch_release_stays_blocked_until_explicit_retry() {
+        let (mut e, _, refuse) = engine(root(), Some(session("exec sleep 30", "a", false)));
+        e.apply(Action::ProtectSwitch).unwrap();
+        refuse.store(true, Ordering::Relaxed);
+        assert!(e
+            .apply(Action::FinishSwitch {
+                session: "a".repeat(32),
+                arm: true
+            })
+            .is_err());
+        e.seen = Instant::now() - Duration::from_secs(LEASE_SECONDS * 4);
+        e.unblock_after = Some(Instant::now());
+        e.tick();
+        assert!(e.blocking && e.switching);
+        refuse.store(false, Ordering::Relaxed);
+        e.apply(Action::Release).unwrap();
+        assert!(!e.blocking && !e.switching);
+    }
+
+    #[test]
+    fn old_tunnel_crash_during_switch_cannot_restore_route_exclusions() {
+        let (mut e, calls, _) = engine(root(), Some(session("exit 1", "a", true)));
+        e.apply(Action::ProtectSwitch).unwrap();
+        wait_exit(&mut e);
+        assert!(e.blocking && e.switching);
+        assert_eq!(*calls.lock().unwrap(), ["engage "]);
     }
     // The kill switch: an armed core that exits on its own blocks the network; arming the
     // next working tunnel or an explicit release lifts the block; nothing else does.

@@ -53,6 +53,7 @@ export type ConnectionMode = "system" | "tun" | "manual";
 
 /** 核心连接状态快照（connection_state / connect / disconnect 的返回）。 */
 export type Snapshot = {
+  mode?: ConnectionMode;
   phase: Phase;
   message: string;
   logs?: string[];

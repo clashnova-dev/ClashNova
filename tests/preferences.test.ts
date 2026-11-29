@@ -23,3 +23,7 @@ test("托盘网速偏好兼容旧缓存并严格解析布尔值", () => {
   assert.equal(parsePreferences('{"version":1,"showTraySpeed":true}')?.showTraySpeed, true);
   assert.equal(parsePreferences('{"version":1,"showTraySpeed":"false"}')?.showTraySpeed, false);
 });
+test("直连路由模式可恢复，未知路由模式回退到规则", () => {
+  assert.equal(parsePreferences('{"version":1,"routeMode":"direct"}')?.routeMode, "direct");
+  assert.equal(parsePreferences('{"version":1,"routeMode":"invalid"}')?.routeMode, "rule");
+});

@@ -359,6 +359,8 @@ pub fn serve() -> Result<()> {
 pub fn core_command(root: &Path) -> Command {
     let mut cmd = Command::new(root.join(core_name()));
     cmd.current_dir(root).env_clear();
+    // 交接防火墙只放行内核。DNS 也由内核套接字解析，不能委托会被阻断的系统守护进程。
+    cmd.env("GODEBUG", "netdns=go");
     // The kill switch tells the core's own sockets from everything else by their group.
     // Only root may change group; an unprivileged test run keeps its own.
     #[cfg(unix)]
@@ -743,19 +745,18 @@ mod guard {
         fn release(&mut self) -> Result<()> {
             // Flushing an anchor that was never loaded is not an error worth reporting.
             let flushed = pfctl(&["-a", ANCHOR, "-F", "all"]);
+            if let Err(error) = flushed {
+                if !error.contains("Anchor or Ruleset does not exist") && !error.contains("No such")
+                {
+                    // 清规则失败时不能关闭 pf，否则调用方以为仍在阻断，实际却已放行。
+                    return Err(error);
+                }
+            }
             if let Some(token) = self.token.take() {
                 let _ = pfctl(&["-X", &token]);
             }
             let _ = std::fs::remove_file(&self.rules);
-            match flushed {
-                Err(error)
-                    if !error.contains("Anchor or Ruleset does not exist")
-                        && !error.contains("No such") =>
-                {
-                    Err(error)
-                }
-                _ => Ok(()),
-            }
+            Ok(())
         }
     }
 }
@@ -1048,8 +1049,9 @@ mod guard {
                 return Ok(());
             }
             let code = unsafe { FwpmEngineClose0(self.engine) };
+            check(code, "Closing the filtering engine")?;
             self.engine = ptr::null_mut();
-            check(code, "Closing the filtering engine")
+            Ok(())
         }
     }
 }

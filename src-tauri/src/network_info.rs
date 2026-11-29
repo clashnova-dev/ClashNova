@@ -96,12 +96,16 @@ fn parse_trace(text: &str, via_proxy: bool) -> Result<ExitInfo, String> {
 }
 fn current(state: &Arc<Mutex<Core>>) -> Result<(Option<Endpoint>, u16), String> {
     let core = state.try_lock().map_err(|_| "native.connectionStateBusy")?;
-    if !matches!(core.phase, Phase::Idle | Phase::Failed | Phase::Connected) {
+    if core.switch_guard || !matches!(core.phase, Phase::Idle | Phase::Failed | Phase::Connected) {
         return Err("native.connectionStateBusy".into());
     }
     Ok((
         if core.phase == Phase::Connected {
-            core.traffic_endpoint.clone()
+            Some(
+                core.traffic_endpoint
+                    .clone()
+                    .ok_or("native.localProxyUnavailable")?,
+            )
         } else {
             None
         },
@@ -129,13 +133,26 @@ async fn bounded_response(
     Ok(bytes)
 }
 #[tauri::command]
-pub async fn get_exit_info(state: State<'_, Arc<Mutex<Core>>>) -> Result<ExitInfo, String> {
+pub async fn get_exit_info(
+    state: State<'_, Arc<Mutex<Core>>>,
+    via_proxy: Option<bool>,
+) -> Result<ExitInfo, String> {
     let (endpoint, port) = current(state.inner())?;
+    // 前端请求的路径必须仍然成立，重连间隙不能把代理查询降级为直连。
+    validate_exit_path(via_proxy, endpoint.is_some())?;
     let result = query_exit_info(endpoint.as_ref().map(|_| port)).await?;
-    if current(state.inner())?.0 != endpoint {
+    if current(state.inner())? != (endpoint, port) {
         return Err("native.networkChangedRecheckExit".into());
     }
     Ok(result)
+}
+
+fn validate_exit_path(expected: Option<bool>, actual: bool) -> Result<(), String> {
+    if expected.is_some_and(|expected| expected != actual) {
+        Err("native.networkChangedRecheckExit".into())
+    } else {
+        Ok(())
+    }
 }
 
 /// Base reqwest builder shared by this module's probes: never use the OS proxy, never follow
@@ -453,6 +470,22 @@ pub async fn network_check(state: State<'_, Arc<Mutex<Core>>>) -> Result<Network
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exit_query_never_falls_back_from_connected_or_switching_to_direct() {
+        let mut core = Core::new();
+        core.phase = Phase::Connected;
+        let state = Arc::new(Mutex::new(core));
+        assert!(matches!(current(&state), Err(error) if error == "native.localProxyUnavailable"));
+        state.lock().unwrap().phase = Phase::Failed;
+        state.lock().unwrap().switch_guard = true;
+        assert!(current(&state).is_err());
+        state.lock().unwrap().switch_guard = false;
+        assert!(current(&state).unwrap().0.is_none());
+        assert!(validate_exit_path(Some(true), false).is_err());
+        assert!(validate_exit_path(Some(false), true).is_err());
+        assert!(validate_exit_path(Some(true), true).is_ok());
+        assert!(validate_exit_path(None, false).is_ok());
+    }
     #[test]
     fn automatic_selection_returns_all_valid_member_histories() {
         let frame = serde_json::json!({"proxies": {

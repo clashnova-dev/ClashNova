@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cachedExitInfo, refreshExitInfo, type ExitInfo } from '../src/lib/exit-info-cache.ts';
+import { cachedExitInfo, refreshExitInfo, invalidateExitInfoRequest, type ExitInfo } from '../src/lib/exit-info-cache.ts';
 const info = (ip: string): ExitInfo => ({ ip, country: 'SG', viaProxy: true, checkedAt: '2026-11-29T00:00:00Z', source: 'test' });
 
 test('refresh keeps old information until success and preserves it on failure', async () => {
@@ -35,4 +35,23 @@ test('cache size is bounded and an evicted route can be refreshed', async () => 
   assert.ok(cachedExitInfo('bounded-16'));
   await refreshExitInfo('bounded-0', async () => info('203.0.113.7'));
   assert.equal(cachedExitInfo('bounded-0')?.ip, '203.0.113.7');
+});
+
+
+test('a request from before a switch cannot overwrite or clear the new request', async () => {
+  let oldFinish!: (value: ExitInfo) => void;
+  let newFinish!: (value: ExitInfo) => void;
+  const old = refreshExitInfo('switch', () => new Promise(resolve => { oldFinish = resolve; }));
+  const rejected = assert.rejects(old, /networkChanged/);
+  await Promise.resolve();
+  invalidateExitInfoRequest('switch');
+  const fresh = refreshExitInfo('switch', () => new Promise(resolve => { newFinish = resolve; }));
+  await Promise.resolve();
+  oldFinish(info('203.0.113.10'));
+  await rejected;
+  assert.equal(cachedExitInfo('switch'), null);
+  assert.equal(refreshExitInfo('switch', async () => info('203.0.113.12')), fresh);
+  newFinish(info('203.0.113.11'));
+  await fresh;
+  assert.equal(cachedExitInfo('switch')?.ip, '203.0.113.11');
 });

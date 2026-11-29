@@ -10,8 +10,8 @@ export interface ConnectionApi {
   connect(mode: ConnectionMode): Promise<Snapshot>;
   /** 断开连接，返回最新状态快照。 */
   disconnect(): Promise<Snapshot>;
-  /** 设置连接模式（系统代理 / TUN / 手动）。 */
-  setMode(mode: ConnectionMode): Promise<void>;
+  /** 设置连接模式；在线系统代理/TUN 交接由后端保护，config 保留当前节点选择。 */
+  setMode(mode: ConnectionMode, config?: string): Promise<void>;
   /** 在运行中的核心上热切换出口节点（Clash 选择器），保持连接不中断。 */
   selectNode(tag: string): Promise<void>;
   /** 订阅连接状态推送。关键事件，逐条送达、不节流。 */
@@ -25,7 +25,8 @@ export function createConnectionApi(transport: Transport): ConnectionApi {
     state: () => transport.invoke("connection_state"),
     connect: mode => transport.invoke("connect", { mode }),
     disconnect: () => transport.invoke("disconnect"),
-    setMode: mode => transport.invoke("set_connection_mode", { mode }),
+    setMode: (mode, config) =>
+      transport.invoke("set_connection_mode", config === undefined ? { mode } : { mode, config }),
     selectNode: tag => transport.invoke("select_node", { tag }),
     onState: cb => transport.listen("connection://state", cb),
     onProgress: cb => transport.listen("connection://progress", payload => cb(payload.stage)),

@@ -23,6 +23,11 @@ export function cachedExitInfo(key: string): ExitInfo | null {
   return cache.get(key) ?? null;
 }
 
+/** 切换网络后放弃在途结果；后续同一路径查询必须开启新请求。 */
+export function invalidateExitInfoRequest(key: string): void {
+  pending.delete(key);
+}
+
 /** 同一路径合并重复查询；只有成功结果能替换缓存，失败保留上次信息。 */
 export function refreshExitInfo(key: string, query: () => Promise<ExitInfo>): Promise<ExitInfo> {
   const existing = pending.get(key);
@@ -30,6 +35,7 @@ export function refreshExitInfo(key: string, query: () => Promise<ExitInfo>): Pr
   const request = Promise.resolve()
     .then(query)
     .then(value => {
+      if (pending.get(key) !== request) throw new Error("native.networkChangedRecheckExit");
       cache.delete(key);
       cache.set(key, value);
       // 限制长时间切换节点产生的缓存数量。
@@ -37,7 +43,7 @@ export function refreshExitInfo(key: string, query: () => Promise<ExitInfo>): Pr
       return value;
     })
     .finally(() => {
-      pending.delete(key);
+      if (pending.get(key) === request) pending.delete(key);
     });
   pending.set(key, request);
   return request;

@@ -187,7 +187,7 @@ pub async fn install_tun_service(
     tauri::async_runtime::spawn_blocking(move||{
   let _install=INSTALL_LOCK.try_lock().map_err(|_|"native.tunInstallInProgress")?;
   let core=state.lock().map_err(|e|e.to_string())?;
-  if core.child.is_some(){return Err("native.disconnectToInstallTun".into());}
+  if matches!(core.child, Some(crate::CoreProcess::Service(_))) || core.switch_guard {return Err("native.disconnectToInstallTun".into());}
   drop(core);
   let helper=crate::resolve_sidecar("airport-tun-service")?;let binary=crate::resolve_binary()?;
   // Keep an existing key on repair so failed installation never discards the only client credential.
@@ -258,6 +258,7 @@ pub struct ServiceProcess {
     /// When a heartbeat was last attempted, and when one was last answered.
     polled: Option<Instant>,
     answered: Instant,
+    ready: bool,
 }
 impl ServiceProcess {
     pub fn start(
@@ -273,6 +274,7 @@ impl ServiceProcess {
             session,
             polled: None,
             answered: Instant::now(),
+            ready: false,
         };
         let start = |process: &Self, config| {
             process.credentials.call(Action::Start {
@@ -312,9 +314,10 @@ impl ServiceProcess {
     /// Renews the lease and collects the core's log lines. `Ok(None)` while the core runs,
     /// `Ok(Some(reason))` once the service says it does not.
     pub fn poll(&mut self) -> Result<Option<String>> {
+        let interval = if self.ready { HEARTBEAT_INTERVAL } else { Duration::from_millis(100) };
         if self
             .polled
-            .is_some_and(|at| at.elapsed() < HEARTBEAT_INTERVAL)
+            .is_some_and(|at| at.elapsed() < interval)
         {
             return Ok(None);
         }
@@ -330,6 +333,7 @@ impl ServiceProcess {
             Err(error) => return Err(error),
         };
         self.answered = Instant::now();
+        self.ready = response.ready;
         // The service answered, and its answer is final: the session is gone or was replaced.
         if let Some(error) = response.error {
             return Ok(Some(error));
@@ -344,6 +348,37 @@ impl ServiceProcess {
                 Some("native.tunCoreStopped".into())
             },
         )
+    }
+    pub fn wait_ready(&mut self) -> Result<()> {
+        let deadline = Instant::now() + crate::startup::LISTENER_TIMEOUT;
+        loop {
+            if let Some(error) = self.poll()? {
+                return Err(error);
+            }
+            if self.ready {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err("native.tunCoreNotStarted".into());
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+    pub fn finish_switch(&self, arm: bool) -> Result<()> {
+        let finish = || {
+            self.credentials.exchange(
+                Action::FinishSwitch {
+                    session: self.session.clone(),
+                    arm,
+                },
+                Timeouts::HEARTBEAT,
+            )
+        };
+        let response = finish().or_else(|_| finish())?;
+        if let Some(error) = response.error {
+            return Err(error);
+        }
+        Ok(())
     }
     pub fn stop(&mut self) -> Result<()> {
         self.credentials
@@ -361,6 +396,19 @@ impl ServiceProcess {
             })
             .map(|_| ())
     }
+}
+/// 必须在停止旧连接之前成功；旧协议、旧服务或防火墙失败都不能进入交接。
+pub fn protect_switch(path: &Path) -> Result<()> {
+    let credentials = credentials(path)?;
+    let response = credentials.call(Action::Status)?;
+    if outdated(&response) {
+        return Err("native.tunServiceOutdated".into());
+    }
+    let response = credentials.call(Action::ProtectSwitch)?;
+    if !response.blocking {
+        return Err("native.tunServiceOperationIncomplete".into());
+    }
+    Ok(())
 }
 /// Lifts the kill switch and stops protecting. Needs no running session: it is how the
 /// network is restored after a drop the app did not recover from.

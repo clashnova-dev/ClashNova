@@ -155,6 +155,12 @@ func run(path string) error {
 		cancel()
 		return closeWithin(instance)
 	}
+	// 特权服务用会话标记确认所有入站和路由已启动，不能仅以 mixed 端口可连接为准。
+	if err = writeReady(); err != nil {
+		cancel()
+		_ = instance.Close()
+		return err
+	}
 	debug.FreeOSMemory()
 	<-signals
 	cancel()
@@ -171,4 +177,21 @@ func closeWithin(instance *box.Box) error {
 	case <-time.After(C.FatalStopTimeout):
 		return errors.New("service did not close in time")
 	}
+}
+
+func writeReady() error {
+	path := os.Getenv("CLASHNOVA_READY_FILE")
+	if path == "" {
+		return nil
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return fmt.Errorf("create readiness marker: %w", err)
+	}
+	_, err = file.WriteString(os.Getenv("CLASHNOVA_READY_TOKEN"))
+	closeErr := file.Close()
+	if err != nil {
+		return err
+	}
+	return closeErr
 }

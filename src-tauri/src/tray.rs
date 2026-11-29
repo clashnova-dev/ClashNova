@@ -69,6 +69,7 @@ const FALLBACK: &[(&str, &str)] = &[
     ("route-title", "Proxy mode"),
     ("global", "Global"),
     ("rule", "Rule"),
+    ("direct", "Direct"),
     ("profile", "Proxy group"),
     ("node-list", "Select node"),
     ("connect", "Connect"),
@@ -119,7 +120,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         ));
     }
     let mut routes = Vec::new();
-    for id in ["global", "rule"] {
+    for id in ["rule", "global", "direct"] {
         routes.push((
             id.to_string(),
             CheckMenuItem::with_id(app, id, text(id), true, id == "rule", None::<&str>)?,
@@ -141,6 +142,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
             &route_title,
             &routes[0].1,
             &routes[1].1,
+            &routes[2].1,
             &PredefinedMenuItem::separator(app)?,
             &profile,
             &nodes,
