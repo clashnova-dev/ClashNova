@@ -70,8 +70,12 @@ fn isolated_config(raw: &str, targets: &[(String, u16)]) -> Result<Value, String
         return Err("native.probeNodeCount".into());
     }
     let source: Value = serde_json::from_str(raw).map_err(|_| "native.configInvalid")?;
-    // Only the outbounds are retained below; validate them before starting a local process.
+    // Only the outbounds (and endpoints they may detour through) are retained below;
+    // validate them before starting a local process.
     airport_tun_service::validate_profile_options(&source["outbounds"])?;
+    if !source["endpoints"].is_null() {
+        airport_tun_service::validate_profile_options(&source["endpoints"])?;
+    }
     let outbounds = source["outbounds"]
         .as_array()
         .ok_or("native.configNoNodes")?;
@@ -89,21 +93,42 @@ fn isolated_config(raw: &str, targets: &[(String, u16)]) -> Result<Value, String
             .push(json!({"type":"mixed","tag":inbound,"listen":"127.0.0.1","listen_port":port}));
         rules.push(json!({"inbound":[inbound],"action":"route","outbound":tag}));
     }
+    // The isolated config replaces the profile's dns section, so a per-outbound
+    // `domain_resolver` would reference a server that no longer exists and the core would
+    // refuse the whole probe config; the probe's default_domain_resolver covers every dial.
+    fn without_domain_resolver(items: &[Value]) -> Vec<Value> {
+        items
+            .iter()
+            .map(|item| {
+                let mut item = item.clone();
+                if let Some(map) = item.as_object_mut() {
+                    map.remove("domain_resolver");
+                }
+                item
+            })
+            .collect()
+    }
     // One shared core, an isolated local inbound per node; never inherit TUN/API/provider routing.
     // sing-box 1.14 dials a domain only through a domain resolver. Without one, a Hysteria2
     // (UDP) node follows a dead IPv6 answer until this probe's budget runs out and shows as a timeout.
-    Ok(json!({
+    let mut config = json!({
         "log": {"disabled": true},
         "dns": {"servers": [{"type": "local", "tag": "probe-dns"}]},
         "inbounds": inbounds,
-        "outbounds": outbounds,
+        "outbounds": without_domain_resolver(outbounds),
         "route": {
             "rules": rules,
             "final": targets[0].0,
             "auto_detect_interface": true,
             "default_domain_resolver": {"server": "probe-dns", "strategy": "prefer_ipv4"}
         }
-    }))
+    });
+    // Endpoints (for example WireGuard) ride along so an outbound that detours through one
+    // keeps a valid reference; they were validated above.
+    if let Some(endpoints) = source["endpoints"].as_array() {
+        config["endpoints"] = Value::Array(without_domain_resolver(endpoints));
+    }
+    Ok(config)
 }
 
 pub fn begin(raw: String, tags: Vec<String>) -> Result<String, String> {
@@ -890,6 +915,27 @@ mod tests {
     fn rejects_unknown_and_empty_targets() {
         assert!(isolated_config(r#"{"outbounds":[]}"#, &[("unknown".into(), 12345)]).is_err());
         assert!(isolated_config(r#"{"outbounds":[]}"#, &[]).is_err());
+    }
+
+    // 导入配置的出站可能指名原 dns 段里的解析器；隔离配置换掉了 dns 段，留着就是悬空引用，
+    // 内核会整单拒绝。endpoints 一并带上，detour 到端点的出站不丢引用（issue #5）。
+    #[test]
+    fn strips_dangling_domain_resolvers_and_keeps_endpoints() {
+        let cfg = isolated_config(
+            r#"{
+                "outbounds":[{"type":"socks","tag":"one","server":"example.com","domain_resolver":"dns-direct","detour":"wg"}],
+                "endpoints":[{"type":"wireguard","tag":"wg","domain_resolver":{"server":"dns-direct"}}],
+                "dns":{"servers":[{"type":"udp","tag":"dns-direct","server":"223.5.5.5"}]}
+            }"#,
+            &[("one".into(), 12345)],
+        )
+        .unwrap();
+        assert!(cfg["outbounds"][0].get("domain_resolver").is_none());
+        assert_eq!(cfg["outbounds"][0]["detour"], "wg");
+        assert_eq!(cfg["endpoints"][0]["tag"], "wg");
+        assert!(cfg["endpoints"][0].get("domain_resolver").is_none());
+        // 原配置的 dns 段不进隔离配置，探测统一走 probe-dns。
+        assert_eq!(cfg["dns"]["servers"][0]["tag"], "probe-dns");
     }
 
     // A chain has to be walked before the budget is known: one hop gets the old 4 s, and every

@@ -55,8 +55,22 @@ function preserveClashRouting(
     occupied.add(tag);
     names.set(group.name, tag);
   }
+  // Clash 内建策略 REJECT 常被官方订阅放进策略组（广告拦截组等）。规则位置的 REJECT 走
+  // sing-box 的 reject 动作（见 clash-rules.ts），而组成员必须是出站标签，因此按需补一个
+  // block 出站给它引用，不能整单拒绝导入（issue #5）。
+  let rejectTag: string | undefined;
+  const rejectDestination = (): string => {
+    if (!rejectTag) {
+      rejectTag = "clashnova-reject";
+      while (occupied.has(rejectTag)) rejectTag += "-import";
+      occupied.add(rejectTag);
+      outbounds.push({ type: "block", tag: rejectTag });
+    }
+    return rejectTag;
+  };
   const destination = (name: string): string => {
     if (name === "DIRECT") return "direct";
+    if (name === "REJECT" || name === "REJECT-DROP") return rejectDestination();
     if (!targets.has(name)) throw unsupported(`target: ${name}`);
     return names.get(name) ?? name;
   };

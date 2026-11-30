@@ -150,6 +150,42 @@ export function normalizeLegacyDns(dns: unknown): void {
   delete block.fakeip;
 }
 
+// sing-box 1.13 removed the legacy `dns` outbound and 1.14 removed the legacy dial-field
+// `domain_strategy` and DNS-rule `outbound` items; a profile written for an older core makes the
+// current core refuse to start (or abort fatally) both on connect and in the latency probe.
+// Migrate what has an equivalent in place and drop what has none.
+export function normalizeLegacyOutbounds(config: Record<string, any>): void {
+  const outbounds: any[] = Array.isArray(config.outbounds) ? config.outbounds : [];
+  const removed = new Set(
+    outbounds.filter(item => item && item.type === "dns" && typeof item.tag === "string").map(item => item.tag)
+  );
+  if (removed.size) config.outbounds = outbounds.filter(item => !(item && item.type === "dns"));
+  for (const outbound of config.outbounds ?? []) {
+    if (!outbound || typeof outbound !== "object") continue;
+    delete outbound.domain_strategy; // Legacy dial field: fatal on 1.14+.
+    if (Array.isArray(outbound.outbounds))
+      outbound.outbounds = outbound.outbounds.filter((tag: unknown) => !removed.has(tag));
+    if (removed.has(outbound.default)) delete outbound.default;
+  }
+  for (const endpoint of Array.isArray(config.endpoints) ? config.endpoints : []) {
+    if (endpoint && typeof endpoint === "object") delete endpoint.domain_strategy;
+  }
+  if (removed.size && Array.isArray(config.route?.rules)) {
+    // The official migration for `dns-out` rules: same matchers, hijack-dns action.
+    config.route.rules = config.route.rules.map((rule: any) => {
+      if (!rule || typeof rule !== "object" || !removed.has(rule.outbound)) return rule;
+      const { outbound: _dropped, ...rest } = rule;
+      return { ...rest, action: "hijack-dns" };
+    });
+  }
+  // A DNS rule carrying the removed `outbound` item aborts the core and has no in-place
+  // equivalent; dropping it lets those lookups fall back to the final server.
+  if (Array.isArray(config.dns?.rules))
+    config.dns.rules = config.dns.rules.filter(
+      (rule: any) => !(rule && typeof rule === "object" && "outbound" in rule)
+    );
+}
+
 // Parse the active profile's raw text into a sing-box config object: external profiles go through the
 // sing-box profile parser (keeping only its config), native ones are plain JSON.
 export function parseProfileConfig(raw: string, external: boolean): any {
@@ -213,6 +249,7 @@ export function parseSingBoxProfile(raw: string): {
       default: nodes[0].id,
     });
   }
+  normalizeLegacyOutbounds(config);
   normalizeProfileRules(config);
   normalizeLegacyDns(config.dns);
   return { config, nodes };

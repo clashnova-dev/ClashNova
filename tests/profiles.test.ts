@@ -137,6 +137,45 @@ test("导入订阅解析即把旧 dns 迁移到新格式", () => {
   assert.deepEqual(dns.servers, [{ type: "tls", tag: "r", server: "1.1.1.1", detour: "select" }]);
 });
 
+test("移除 1.13 已删除的 dns 出站:规则迁移为 hijack-dns,组引用剔除,legacy domain_strategy 剥离", () => {
+  const raw = JSON.stringify({
+    outbounds: [
+      { type: "socks", tag: "N1", server: "127.0.0.1", server_port: 1081, domain_strategy: "prefer_ipv4" },
+      { type: "dns", tag: "dns-out" },
+      { type: "selector", tag: "pick", outbounds: ["N1", "dns-out"], default: "dns-out" },
+    ],
+    route: {
+      rules: [
+        { protocol: "dns", outbound: "dns-out" },
+        { port: [53], outbound: "dns-out" },
+        { domain_suffix: ["a.com"], outbound: "N1" },
+      ],
+    },
+    dns: {
+      servers: [{ type: "udp", tag: "d", server: "223.5.5.5" }],
+      rules: [
+        { outbound: ["any"], server: "d" },
+        { domain_suffix: ["b.com"], server: "d" },
+      ],
+    },
+  });
+  const { config } = parseSingBoxProfile(raw);
+  const outbounds = config.outbounds as any[];
+  assert.ok(!outbounds.some(item => item.type === "dns"));
+  const node = outbounds.find(item => item.tag === "N1");
+  assert.ok(!("domain_strategy" in node));
+  const pick = outbounds.find(item => item.tag === "pick");
+  assert.deepEqual(pick.outbounds, ["N1"]);
+  assert.ok(!("default" in pick));
+  const route = config.route as { rules: any[] };
+  assert.deepEqual(route.rules[0], { protocol: "dns", action: "hijack-dns" });
+  assert.deepEqual(route.rules[1], { port: [53], action: "hijack-dns" });
+  assert.deepEqual(route.rules[2], { domain_suffix: ["a.com"], outbound: "N1" });
+  // 带 legacy outbound 项的 DNS 规则没有等价迁移,被丢弃;其余保留。
+  const dns = config.dns as { rules: any[] };
+  assert.deepEqual(dns.rules, [{ domain_suffix: ["b.com"], server: "d" }]);
+});
+
 test("subscription size uses UTF-8 bytes rather than JavaScript character count", () => {
   const config = {outbounds:[{type:"socks",tag:"node",server:"127.0.0.1",server_port:1081}],description:"x".repeat(710000)};
   assert.equal(parseSingBoxProfile(JSON.stringify(config)).nodes.length,1);

@@ -77,6 +77,33 @@ rules:
   assert.deepEqual(result.outbounds.find((item: any) => item.tag === "Proxy").outbounds, ["N1", "direct"]);
 });
 
+test("策略组成员 REJECT/REJECT-DROP 映射为 block 出站而非拒绝导入", async () => {
+  const source = `proxies: []
+proxy-groups:
+  - name: AdBlock
+    type: select
+    proxies: [REJECT, DIRECT]
+  - name: Drop
+    type: select
+    proxies: [REJECT-DROP, N1]
+    default-selected: REJECT-DROP
+rules:
+  - MATCH,AdBlock
+`;
+  const result = JSON.parse(await normalizeSubscription(source, converter));
+  const block = result.outbounds.find((item: any) => item.type === "block");
+  assert.equal(block.tag, "clashnova-reject");
+  assert.deepEqual(
+    result.outbounds.find((item: any) => item.tag === "AdBlock").outbounds,
+    ["clashnova-reject", "direct"]
+  );
+  const drop = result.outbounds.find((item: any) => item.tag === "Drop");
+  assert.deepEqual(drop.outbounds, ["clashnova-reject", "N1"]);
+  assert.equal(drop.default, "clashnova-reject");
+  // 规则位置的 REJECT 仍走 reject 动作,不经过 block 出站(见 clash-rules.ts)。
+  assert.deepEqual(result.route.rules.at(-1), { outbound: "AdBlock" });
+});
+
 test("无法转换的 Clash 规则显式报错，不以节点订阅覆盖原配置", async () => {
   await assert.rejects(
     normalizeSubscription("proxies: []\nrules: ['RULE-SET,provider,DIRECT']", converter),

@@ -335,7 +335,9 @@ pub fn validate_profile_options(config: &Value) -> Result<()> {
             Value::Object(map) => {
                 for (key, value) in map {
                     // 标签引用和内联规则不访问文件；内联内容仍接受下面的递归安全检查。
-                    // 远程来源继续沿用白名单，本地规则集仍禁止特权核心读取。
+                    // 远程规则集走 https 拉取、仅驻内存（cache_file 被剥除），不触碰本地文件，
+                    // 因此任意 https 来源放行（issue #5）；本地规则集仍禁止特权核心读取，
+                    // 非 https 来源一律拒绝。
                     if key == "rule_set"
                         && !(value.is_string() || value.as_array().is_some_and(|items| {
                             items.iter().all(|item| {
@@ -343,7 +345,7 @@ pub fn validate_profile_options(config: &Value) -> Result<()> {
                                     || (item["type"] == "inline" && item["rules"].is_array())
                                     || (item["type"].as_str() == Some("remote")
                                         && item["url"].as_str().is_some_and(|url| {
-                                            url.starts_with("https://cdn.jsdelivr.net/gh/SagerNet/")
+                                            url.starts_with("https://")
                                         }))
                             })
                         }))
@@ -586,8 +588,8 @@ mod tests {
         assert!(safe_config(c).is_err());
     }
     #[test]
-    fn allows_only_trusted_remote_rule_sets() {
-        // 规则里的标签引用(字符串)放行,配套定义为可信镜像上的远程 https 源。
+    fn allows_https_remote_rule_sets_and_rejects_local_ones() {
+        // 规则里的标签引用(字符串)放行,配套定义为远程 https 源。
         let mut c = config();
         c["route"]["rule_set"] = serde_json::json!([
             {"type":"remote","tag":"geosite-cn","format":"binary","url":"https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs"}
@@ -601,18 +603,18 @@ mod tests {
         assert!(validate_profile_options(&untrusted_cache).is_err());
         let sanitized = safe_config(untrusted_cache).unwrap();
         assert!(sanitized["experimental"]["cache_file"].is_null());
+        // 任意 https 远程来源放行:只走网络、驻内存,不触碰本地文件(issue #5)。
+        c["route"]["rule_set"] = serde_json::json!([{"type":"remote","tag":"x","format":"binary","url":"https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs"}]);
+        assert!(safe_config(c.clone()).is_ok());
         // local 规则集(root 读本地文件)拒绝。
         c["route"]["rule_set"] =
             serde_json::json!([{"type":"local","tag":"x","format":"binary","path":"/etc/shadow"}]);
         assert!(safe_config(c.clone()).is_err());
-        // 非白名单主机拒绝。
-        c["route"]["rule_set"] = serde_json::json!([{"type":"remote","tag":"x","format":"binary","url":"https://evil.example/x.srs"}]);
-        assert!(safe_config(c.clone()).is_err());
-        // jsDelivr 主机但非 SagerNet 路径(可托管任意仓库)拒绝。
-        c["route"]["rule_set"] = serde_json::json!([{"type":"remote","tag":"x","format":"binary","url":"https://cdn.jsdelivr.net/gh/evil/repo@x/y.srs"}]);
-        assert!(safe_config(c.clone()).is_err());
         // 非 https 拒绝。
         c["route"]["rule_set"] = serde_json::json!([{"type":"remote","tag":"x","format":"binary","url":"http://cdn.jsdelivr.net/x.srs"}]);
+        assert!(safe_config(c.clone()).is_err());
+        // url 缺失/非字符串的远程定义拒绝。
+        c["route"]["rule_set"] = serde_json::json!([{"type":"remote","tag":"x","format":"binary"}]);
         assert!(safe_config(c.clone()).is_err());
         // 规则 matcher 里混入对象想夹带 local path,拒绝。
         c["route"]["rule_set"] = serde_json::json!([]);

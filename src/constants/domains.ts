@@ -19,9 +19,9 @@ export const CONNECTIVITY_CHECK_URL = (
   env.VITE_CONNECTIVITY_CHECK_URL ?? "https://www.gstatic.com/generate_204"
 ).trim();
 
-// Remote mirror root for rule sets (geosite / geoip rule_set). Note: the backend root
-// validator only allows jsdelivr, so switching mirrors also needs that allowlist widened,
-// otherwise remote rule sets are rejected.
+// Remote mirror root for rule sets (geosite / geoip rule_set). The backend validator
+// accepts any https:// remote rule-set source (local rule-set files stay forbidden),
+// so switching mirrors only needs the env var.
 export const RULE_SET_MIRROR = (env.VITE_RULE_SET_MIRROR ?? "https://cdn.jsdelivr.net/gh/SagerNet").trim();
 
 // STUN server used by the WebRTC leak check.
