@@ -1,8 +1,10 @@
 import type zhCN from "./zh-CN.ts";
 
 const de: Record<keyof typeof zhCN, string> = {
-  "subscriptions.skippedSsrNodes": "sing-box unterstützt SSR nicht. {count} Knoten wurden aus dem Laufzeitprofil ausgeschlossen: {names}. Das Originalabonnement bleibt vollständig erhalten.",
-  "error.subscriptionRuleUnsupported": "Abonnementregel oder Richtlinie kann nicht verlustfrei konvertiert werden: {detail}. Bitte sing-box verwenden. Das bisherige Profil bleibt erhalten.",
+  "subscriptions.skippedSsrNodes":
+    "sing-box unterstützt SSR nicht. {count} Knoten wurden aus dem Laufzeitprofil ausgeschlossen: {names}. Das Originalabonnement bleibt vollständig erhalten.",
+  "error.subscriptionRuleUnsupported":
+    "Abonnementregel oder Richtlinie kann nicht verlustfrei konvertiert werden: {detail}. Bitte sing-box verwenden. Das bisherige Profil bleibt erhalten.",
   "confirmation.portTitle": "Port belegt",
   "confirmation.portBody":
     "Port {port} wird von den folgenden Prozessen verwendet. Das Beenden kann Anwendungen und Verbindungen unterbrechen. Port freigeben und verbinden?",
@@ -562,6 +564,11 @@ const de: Record<keyof typeof zhCN, string> = {
   "settings.saveNetworkSettings": "Netzwerkeinstellungen speichern",
   "settings.startup": "Autostart",
   "settings.launchAtLogin": "Beim Anmelden starten",
+  "settings.logs": "Protokolle",
+  "settings.logDirectory": "Protokollverzeichnis",
+  "settings.logDirectoryHelp":
+    "Konfiguration, Absturz- und Laufzeitprotokolle werden hier gespeichert; füge den Inhalt dieses Ordners bei Problemmeldungen bei.",
+  "settings.openLogFolder": "Ordner öffnen",
   "settings.startAirportWhenYouLog": "ClashNova beim Anmelden starten, ohne automatisch zu verbinden.",
   "settings.autostartDesktopOnly": "Der Start beim Anmelden ist nur in der Desktop-App verfügbar",
   "settings.networkSaved": "Netzwerkeinstellungen gespeichert. Sie gelten für die nächste Verbindung.",
@@ -833,7 +840,8 @@ const de: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "Proxy auf Mixed-Port {address}:{port} gestartet",
   "native.coreSpawnFailed": "sing-box konnte nicht gefunden oder gestartet werden: {error}",
   "native.coreStartFailed": "sing-box konnte nicht gestartet werden: {status}",
-  "native.coreListenTimeout": "sing-box hat nicht innerhalb von {seconds} Sekunden begonnen, am lokalen Port {port} zu lauschen. Prüfen Sie die Core-Protokolle",
+  "native.coreListenTimeout":
+    "sing-box hat nicht innerhalb von {seconds} Sekunden begonnen, am lokalen Port {port} zu lauschen. Prüfen Sie die Core-Protokolle",
   "native.egressCheckFailed":
     "Die Konnektivitätsprüfung des Knotens ist fehlgeschlagen: {error}. Der Systemproxy wurde nicht geändert. Prüfe das Serverprotokoll und den Schlüssel des Knotens.",
   "native.coreExitedReconnecting": "Der Kern wurde beendet. Verbindung wird wiederhergestellt…",
@@ -870,7 +878,8 @@ const de: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "Der Testkern konnte nicht gestartet werden",
   "native.probeConfigRejected": "Die Knotenkonfiguration wurde abgelehnt",
   "native.probeCoreStartTimeout": "Der Testdienst hat zu lange zum Starten gebraucht",
-  "native.probeInvalidTransfer": "Der Testserver hat keine gültige Übertragung bestätigt. Erneut versuchen oder einen anderen Knoten wählen.",
+  "native.probeInvalidTransfer":
+    "Der Testserver hat keine gültige Übertragung bestätigt. Erneut versuchen oder einen anderen Knoten wählen.",
   "native.probeTimedOut":
     "Zeitüberschreitung bei Handshake oder Anfrage. Wiederhole den Test oder versuche zu verbinden.",
   "native.probeFailed": "Test fehlgeschlagen: {error}",

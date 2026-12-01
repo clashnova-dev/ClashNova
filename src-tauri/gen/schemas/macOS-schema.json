@@ -2499,6 +2499,12 @@
           "markdownDescription": "Enables the load_subscriptions command without any pre-configured scope."
         },
         {
+          "description": "Enables the log_directory command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-log-directory",
+          "markdownDescription": "Enables the log_directory command without any pre-configured scope."
+        },
+        {
           "description": "Enables the network_check command without any pre-configured scope.",
           "type": "string",
           "const": "allow-network-check",
@@ -2509,6 +2515,12 @@
           "type": "string",
           "const": "allow-open-external",
           "markdownDescription": "Enables the open_external command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the open_log_directory command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-open-log-directory",
+          "markdownDescription": "Enables the open_log_directory command without any pre-configured scope."
         },
         {
           "description": "Enables the probe_delay command without any pre-configured scope.",
@@ -2985,6 +2997,12 @@
           "markdownDescription": "Denies the load_subscriptions command without any pre-configured scope."
         },
         {
+          "description": "Denies the log_directory command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-log-directory",
+          "markdownDescription": "Denies the log_directory command without any pre-configured scope."
+        },
+        {
           "description": "Denies the network_check command without any pre-configured scope.",
           "type": "string",
           "const": "deny-network-check",
@@ -2995,6 +3013,12 @@
           "type": "string",
           "const": "deny-open-external",
           "markdownDescription": "Denies the open_external command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the open_log_directory command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-open-log-directory",
+          "markdownDescription": "Denies the open_log_directory command without any pre-configured scope."
         },
         {
           "description": "Denies the probe_delay command without any pre-configured scope.",

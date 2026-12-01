@@ -1,8 +1,10 @@
 import type zhCN from "./zh-CN.ts";
 
 const ko: Record<keyof typeof zhCN, string> = {
-  "subscriptions.skippedSsrNodes": "sing-box는 SSR을 지원하지 않습니다. 실행 설정에서 노드 {count}개를 제외했습니다: {names}. 원본 구독은 그대로 보존됩니다.",
-  "error.subscriptionRuleUnsupported": "구독 규칙 또는 정책을 변환할 수 없습니다: {detail}. sing-box 형식을 사용하세요. 이전 설정은 유지됩니다.",
+  "subscriptions.skippedSsrNodes":
+    "sing-box는 SSR을 지원하지 않습니다. 실행 설정에서 노드 {count}개를 제외했습니다: {names}. 원본 구독은 그대로 보존됩니다.",
+  "error.subscriptionRuleUnsupported":
+    "구독 규칙 또는 정책을 변환할 수 없습니다: {detail}. sing-box 형식을 사용하세요. 이전 설정은 유지됩니다.",
   "confirmation.portTitle": "포트 사용 중",
   "confirmation.portBody":
     "포트 {port}를 아래 프로세스가 사용 중입니다. 종료하면 해당 앱과 연결이 중단될 수 있습니다. 포트를 비우고 연결할까요?",
@@ -539,6 +541,11 @@ const ko: Record<keyof typeof zhCN, string> = {
   "settings.saveNetworkSettings": "네트워크 설정 저장",
   "settings.startup": "시작 프로그램",
   "settings.launchAtLogin": "로그인 시 실행",
+  "settings.logs": "로그",
+  "settings.logDirectory": "로그 폴더",
+  "settings.logDirectoryHelp":
+    "설정, 충돌 로그, 실행 로그가 여기에 저장됩니다. 문제를 신고할 때 이 폴더의 내용을 첨부하세요.",
+  "settings.openLogFolder": "폴더 열기",
   "settings.startAirportWhenYouLog": "로그인할 때 ClashNova를 실행하되 자동으로 연결하지는 않습니다.",
   "settings.autostartDesktopOnly": "로그인 시 실행은 데스크톱 앱에서만 사용할 수 있습니다",
   "settings.networkSaved": "네트워크 설정을 저장했습니다. 다음 연결부터 적용됩니다.",
@@ -797,7 +804,8 @@ const ko: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "mixed 포트 {address}:{port}에서 프록시를 시작했습니다",
   "native.coreSpawnFailed": "sing-box를 찾거나 시작할 수 없습니다: {error}",
   "native.coreStartFailed": "sing-box 시작에 실패했습니다: {status}",
-  "native.coreListenTimeout": "sing-box가 {seconds}초 안에 로컬 포트 {port}에서 수신을 시작하지 않았습니다. 코어 로그를 확인하세요",
+  "native.coreListenTimeout":
+    "sing-box가 {seconds}초 안에 로컬 포트 {port}에서 수신을 시작하지 않았습니다. 코어 로그를 확인하세요",
   "native.egressCheckFailed":
     "노드 연결 확인에 실패했습니다: {error}. 시스템 프록시는 변경되지 않았습니다. 노드의 서버 프로토콜과 키를 확인하세요.",
   "native.coreExitedReconnecting": "코어가 종료되었습니다. 다시 연결하는 중…",
@@ -831,7 +839,8 @@ const ko: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "테스트 코어를 시작할 수 없습니다",
   "native.probeConfigRejected": "노드 구성이 거부되었습니다",
   "native.probeCoreStartTimeout": "테스트 서비스 시작이 너무 오래 걸렸습니다",
-  "native.probeInvalidTransfer": "속도 테스트 서버가 유효한 전송을 확인하지 못했습니다. 다시 시도하거나 다른 노드를 선택하세요.",
+  "native.probeInvalidTransfer":
+    "속도 테스트 서버가 유효한 전송을 확인하지 못했습니다. 다시 시도하거나 다른 노드를 선택하세요.",
   "native.probeTimedOut": "핸드셰이크 또는 요청이 시간 내에 끝나지 않았습니다. 테스트를 다시 시도하거나 연결해 보세요.",
   "native.probeFailed": "테스트 실패: {error}",
   "native.openUnsupported": "이 링크를 열 수 없습니다",

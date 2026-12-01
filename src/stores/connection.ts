@@ -358,9 +358,30 @@ export const useConnectionStore = defineStore(
       showError(error instanceof Error ? error.message : String(error));
     }
 
+    // Re-apply a rebuilt profile without tearing the tunnel down: the backend swaps cores under
+    // the same handover transaction as a mode switch (same target mode = online reload), so a
+    // route-mode/chain/rule-set change never falls back to a direct connection in between and
+    // the kill switch stays armed. Returns false when the privileged service is not installed
+    // (plain system-proxy setups), where the caller falls back to a restart.
+    async function protectedReapply(next: string): Promise<boolean> {
+      if (!connected.value || !["system", "tun"].includes(connectionMode.value)) return false;
+      const client = await bridge();
+      try {
+        await client.connection.setMode(connectionMode.value, next);
+      } catch (error) {
+        // Preflight failures keep the old connection and config, so a restart is safe.
+        if (String(error).includes("tunServiceNotInitialized")) return false;
+        throw error;
+      }
+      applySnapshot(await client.connection.state());
+      logs.value = await client.log.read();
+      return true;
+    }
+
     // Rebuild the profile from the current selection/chain and push it to the core.
     async function reapplyProfile() {
       const next = buildProfileConfig();
+      if (await protectedReapply(next)) return;
       const client = await bridge();
       const wasConnected = connected.value;
       if (wasConnected) applySnapshot(await client.connection.disconnect());
@@ -472,15 +493,21 @@ export const useConnectionStore = defineStore(
     async function setRouteMode(value: "rule" | "global" | "direct") {
       if (routeMode.value === value || busy.value) return;
       busy.value = true;
+      const previous = routeMode.value;
       routeMode.value = value;
       try {
-        await updateMode();
+        // Connected: reload in place under the handover transaction (no direct-fallback gap);
+        // disconnected: the next connect picks the new mode up from the built profile.
+        if (connected.value) await reapplyProfile();
+        else await updateMode();
         addActivity(
           msg("log.routeMode", {
             mode: msg(value === "rule" ? "common.rule" : value === "global" ? "overview.global" : "connections.direct"),
           })
         );
       } catch (error) {
+        // A preflight failure keeps the old config running; the control must follow it back.
+        routeMode.value = previous;
         await reconcileConnectionError(error);
       } finally {
         busy.value = false;

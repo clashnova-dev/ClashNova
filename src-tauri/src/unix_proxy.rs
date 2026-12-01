@@ -104,16 +104,22 @@ pub fn prepare_enable(port: u16) -> Result<(Backup, Vec<Vec<String>>), String> {
 }
 
 /// Write the rollback file, then apply a snapshot from [prepare_enable].
+///
+/// An existing rollback file is authoritative and stays untouched: re-enabling while our
+/// own proxy is still applied (an online re-apply) would otherwise snapshot our settings
+/// as the "original" and lose the user's real ones.
 pub fn commit_enable(
     path: &Path,
     backup: Backup,
     changes: Vec<Vec<String>>,
 ) -> Result<Backup, String> {
     let port = backup.owned_port;
-    super::storage::write_private(
-        path,
-        &serde_json::to_vec(&backup).map_err(|e| e.to_string())?,
-    )?;
+    if !path.exists() {
+        super::storage::write_private(
+            path,
+            &serde_json::to_vec(&backup).map_err(|e| e.to_string())?,
+        )?;
+    }
     let mut last_error = String::new();
     for _ in 0..2 {
         let result = changes

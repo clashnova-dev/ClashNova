@@ -76,6 +76,8 @@ fn main() {
             "lan_sync_pull",
             "lan_respond_sync",
             "lan_get_conversation",
+            "log_directory",
+            "open_log_directory",
             "lan_open_path",
             "lan_reveal_path",
             "lan_delete_file",

@@ -2,7 +2,8 @@
 // en.ts must define exactly the same keys (the compiler enforces it).
 export default {
   "subscriptions.skippedSsrNodes": "sing-box 不支持 SSR，运行配置已排除 {count} 个节点：{names}。原始订阅仍完整保留。",
-  "error.subscriptionRuleUnsupported": "订阅规则或策略无法无损转换：{detail}。请使用 sing-box 格式订阅，原配置未被替换。",
+  "error.subscriptionRuleUnsupported":
+    "订阅规则或策略无法无损转换：{detail}。请使用 sing-box 格式订阅，原配置未被替换。",
   "confirmation.portTitle": "端口被占用",
   "confirmation.portBody": "端口 {port} 正被以下进程占用。结束进程可能中断对应应用及连接，是否释放端口并继续连接？",
   "confirmation.portRelease": "结束进程并连接",
@@ -521,6 +522,10 @@ export default {
   "settings.saveNetworkSettings": "保存网络设置",
   "settings.startup": "启动设置",
   "settings.launchAtLogin": "开机自启",
+  "settings.logs": "日志",
+  "settings.logDirectory": "日志目录",
+  "settings.logDirectoryHelp": "配置、崩溃日志与运行日志都保存在这里；反馈问题时可把该目录内容一并附上。",
+  "settings.openLogFolder": "打开目录",
   "settings.startAirportWhenYouLog": "登录系统后启动客户端，不会自动连接。",
   "settings.autostartDesktopOnly": "开机自启仅在桌面客户端可用",
   "settings.networkSaved": "网络设置已保存，下次连接生效",

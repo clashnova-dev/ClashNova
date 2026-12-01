@@ -1,5 +1,7 @@
 <script setup lang="ts">
+  import { ref, onMounted } from "vue";
   import { confirmation } from "../../lib/confirmation";
+  import { logDirectory, openLogDirectory } from "../../lib/log-dir";
   import { useApp } from "../../composables/useApp";
   import LanStorageSettings from "../../components/settings/LanStorageSettings.vue";
   import LanProxyAddresses from "../../components/settings/LanProxyAddresses.vue";
@@ -57,6 +59,13 @@
     githubUrl,
     openExternal,
   } = useApp();
+  const logPath = ref("");
+  onMounted(async () => {
+    logPath.value = await logDirectory().catch(() => "");
+  });
+  async function openLogs() {
+    await openLogDirectory().catch(() => {});
+  }
   async function changeProxy(value: "system" | "tun") {
     const previous = connectionMode.value;
     if (previous === value || busy.value) return;
@@ -409,6 +418,16 @@
         ><BaseButton variant="primary" :disabled="installingUpdate" @click="installUpdate">
           {{ t("settings.installUpdate") }}
         </BaseButton>
+      </div>
+    </section>
+    <section v-if="logPath" class="settings-card" :aria-label="t('settings.logs')">
+      <h2>{{ t("settings.logs") }}</h2>
+      <div class="setting-row log-dir-row">
+        <span>{{ t("settings.logDirectory") }}<HelpTip :text="t('settings.logDirectoryHelp')" /></span>
+        <div class="log-dir-value">
+          <code class="log-dir-path" :title="logPath">{{ logPath }}</code>
+          <BaseButton @click="openLogs">{{ t("settings.openLogFolder") }}</BaseButton>
+        </div>
       </div>
     </section>
     <section class="settings-card about-card" :aria-label="t('settings.about')">

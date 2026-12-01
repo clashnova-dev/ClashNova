@@ -238,11 +238,15 @@ fn enable_system_proxy(backup_path: &Path, port: u16) -> Result<ProxyBackup, Str
         override_hosts: key.get_value("ProxyOverride").ok(),
         auto_config_url: key.get_value("AutoConfigURL").ok(),
     };
-    fs::write(
-        backup_path,
-        serde_json::to_vec(&backup).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
+    // An existing rollback file is authoritative (see restore_active_proxy): re-enabling
+    // while our own proxy is applied must not snapshot our settings as the original.
+    if !backup_path.exists() {
+        fs::write(
+            backup_path,
+            serde_json::to_vec(&backup).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+    }
     let target = format!("127.0.0.1:{port}");
     let mut last_error = String::new();
     for _ in 0..2 {
@@ -1109,9 +1113,11 @@ async fn set_connection_mode(
     let state = state.inner().clone();
     blocking(move || {
         let mut core = state.lock().map_err(|err| err.to_string())?;
-        if core.mode == mode {
+        if core.mode == mode && !(core.phase == Phase::Connected && config.is_some()) {
             return Ok(());
         }
+        // 同模式 + 已连接 + 带新配置 = 在线重载（规则/全局、代理链、规则集开关）。
+        // 与模式切换共用同一事务交接，中途不回落直连；预检失败保留旧连接与旧配置。
         if core.phase == Phase::Connected
             && matches!(core.mode.as_str(), "system" | "tun")
             && matches!(mode.as_str(), "system" | "tun")
@@ -1119,6 +1125,9 @@ async fn set_connection_mode(
             let result = mode_switch::switch(&mut core, Some(&app), &mode, config.as_deref());
             emit_state(&app, &core);
             return result;
+        }
+        if core.mode == mode {
+            return Ok(());
         }
         if !matches!(core.phase, Phase::Idle | Phase::Failed) {
             return Err("native.disconnectToChangeMode".into());
@@ -1209,6 +1218,25 @@ async fn disconnect(state: State<'_, Arc<Mutex<Core>>>) -> Result<Snapshot, Stri
 #[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
     external_url::open(&url)
+}
+
+/// The directory that holds this app's config and local logs (crash logs, and the runtime log
+/// the privileged service keeps). Shown in Settings so a user can find the logs for a bug report.
+#[tauri::command]
+fn log_directory(app: AppHandle) -> Result<String, String> {
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+/// Open that directory in the system file manager.
+#[tauri::command]
+fn open_log_directory(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 enum CoreProcess {
@@ -1629,6 +1657,8 @@ pub fn run() {
             lan_transfer::lan_sync_pull,
             lan_transfer::lan_respond_sync,
             lan_transfer::lan_get_conversation,
+            log_directory,
+            open_log_directory,
             lan_transfer::lan_open_path,
             lan_transfer::lan_reveal_path,
             lan_transfer::lan_delete_file,

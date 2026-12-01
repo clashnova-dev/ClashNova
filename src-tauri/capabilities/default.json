@@ -98,6 +98,8 @@
     "allow-lan-sync-pull",
     "allow-lan-respond-sync",
     "allow-lan-get-conversation",
+    "allow-log-directory",
+    "allow-open-log-directory",
     "allow-lan-open-path",
     "allow-lan-reveal-path",
     "allow-lan-delete-file",

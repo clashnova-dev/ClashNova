@@ -1,8 +1,10 @@
 import type zhCN from "./zh-CN.ts";
 
 const ru: Record<keyof typeof zhCN, string> = {
-  "subscriptions.skippedSsrNodes": "sing-box не поддерживает SSR. Из рабочего профиля исключено узлов: {count} ({names}). Исходная подписка сохранена полностью.",
-  "error.subscriptionRuleUnsupported": "Невозможно преобразовать правило или политику без потерь: {detail}. Используйте подписку sing-box. Предыдущий профиль сохранён.",
+  "subscriptions.skippedSsrNodes":
+    "sing-box не поддерживает SSR. Из рабочего профиля исключено узлов: {count} ({names}). Исходная подписка сохранена полностью.",
+  "error.subscriptionRuleUnsupported":
+    "Невозможно преобразовать правило или политику без потерь: {detail}. Используйте подписку sing-box. Предыдущий профиль сохранён.",
   "confirmation.portTitle": "Порт занят",
   "confirmation.portBody":
     "Порт {port} занят указанными процессами. Их завершение может прервать работу приложений и соединений. Освободить порт и подключиться?",
@@ -551,6 +553,11 @@ const ru: Record<keyof typeof zhCN, string> = {
   "settings.saveNetworkSettings": "Сохранить сетевые настройки",
   "settings.startup": "Запуск",
   "settings.launchAtLogin": "Запуск при входе в систему",
+  "settings.logs": "Журналы",
+  "settings.logDirectory": "Папка журналов",
+  "settings.logDirectoryHelp":
+    "Здесь хранятся настройки, журналы сбоев и журналы работы; при сообщении о проблеме приложите содержимое этой папки.",
+  "settings.openLogFolder": "Открыть папку",
   "settings.startAirportWhenYouLog": "Запускать ClashNova при входе в систему без автоматического подключения.",
   "settings.autostartDesktopOnly": "Запуск при входе доступен только в десктоп-приложении",
   "settings.networkSaved": "Сетевые настройки сохранены. Они применятся при следующем подключении.",
@@ -812,7 +819,8 @@ const ru: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "Прокси запущен на порту mixed {address}:{port}",
   "native.coreSpawnFailed": "Не удалось найти или запустить sing-box: {error}",
   "native.coreStartFailed": "sing-box не запустился: {status}",
-  "native.coreListenTimeout": "sing-box не начал слушать локальный порт {port} в течение {seconds} секунд. Проверьте журнал ядра",
+  "native.coreListenTimeout":
+    "sing-box не начал слушать локальный порт {port} в течение {seconds} секунд. Проверьте журнал ядра",
   "native.egressCheckFailed":
     "Проверка связи сервера не удалась: {error}. Системный прокси не изменён. Проверьте протокол и ключ сервера.",
   "native.coreExitedReconnecting": "Ядро завершило работу. Переподключение…",
@@ -847,7 +855,8 @@ const ru: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "Не удалось запустить ядро для проверки",
   "native.probeConfigRejected": "Конфигурация сервера отклонена",
   "native.probeCoreStartTimeout": "Служба проверки запускалась слишком долго",
-  "native.probeInvalidTransfer": "Сервер тестирования не подтвердил передачу данных. Повторите попытку или выберите другой узел.",
+  "native.probeInvalidTransfer":
+    "Сервер тестирования не подтвердил передачу данных. Повторите попытку или выберите другой узел.",
   "native.probeTimedOut": "Истекло время рукопожатия или запроса. Повторите проверку или попробуйте подключиться.",
   "native.probeFailed": "Проверка не удалась: {error}",
   "native.openUnsupported": "Не удалось открыть эту ссылку",

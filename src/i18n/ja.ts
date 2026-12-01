@@ -1,8 +1,10 @@
 import type zhCN from "./zh-CN.ts";
 
 const ja: Record<keyof typeof zhCN, string> = {
-  "subscriptions.skippedSsrNodes": "sing-box は SSR に対応していません。実行用設定から {count} 個のノードを除外しました: {names}。元の購読データはすべて保持されます。",
-  "error.subscriptionRuleUnsupported": "この購読ルールまたはポリシーを変換できません: {detail}。sing-box 形式を使用してください。以前の設定は保持されています。",
+  "subscriptions.skippedSsrNodes":
+    "sing-box は SSR に対応していません。実行用設定から {count} 個のノードを除外しました: {names}。元の購読データはすべて保持されます。",
+  "error.subscriptionRuleUnsupported":
+    "この購読ルールまたはポリシーを変換できません: {detail}。sing-box 形式を使用してください。以前の設定は保持されています。",
   "confirmation.portTitle": "ポート使用中",
   "confirmation.portBody":
     "ポート {port} は以下のプロセスが使用しています。終了するとアプリや接続が中断される場合があります。ポートを解放して接続しますか？",
@@ -547,6 +549,11 @@ const ja: Record<keyof typeof zhCN, string> = {
   "settings.saveNetworkSettings": "ネットワーク設定を保存",
   "settings.startup": "起動",
   "settings.launchAtLogin": "ログイン時に起動",
+  "settings.logs": "ログ",
+  "settings.logDirectory": "ログの保存先",
+  "settings.logDirectoryHelp":
+    "設定・クラッシュログ・実行ログはここに保存されます。問題を報告する際はこのフォルダーの内容を添付してください。",
+  "settings.openLogFolder": "フォルダーを開く",
   "settings.startAirportWhenYouLog": "ログイン時に ClashNova を起動します（自動接続はしません）。",
   "settings.autostartDesktopOnly": "ログイン時の起動はデスクトップアプリでのみ利用できます",
   "settings.networkSaved": "ネットワーク設定を保存しました。次回の接続から適用されます。",
@@ -815,7 +822,8 @@ const ja: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "mixed ポート {address}:{port} でプロキシを開始しました",
   "native.coreSpawnFailed": "sing-box が見つからないか、起動できませんでした：{error}",
   "native.coreStartFailed": "sing-box の起動に失敗しました：{status}",
-  "native.coreListenTimeout": "sing-box が {seconds} 秒以内にローカルポート {port} の待ち受けを開始しませんでした。コアログを確認してください",
+  "native.coreListenTimeout":
+    "sing-box が {seconds} 秒以内にローカルポート {port} の待ち受けを開始しませんでした。コアログを確認してください",
   "native.egressCheckFailed":
     "ノードの接続チェックに失敗しました：{error}。システムプロキシは変更されていません。ノードのサーバープロトコルとキーを確認してください。",
   "native.coreExitedReconnecting": "コアが終了しました。再接続しています…",
@@ -849,7 +857,8 @@ const ja: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "測定用コアを起動できませんでした",
   "native.probeConfigRejected": "ノードの設定が拒否されました",
   "native.probeCoreStartTimeout": "測定サービスの起動に時間がかかりすぎました",
-  "native.probeInvalidTransfer": "速度テストサーバーが有効な転送を確認できませんでした。再試行するか別のノードを選択してください。",
+  "native.probeInvalidTransfer":
+    "速度テストサーバーが有効な転送を確認できませんでした。再試行するか別のノードを選択してください。",
   "native.probeTimedOut":
     "ハンドシェイクまたはリクエストがタイムアウトしました。測定を再試行するか、接続をお試しください。",
   "native.probeFailed": "テストに失敗しました: {error}",

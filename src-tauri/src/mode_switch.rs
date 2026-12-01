@@ -116,6 +116,28 @@ pub(super) fn switch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    // 同模式在线重载（规则/全局、代理链、规则集开关）走同一条事务：预检失败时旧连接
+    // 和旧配置原样保留，不能像旧实现那样先断开、把用户暴露在直连上。
+    #[test]
+    fn same_mode_reload_preflight_failure_keeps_the_connection() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        let original = r#"{"inbounds":[{"type":"mixed","tag":"mixed-in","listen":"127.0.0.1","listen_port":2080}],"outbounds":[{"type":"direct","tag":"direct"}],"route":{"final":"direct"}}"#;
+        let updated = r#"{"inbounds":[{"type":"mixed","tag":"mixed-in","listen":"127.0.0.1","listen_port":2080}],"outbounds":[{"type":"direct","tag":"direct"}],"route":{"final":"direct","rules":[]}}"#;
+        storage::write_private(&path, original.as_bytes()).unwrap();
+        let mut core = Core::new();
+        core.phase = Phase::Connected;
+        core.config_path = Some(path.clone());
+        assert_eq!(
+            switch(&mut core, None, "system", Some(updated)),
+            Err("native.tunServiceNotInitialized".into())
+        );
+        assert_eq!(core.phase, Phase::Connected);
+        assert_eq!(core.mode, "system");
+        assert!(!core.switch_guard && !core.service_core);
+        assert_eq!(fs::read_to_string(path).unwrap(), original);
+    }
+
     #[test]
     fn preflight_failure_keeps_the_old_connection_and_config() {
         let dir = tempfile::tempdir().unwrap();

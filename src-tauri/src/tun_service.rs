@@ -259,6 +259,10 @@ pub struct ServiceProcess {
     polled: Option<Instant>,
     answered: Instant,
     ready: bool,
+    /// The installed service runs a core/helper older than the ones this app ships. Such a core
+    /// predates the readiness marker and never writes it, so the readiness wait must not hang on
+    /// it (see `wait_ready`).
+    outdated: bool,
 }
 impl ServiceProcess {
     pub fn start(
@@ -275,6 +279,7 @@ impl ServiceProcess {
             polled: None,
             answered: Instant::now(),
             ready: false,
+            outdated: false,
         };
         let start = |process: &Self, config| {
             process.credentials.call(Action::Start {
@@ -295,6 +300,7 @@ impl ServiceProcess {
         if !response.running {
             return Err("native.tunCoreNotStarted".into());
         }
+        process.outdated = outdated(&response);
         process.poll()?;
         Ok(process)
     }
@@ -349,8 +355,20 @@ impl ServiceProcess {
             },
         )
     }
+    /// Waits for the core to report every inbound and route up (the readiness marker), which the
+    /// caller already knows is running from the listener probe before this. A matched service is
+    /// held to that marker. An **outdated** service, though, runs a core from an earlier app
+    /// version that predates the marker and never writes it — and connecting still tolerates such
+    /// a service — so here waiting the full timeout would turn a working tunnel into a false
+    /// "TUN 内核未能启动". For that case the marker gets a short grace and then the egress check
+    /// that runs next (which actually drives traffic through the proxy) becomes the gate.
     pub fn wait_ready(&mut self) -> Result<()> {
-        let deadline = Instant::now() + crate::startup::LISTENER_TIMEOUT;
+        let grace = if self.outdated {
+            Duration::from_secs(3)
+        } else {
+            crate::startup::LISTENER_TIMEOUT
+        };
+        let deadline = Instant::now() + grace;
         loop {
             if let Some(error) = self.poll()? {
                 return Err(error);
@@ -359,7 +377,13 @@ impl ServiceProcess {
                 return Ok(());
             }
             if Instant::now() >= deadline {
-                return Err("native.tunCoreNotStarted".into());
+                // A matched service that never signals ready is a genuine start failure; an
+                // outdated one simply cannot signal, so fall through to egress verification.
+                return if self.outdated {
+                    Ok(())
+                } else {
+                    Err("native.tunCoreNotStarted".into())
+                };
             }
             thread::sleep(Duration::from_millis(50));
         }

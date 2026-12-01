@@ -126,6 +126,23 @@
 .settings-card .tun-exclude-row {
   align-items: flex-start;
 }
+.settings-card .log-dir-value {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+  flex: 1 1 300px;
+  justify-content: flex-end;
+}
+.settings-card .log-dir-path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82em;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
 .settings-card :deep(.tun-service-row) {
   align-items: center;
   flex-direction: row;

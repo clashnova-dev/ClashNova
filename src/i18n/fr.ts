@@ -1,8 +1,10 @@
 import type zhCN from "./zh-CN.ts";
 
 const fr: Record<keyof typeof zhCN, string> = {
-  "subscriptions.skippedSsrNodes": "sing-box ne prend pas en charge SSR. {count} nœuds exclus du profil actif : {names}. L’abonnement original est conservé intégralement.",
-  "error.subscriptionRuleUnsupported": "Impossible de convertir cette règle ou stratégie sans perte : {detail}. Utilisez un abonnement sing-box. Le profil précédent est conservé.",
+  "subscriptions.skippedSsrNodes":
+    "sing-box ne prend pas en charge SSR. {count} nœuds exclus du profil actif : {names}. L’abonnement original est conservé intégralement.",
+  "error.subscriptionRuleUnsupported":
+    "Impossible de convertir cette règle ou stratégie sans perte : {detail}. Utilisez un abonnement sing-box. Le profil précédent est conservé.",
   "confirmation.portTitle": "Port occupé",
   "confirmation.portBody":
     "Le port {port} est utilisé par les processus ci-dessous. Les arrêter peut interrompre leurs applications et connexions. Libérer le port et continuer ?",
@@ -565,6 +567,11 @@ const fr: Record<keyof typeof zhCN, string> = {
   "settings.saveNetworkSettings": "Enregistrer les paramètres réseau",
   "settings.startup": "Démarrage",
   "settings.launchAtLogin": "Lancer à l'ouverture de session",
+  "settings.logs": "Journaux",
+  "settings.logDirectory": "Dossier des journaux",
+  "settings.logDirectoryHelp":
+    "La configuration, les journaux de plantage et d'exécution sont conservés ici ; joignez le contenu de ce dossier pour signaler un problème.",
+  "settings.openLogFolder": "Ouvrir le dossier",
   "settings.startAirportWhenYouLog":
     "Démarre ClashNova à l'ouverture de votre session, sans se connecter automatiquement.",
   "settings.autostartDesktopOnly":
@@ -839,7 +846,8 @@ const fr: Record<keyof typeof zhCN, string> = {
   "native.proxyStarted": "Proxy démarré sur le port mixed {address}:{port}",
   "native.coreSpawnFailed": "Impossible de trouver ou de démarrer sing-box : {error}",
   "native.coreStartFailed": "sing-box n'a pas réussi à démarrer : {status}",
-  "native.coreListenTimeout": "sing-box n’a pas commencé à écouter sur le port local {port} dans les {seconds} secondes. Consultez les journaux du cœur",
+  "native.coreListenTimeout":
+    "sing-box n’a pas commencé à écouter sur le port local {port} dans les {seconds} secondes. Consultez les journaux du cœur",
   "native.egressCheckFailed":
     "La vérification de connectivité du nœud a échoué : {error}. Le proxy système n'a pas été modifié. Vérifiez le protocole et la clé du serveur du nœud.",
   "native.coreExitedReconnecting": "Le noyau s'est arrêté. Reconnexion…",
@@ -874,7 +882,8 @@ const fr: Record<keyof typeof zhCN, string> = {
   "native.probeCoreSpawnFailed": "Impossible de démarrer le noyau de test",
   "native.probeConfigRejected": "La configuration du nœud a été rejetée",
   "native.probeCoreStartTimeout": "Le service de test a mis trop de temps à démarrer",
-  "native.probeInvalidTransfer": "Le serveur de test n’a pas confirmé un transfert valide. Réessayez ou choisissez un autre nœud.",
+  "native.probeInvalidTransfer":
+    "Le serveur de test n’a pas confirmé un transfert valide. Réessayez ou choisissez un autre nœud.",
   "native.probeTimedOut": "La poignée de main ou la requête a expiré. Réessayez le test ou tentez de vous connecter.",
   "native.probeFailed": "Échec du test : {error}",
   "native.openUnsupported": "Impossible d'ouvrir ce lien",
