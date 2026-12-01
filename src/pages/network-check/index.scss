@@ -169,6 +169,18 @@
   background: var(--danger-bg);
   color: var(--danger);
 }
+// Open sections: no card frames, a hairline separates each functional area.
+.check-stack > .card,
+.check-stack > :deep(.card) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.check-stack > .card + .card,
+.check-stack > :deep(.card:not(:first-child)) {
+  padding-top: var(--space-20);
+  border-top: 1px solid var(--line);
+}
 .secnet {
   display: flex;
   flex-direction: column;

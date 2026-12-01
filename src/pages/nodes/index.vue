@@ -326,7 +326,7 @@
       </VirtualList>
       <EmptyState v-else :title="t('nodes.noMatchingNodes')" />
     </template>
-    <EmptyState v-else class="card" :title="t('nodes.thisSubscriptionHasNoAvailable')" :icon="Wifi">
+    <EmptyState v-else :title="t('nodes.thisSubscriptionHasNoAvailable')" :icon="Wifi">
       <BaseButton variant="primary" @click="tab = 'sub'">{{ t("nodes.manageSubscriptions") }}</BaseButton>
     </EmptyState>
 

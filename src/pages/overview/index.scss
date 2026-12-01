@@ -1,103 +1,218 @@
-// 紧凑桌面概览：一个主控区与两列信息区，缩放时保持操作顺序。
+// 北欧极简概览：开放式布局，用排版、留白和细分割线组织内容，不给每个模块套卡片。
 .ov {
-  // 禁止内容最小高度反向撑大网格；长节点列表在卡片内部滚动，低窗口由主区域承接溢出。
-  flex: 1 1 0px;
-  display: grid;
-  grid-template-rows: auto minmax(var(--overview-traffic-min), 1fr) minmax(var(--overview-details-min), 1fr);
-  gap: var(--card-gap);
+  // 内容不足时最后一行吃掉剩余高度；窗口过矮时由主区域滚动。
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
   min-height: 0;
 }
-.ov-row {
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--card-gap);
-}
+
+/* ---- Hero: connection state and the single primary action ---- */
 .ov-hero {
   flex: none;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-24);
-  padding: var(--space-24) var(--space-16);
 }
-.ov-hero-main {
+.ov-hero-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.ov-title {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-display);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-hint {
+  max-width: 100%;
+  margin: var(--space-2) 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-16);
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-20);
+  margin-top: var(--space-14);
 }
-.ov-power {
-  width: var(--connect-button-size);
-  height: var(--connect-button-size);
-  min-height: var(--connect-button-size);
-  flex: none;
-  border: 0;
-  border-radius: 50%;
-  padding: 0;
-  color: var(--on-accent);
-  background: var(--accent);
+.ov-toggle {
+  min-width: 128px;
+  min-height: 36px;
+  padding: 0 var(--space-24);
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-title);
 }
-.ov-power:hover:not(:disabled) {
-  background: var(--primary-hover);
-  color: var(--on-accent);
+.ov-toggle:hover:not(:disabled) {
+  border-color: transparent;
 }
-.ov-power.active {
-  background: var(--connect-on);
-}
-.ov-power.active:hover:not(:disabled) {
-  background: var(--connect-on-hover);
-  color: var(--on-accent);
-}
-.ov-power.pending {
+.ov-toggle.pending {
   opacity: 1;
   cursor: progress;
 }
-.ov-state {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: var(--space-2);
+.ov-actions .bb-link {
+  font-size: var(--font-title);
 }
-.ov-state strong {
-  font-size: var(--font-heading);
-  font-weight: 650;
-}
-.ov-state > span {
-  color: var(--muted);
-  font-size: var(--font-caption);
-}
-.ov-node {
-  margin-left: auto;
-  min-width: 0;
-  width: 240px;
-  max-width: 45%;
-  text-align: left;
-  justify-content: space-between;
+
+/* Connection graphic: quiet rings around a disc, with a status dot. */
+.ov-dial {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  min-height: 0;
+  margin-right: var(--space-24);
+  padding: 0;
   border: 0;
+  border-radius: 50%;
   background: var(--surface);
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-field);
+  color: var(--muted);
+}
+.ov-dial::before {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+.ov-dial:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--accent-text);
+}
+.ov-dial:disabled {
+  opacity: 1;
+}
+.ov-dial.pending {
+  cursor: progress;
+}
+.ov-dial-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  transition:
+    background var(--motion-normal),
+    border-color var(--motion-normal);
+}
+.ov-dial.active .ov-dial-disc,
+.ov-dial.pending .ov-dial-disc {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.ov-dial.active:hover:not(:disabled) .ov-dial-disc {
+  background: var(--primary-hover);
+}
+.ov-dial-dot {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--switch-off);
+}
+.ov-dial.good .ov-dial-dot {
+  background: var(--success-indicator);
+}
+.ov-dial.fair .ov-dial-dot {
+  background: var(--warning-indicator);
+}
+.ov-dial.bad .ov-dial-dot {
+  background: var(--error-indicator);
+}
+
+/* ---- Current node strip ---- */
+.ov-node {
+  flex: none;
+  justify-content: flex-start;
+  gap: var(--space-14);
+  width: 100%;
+  min-height: 76px;
+  padding: var(--space-14) var(--space-20);
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+.ov-node:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.ov-node-chip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--nav-on);
+  color: var(--accent-text);
+  font-size: var(--font-body);
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 .ov-node-text {
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-}
-.ov-node-text small {
-  color: var(--muted);
-  font-size: var(--font-caption);
+  gap: var(--space-1);
 }
 .ov-node-text strong {
   overflow: hidden;
+  font-size: var(--font-heading);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--font-body);
-  font-weight: 600;
 }
 .ov-node-sub {
-  font-size: var(--font-caption);
+  overflow: hidden;
   color: var(--muted);
+  font-size: var(--font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-node-stat {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 112px;
+  font-size: var(--font-brand);
+  font-weight: 650;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+.ov-node-stat small {
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-weight: 400;
+}
+.ov-node-na {
+  color: var(--muted);
+  font-weight: 400;
 }
 .ov-node > svg {
   flex: none;
@@ -116,13 +231,16 @@
 .ov-ms.bad {
   color: var(--danger);
 }
+
+/* ---- Mode controls ---- */
 .ov-band {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-12);
+  gap: var(--space-12) var(--space-24);
 }
 .ov-field {
-  // 长翻译按内容分配宽度，空间不足时整组换行，避免三项路由按钮挤出卡片。
+  // 长翻译按内容分配宽度，空间不足时整组换行，避免三项路由按钮挤出页面。
   flex: 1 0 max-content;
   display: flex;
   flex-direction: column;
@@ -134,163 +252,147 @@
   color: var(--muted);
   font-size: var(--font-caption);
 }
-.ov-chain {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-}
 .ov-group {
   min-width: 160px;
 }
-.ov-sub {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  padding: var(--space-12) var(--space-16);
+
+/* ---- Two-column sections, separated by hairlines instead of card frames ---- */
+.ov-row {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
+  padding-top: var(--space-16);
+  border-top: 1px solid var(--line);
 }
-.ov-card-head {
+.ov-row > :first-child {
+  padding-right: var(--space-24);
+}
+.ov-row > :last-child {
+  padding-left: var(--space-24);
+  border-left: 1px solid var(--line);
+}
+.ov-row-main {
+  // 余下的高度交给流量图，窗口很高时也不无限拉伸。
+  flex: 1 1 auto;
+  max-height: 280px;
+}
+.ov-exit {
+  flex: none;
+  // Sits at the bottom edge like a status footer when the window is taller than the content.
+  margin-top: auto;
+  padding-top: var(--space-14);
+  border-top: 1px solid var(--line);
+}
+.ov-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-10);
 }
-.ov-card-head > div {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
+.ov-head h2 {
   min-width: 0;
-}
-.ov-card-head h2 {
-  flex: 0 1 auto;
-  min-width: 0;
-  font-size: var(--font-body);
-  font-weight: 600;
-  white-space: nowrap;
+  margin: 0;
   overflow: hidden;
+  font-size: var(--font-title);
+  font-weight: 650;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.ov-card-head > div:first-child h2,
-.ov-card-head > h2 + div,
-.ov-card-head > .link-button {
+.ov-head .bb-link {
   flex: none;
-}
-.ov-card-head .pill {
-  display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ov-card-head .link-button {
-  min-height: 24px;
+  min-height: 22px;
   padding: 0;
-  font-size: var(--font-body);
-  white-space: nowrap;
+}
+
+/* ---- Subscription usage ---- */
+.ov-sub {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 .ov-sub-value {
   display: flex;
   align-items: baseline;
-  gap: var(--space-8);
-  margin-top: auto;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
 }
 .ov-sub-value strong {
-  font-size: var(--font-heading);
-  line-height: 21px;
-  font-weight: 650;
+  font-size: var(--font-display);
+  line-height: 1.2;
+  font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 .ov-sub-value span {
-  font-size: var(--font-body);
   color: var(--muted);
+  font-size: var(--font-title);
+  font-weight: 600;
+}
+.ov-sub-caption {
+  // The bar and its figures sit on the section's bottom edge, level with the chart's footer.
+  margin-bottom: auto;
+  padding-bottom: var(--space-12);
+  color: var(--muted);
+  font-size: var(--font-body);
 }
 .ov-sub-foot {
   display: flex;
   justify-content: space-between;
-  gap: var(--space-12);
-  margin-top: var(--space-6);
-  font-size: var(--font-body);
+  gap: var(--space-4) var(--space-12);
+  min-height: 20px;
+  margin-top: var(--space-8);
   color: var(--muted);
+  font-size: var(--font-body);
   font-variant-numeric: tabular-nums;
 }
-.ov-quick {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: var(--space-16);
-}
-.ov-quick .ov-card-head {
-  padding: 0 var(--space-6);
-}
-.ov-quick .ov-card-head > div {
-  gap: var(--space-12);
-}
-.ov-quick .probe-home-status {
-  margin: var(--space-6) var(--space-6) 0;
-}
-.ov-quick-list {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
-  margin-top: var(--space-6);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar) transparent;
-}
-.ov-quick-list button {
-  flex: none;
-  justify-content: flex-start;
-  gap: var(--space-10);
-  min-height: 30px;
-  padding: var(--space-3) var(--space-6);
-  border-color: transparent;
-  border-radius: var(--radius-field);
-  background: transparent;
-  text-align: left;
-}
-.ov-quick-list button:focus-visible {
-  outline-offset: -2px;
-}
-.ov-quick-list button.selected,
-.ov-quick-list button.selected:hover:not(:disabled) {
-  border-color: transparent;
-  background: var(--selected);
-}
-.ov-quick-list .region-chip {
-  width: 30px;
-  height: 22px;
-  border-radius: var(--radius-control);
-  font-size: var(--font-caption);
-  letter-spacing: 0.02em;
-}
-.ov-quick-list strong {
-  flex: 1;
+.ov-sub-foot > span {
   min-width: 0;
-  font-size: var(--font-body);
-  font-weight: 400;
-  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ov-quick-list .ov-ms {
+.ov-sub-foot > span:first-child {
   flex: none;
-  font-size: var(--font-body);
-  color: var(--muted);
 }
-.ov-quick-list .ov-ms.good {
-  color: var(--success);
+
+@media (max-width: 700px) {
+  .ov-row {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: var(--space-16);
+  }
+  .ov-row > :first-child {
+    padding-right: 0;
+  }
+  .ov-row > :last-child {
+    padding: var(--space-16) 0 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+  .ov-row-main {
+    max-height: none;
+  }
+  .ov-dial {
+    width: 96px;
+    height: 96px;
+    margin-right: 0;
+  }
+  .ov-dial::before {
+    inset: 8px;
+  }
+  .ov-dial-disc {
+    width: 58px;
+    height: 58px;
+  }
+  .ov-dial-dot {
+    right: 9px;
+    bottom: 9px;
+  }
 }
-.ov-quick-list .ov-ms.fair {
-  color: var(--warn);
-}
-.ov-quick-list .ov-ms.bad {
-  color: var(--danger);
-}
-.ov-quick .empty-note {
-  padding: var(--space-10) var(--space-6) 0;
-  font-size: var(--font-body);
+@media (prefers-reduced-motion: reduce) {
+  .ov-dial-disc {
+    transition: none;
+  }
 }

@@ -29,7 +29,7 @@
   <a href="README.ru.md">Русский</a>
 </p>
 
-<img src="../screenshots/overview-light.jpg?v=20261129" width="840" alt="ClashNova Desktop" />
+<img src="../screenshots/overview-light.jpg" width="840" alt="ClashNova Desktop" />
 
 </div>
 
@@ -50,51 +50,51 @@
 
 トラフィックを複数のノードに順番に中継させます——入口、任意の数の中継、出口。チェーンを手動で組み、エンドツーエンドのレイテンシを実測し、よく使うものは名前付きプリセットとして保存できます。レイテンシはホップごとに積み上がり、チェーン全体は最も弱い一か所と同じ信頼性しかないため、エディターは常に経路全体を表示します。
 
-<p align="center"><img src="../screenshots/special-chain.jpg?v=20261129" width="760" alt="プロキシチェーン エディター"></p>
+<p align="center"><img src="../screenshots/special-chain.jpg" width="760" alt="プロキシチェーン エディター"></p>
 
 ### ネットワーク保護とチェック
 
 **ネットワーク**ページは、トラフィックがどのように端末から出ていくかに関するものをまとめています。プロキシの適用方法——システムプロキシ、TUN、手動——を選べ、各モードが何をカバーし何をカバーしないかを平易に説明します。**キルスイッチ**(TUN モード)はトンネルが切れた瞬間にすべてのトラフィックを遮断し、実接続へ漏れないようにします。必要に応じて、ヘルスチェック(ローカルネットワーク、プロキシ到達性、DNS、出口 IP)、DNS / IPv6 / WebRTC リークテスト、ストリーミング / AI サービスのアンロック判定を実行できます。
 
-<p align="center"><img src="../screenshots/special-network.jpg?v=20261129" width="760" alt="ネットワーク保護とチェック"></p>
+<p align="center"><img src="../screenshots/special-network.jpg" width="760" alt="ネットワーク保護とチェック"></p>
 
 ### LAN 転送
 
 同じネットワーク上の自分の端末へ、サーバーやクラウドを介さずにテキストやファイルを送れます。個人向けのファイルヘルパーのチャットのように動作します:端末を一度ペアリングすれば、あとはスレッドでメッセージやファイルをやり取りできます。ペアリングで信頼が確立されるため、ペア済みの端末は自動で受信できます。
 
-<p align="center"><img src="../screenshots/special-lan.jpg?v=20261129" width="760" alt="LAN 転送"></p>
+<p align="center"><img src="../screenshots/special-lan.jpg" width="760" alt="LAN 転送"></p>
 
 ### ルーティングルール
 
 実際に有効なルーティングテーブルを確認できます——各ルールの種類、何にマッチするか、トラフィックの送り先(直接 / プロキシ / ブロック)、そしてそれがサブスクリプション由来か内蔵の既定値か。内容・種類・送り先で検索して、特定のドメインがなぜその経路を通るのかを把握できます。
 
-<p align="center"><img src="../screenshots/special-rules.jpg?v=20261129" width="760" alt="ルーティングルール"></p>
+<p align="center"><img src="../screenshots/special-rules.jpg" width="760" alt="ルーティングルール"></p>
 
 ## 📸 スクリーンショット
 
 ### 概要
 
-<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="概要"></p>
+<p align="center"><img src="../screenshots/overview-dark.jpg" width="840" alt="概要"></p>
 
 ### ノード
 
-<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="ノード"></p>
+<p align="center"><img src="../screenshots/nodes.jpg" width="840" alt="ノード"></p>
 
 ### サブスクリプション
 
-<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="サブスクリプション"></p>
+<p align="center"><img src="../screenshots/subscriptions.jpg" width="840" alt="サブスクリプション"></p>
 
 ### 接続
 
-<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="接続"></p>
+<p align="center"><img src="../screenshots/connections.jpg" width="840" alt="接続"></p>
 
 ### ログ
 
-<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="ログ"></p>
+<p align="center"><img src="../screenshots/logs.jpg" width="840" alt="ログ"></p>
 
 ### 設定
 
-<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="設定"></p>
+<p align="center"><img src="../screenshots/settings.jpg" width="840" alt="設定"></p>
 
 ## 🛠️ ビルド
 

@@ -104,14 +104,13 @@
     min-height: 190px;
     height: 100%;
     padding: var(--space-14);
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     border-radius: var(--radius-card);
-    background: var(--bg);
-    box-shadow: var(--shadow-card);
+    background: var(--surface);
   }
   .subscription-card.selected {
     border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
+    background: var(--selected);
   }
   header {
     display: flex;
@@ -125,11 +124,10 @@
     width: 36px;
     height: 36px;
     border-radius: var(--radius-field);
-    background: var(--pill-bg);
+    background: var(--bg);
     color: var(--pill-text);
   }
   .selected .sub-icon {
-    background: var(--selected);
     color: var(--accent-text);
   }
   .sub-title {

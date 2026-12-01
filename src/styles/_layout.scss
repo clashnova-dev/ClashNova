@@ -95,7 +95,6 @@
   height: var(--header-height);
   padding: 0 0 0 var(--page-padding);
   background: var(--bg);
-  border-bottom: 1px solid var(--line);
 }
 .app-head h1 {
   font-size: var(--font-heading);
@@ -169,9 +168,10 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  padding: var(--page-padding);
+  // Open layout: content sits on the page background, right under the borderless title bar.
+  padding: var(--space-8) var(--page-padding) var(--page-padding);
   overflow: auto;
-  background: var(--surface);
+  background: var(--bg);
   display: flex;
   flex-direction: column;
   scrollbar-width: thin;

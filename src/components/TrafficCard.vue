@@ -89,36 +89,29 @@
     }));
     const line = (key: "down" | "up") =>
       coords.map(point => `${point.x.toFixed(1)},${point[key].toFixed(1)}`).join(" ");
-    const area = (key: "down" | "up") =>
-      `M0,${bottom.toFixed(1)} ${coords.map(point => `L${point.x.toFixed(1)},${point[key].toFixed(1)}`).join(" ")} L${CHART_W},${bottom.toFixed(1)} Z`;
-    // Dashed guides matching the reference monitor's horizontal scale.
-    const grids = [0.25, 0.5, 0.75, 1].map(ratio => top + height * (1 - ratio));
-    return {
-      downLine: line("down"),
-      upLine: line("up"),
-      downArea: area("down"),
-      upArea: area("up"),
-      grids,
-    };
+    // Two faint guides are enough to read the scale without boxing the chart in.
+    const grids = [0.5, 1].map(ratio => top + height * (1 - ratio));
+    return { downLine: line("down"), upLine: line("up"), grids };
   });
 </script>
 <template>
-  <section class="card ov-rates" :aria-label="t('overview.liveRates')">
+  <section class="ov-rates" :aria-label="t('overview.liveRates')">
+    <h2>{{ t("overview.liveRates") }}</h2>
     <div class="ov-rate-stats">
       <div class="ov-rate" role="group" :aria-label="t('overview.downloadRate')">
-        <div class="ov-rate-head">
-          <ArrowDown class="ov-down" :size="14" :stroke-width="2.4" />{{ t("common.download") }}
-        </div>
         <div class="ov-rate-value">
           <strong>{{ rate(live.down).value }}</strong><span>{{ rate(live.down).unit }}</span>
         </div>
-      </div>
-      <div class="ov-rate ov-rate-end" role="group" :aria-label="t('overview.uploadRate')">
         <div class="ov-rate-head">
-          <ArrowUp class="ov-up" :size="14" :stroke-width="2.4" />{{ t("overview.upload") }}
+          <ArrowDown class="ov-down" :size="13" :stroke-width="2.4" />{{ t("common.download") }}
         </div>
+      </div>
+      <div class="ov-rate" role="group" :aria-label="t('overview.uploadRate')">
         <div class="ov-rate-value">
           <strong>{{ rate(live.up).value }}</strong><span>{{ rate(live.up).unit }}</span>
+        </div>
+        <div class="ov-rate-head">
+          <ArrowUp class="ov-up" :size="13" :stroke-width="2.4" />{{ t("overview.upload") }}
         </div>
       </div>
     </div>
@@ -132,8 +125,6 @@
       <g class="ov-grid" aria-hidden="true">
         <line v-for="(y, index) in chart.grids" :key="index" x1="0" :y1="y" :x2="CHART_W" :y2="y" />
       </g>
-      <path class="ov-down-area" :d="chart.downArea" />
-      <path class="ov-up-area" :d="chart.upArea" />
       <polyline class="ov-up" :points="chart.upLine" />
       <polyline class="ov-down" :points="chart.downLine" />
     </svg>

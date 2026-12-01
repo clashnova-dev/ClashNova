@@ -29,7 +29,7 @@
   <a href="README.ru.md">Русский</a>
 </p>
 
-<img src="../screenshots/overview-light.jpg?v=20261129" width="840" alt="ClashNova Desktop" />
+<img src="../screenshots/overview-light.jpg" width="840" alt="ClashNova Desktop" />
 
 </div>
 
@@ -50,51 +50,51 @@ Ein paar Dinge, die über einen reinen Abo-Client hinausgehen.
 
 Leite den Verkehr der Reihe nach über mehrere Knoten — einen Eingang, beliebig viele Relais und einen Ausgang. Baue eine Kette von Hand, miss ihre Ende-zu-Ende-Latenz und speichere häufig genutzte Ketten als benannte Vorlagen. Die Latenz summiert sich über die Sprünge, und die Kette ist nur so zuverlässig wie ihr schwächstes Glied — der Editor hält daher den gesamten Pfad im Blick.
 
-<p align="center"><img src="../screenshots/special-chain.jpg?v=20261129" width="760" alt="Proxy-Ketten-Editor"></p>
+<p align="center"><img src="../screenshots/special-chain.jpg" width="760" alt="Proxy-Ketten-Editor"></p>
 
 ### Netzwerkschutz & Prüfungen
 
 Die Seite **Netzwerk** bündelt alles dazu, wie der Verkehr das Gerät verlässt. Wähle, wie das Proxying angewendet wird — Systemproxy, TUN oder manuell — mit einem verständlichen Hinweis, was jeder Modus abdeckt und was nicht. Der **Kill Switch** (TUN-Modus) blockiert allen Verkehr in dem Moment, in dem der Tunnel abbricht, sodass nichts auf die echte Verbindung zurückfällt. Auf Abruf laufen ein Zustandscheck (lokales Netzwerk, Erreichbarkeit des Proxys, DNS, Ausgangs-IP), DNS-/IPv6-/WebRTC-Leaktests sowie die Erkennung der Freischaltung von Streaming- und KI-Diensten.
 
-<p align="center"><img src="../screenshots/special-network.jpg?v=20261129" width="760" alt="Netzwerkschutz und Prüfungen"></p>
+<p align="center"><img src="../screenshots/special-network.jpg" width="760" alt="Netzwerkschutz und Prüfungen"></p>
 
 ### LAN-Übertragung
 
 Sende Text und Dateien an deine eigenen Geräte im selben Netzwerk, ohne Server oder Cloud dazwischen. Es funktioniert wie ein persönlicher Datei-Helfer-Chat: Gerät einmal koppeln, danach Nachrichten und Dateien in einem Verlauf austauschen. Das Koppeln schafft Vertrauen, sodass ein gekoppeltes Gerät automatisch empfangen kann.
 
-<p align="center"><img src="../screenshots/special-lan.jpg?v=20261129" width="760" alt="LAN-Übertragung"></p>
+<p align="center"><img src="../screenshots/special-lan.jpg" width="760" alt="LAN-Übertragung"></p>
 
 ### Routing-Regeln
 
 Sieh dir die tatsächlich wirksame Routing-Tabelle an — Typ jeder Regel, was sie trifft, wohin sie den Verkehr leitet (direkt / Proxy / blockiert) und ob sie aus deinem Abo oder den eingebauten Standardwerten stammt. Suche nach Inhalt, Typ oder Ziel, um zu sehen, warum eine bestimmte Domain dorthin geht, wo sie hingeht.
 
-<p align="center"><img src="../screenshots/special-rules.jpg?v=20261129" width="760" alt="Routing-Regeln"></p>
+<p align="center"><img src="../screenshots/special-rules.jpg" width="760" alt="Routing-Regeln"></p>
 
 ## 📸 Screenshots
 
 ### Übersicht
 
-<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="Übersicht"></p>
+<p align="center"><img src="../screenshots/overview-dark.jpg" width="840" alt="Übersicht"></p>
 
 ### Knoten
 
-<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="Knoten"></p>
+<p align="center"><img src="../screenshots/nodes.jpg" width="840" alt="Knoten"></p>
 
 ### Abonnements
 
-<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="Abonnements"></p>
+<p align="center"><img src="../screenshots/subscriptions.jpg" width="840" alt="Abonnements"></p>
 
 ### Verbindungen
 
-<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="Verbindungen"></p>
+<p align="center"><img src="../screenshots/connections.jpg" width="840" alt="Verbindungen"></p>
 
 ### Logs
 
-<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="Logs"></p>
+<p align="center"><img src="../screenshots/logs.jpg" width="840" alt="Logs"></p>
 
 ### Einstellungen
 
-<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="Einstellungen"></p>
+<p align="center"><img src="../screenshots/settings.jpg" width="840" alt="Einstellungen"></p>
 
 ## 🛠️ Erstellen
 

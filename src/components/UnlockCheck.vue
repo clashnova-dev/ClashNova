@@ -252,9 +252,8 @@
   .unlock-card {
     min-width: 0;
     padding: var(--space-14) var(--space-14) var(--space-12);
-    border: 1px solid var(--line);
     border-radius: var(--radius-field);
-    background: var(--bg);
+    background: var(--surface);
   }
   .unlock-card-top {
     color: var(--muted);

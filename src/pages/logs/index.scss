@@ -4,9 +4,6 @@
   flex: 1 1 0;
   min-height: 0;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--bg);
   overflow: hidden;
 }
 .log-toolbar {
@@ -14,7 +11,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-10);
-  padding: var(--space-12);
+  padding: 0 0 var(--space-12);
   border-bottom: 1px solid var(--line);
 }
 .log-search {
@@ -241,7 +238,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-8);
-  padding: var(--space-6) var(--space-12);
+  padding: var(--space-6) 0 0;
   min-height: 43px;
   border-top: 1px solid var(--line);
   font-size: var(--font-caption);

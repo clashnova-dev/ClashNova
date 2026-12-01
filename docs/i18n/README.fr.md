@@ -29,7 +29,7 @@
   <a href="README.ru.md">Русский</a>
 </p>
 
-<img src="../screenshots/overview-light.jpg?v=20261129" width="840" alt="ClashNova Desktop" />
+<img src="../screenshots/overview-light.jpg" width="840" alt="ClashNova Desktop" />
 
 </div>
 
@@ -50,51 +50,51 @@ Quelques possibilités qui vont au-delà d'un simple client d'abonnement.
 
 Faites transiter le trafic par plusieurs nœuds dans l'ordre — une entrée, autant de relais que voulu et une sortie. Construisez une chaîne à la main, mesurez sa latence de bout en bout et enregistrez celles que vous utilisez comme préréglages nommés. La latence s'additionne à chaque saut et la chaîne ne vaut que son maillon le plus faible ; l'éditeur garde donc le chemin complet sous les yeux.
 
-<p align="center"><img src="../screenshots/special-chain.jpg?v=20261129" width="760" alt="Éditeur de chaîne de proxys"></p>
+<p align="center"><img src="../screenshots/special-chain.jpg" width="760" alt="Éditeur de chaîne de proxys"></p>
 
 ### Protection réseau et tests
 
 La page **Réseau** rassemble tout ce qui concerne la façon dont le trafic quitte la machine. Choisissez comment le proxy s'applique — proxy système, TUN ou manuel — avec une note en clair sur ce que chaque mode couvre ou non. Le **kill switch** (mode TUN) bloque tout le trafic dès que le tunnel tombe, pour que rien ne retombe sur votre vraie connexion. À la demande, lancez un bilan de santé (réseau local, accessibilité du proxy, DNS, IP de sortie), des tests de fuite DNS / IPv6 / WebRTC et la détection du déblocage des services de streaming et d'IA.
 
-<p align="center"><img src="../screenshots/special-network.jpg?v=20261129" width="760" alt="Protection réseau et tests"></p>
+<p align="center"><img src="../screenshots/special-network.jpg" width="760" alt="Protection réseau et tests"></p>
 
 ### Transfert LAN
 
 Envoyez du texte et des fichiers à vos propres appareils sur le même réseau, sans serveur ni cloud entre les deux. Cela fonctionne comme une discussion avec un assistant de fichiers personnel : appairez un appareil une fois, puis échangez messages et fichiers dans un fil. L'appairage établit la confiance, si bien qu'un appareil appairé peut recevoir automatiquement.
 
-<p align="center"><img src="../screenshots/special-lan.jpg?v=20261129" width="760" alt="Transfert LAN"></p>
+<p align="center"><img src="../screenshots/special-lan.jpg" width="760" alt="Transfert LAN"></p>
 
 ### Règles de routage
 
 Inspectez la table de routage réellement en vigueur — le type de chaque règle, ce qu'elle met en correspondance, où elle envoie le trafic (direct / proxy / blocage) et si elle vient de votre abonnement ou des valeurs par défaut intégrées. Cherchez par contenu, type ou destination pour comprendre pourquoi un domaine donné prend tel chemin.
 
-<p align="center"><img src="../screenshots/special-rules.jpg?v=20261129" width="760" alt="Règles de routage"></p>
+<p align="center"><img src="../screenshots/special-rules.jpg" width="760" alt="Règles de routage"></p>
 
 ## 📸 Captures d'écran
 
 ### Vue d'ensemble
 
-<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="Vue d'ensemble"></p>
+<p align="center"><img src="../screenshots/overview-dark.jpg" width="840" alt="Vue d'ensemble"></p>
 
 ### Nœuds
 
-<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="Nœuds"></p>
+<p align="center"><img src="../screenshots/nodes.jpg" width="840" alt="Nœuds"></p>
 
 ### Abonnements
 
-<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="Abonnements"></p>
+<p align="center"><img src="../screenshots/subscriptions.jpg" width="840" alt="Abonnements"></p>
 
 ### Connexions
 
-<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="Connexions"></p>
+<p align="center"><img src="../screenshots/connections.jpg" width="840" alt="Connexions"></p>
 
 ### Journaux
 
-<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="Journaux"></p>
+<p align="center"><img src="../screenshots/logs.jpg" width="840" alt="Journaux"></p>
 
 ### Paramètres
 
-<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="Paramètres"></p>
+<p align="center"><img src="../screenshots/settings.jpg" width="840" alt="Paramètres"></p>
 
 ## 🛠️ Compilation
 

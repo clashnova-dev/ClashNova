@@ -1,54 +1,60 @@
 <template>
-  <section class="ip-card" :aria-label="t('exit.exitInfo')" :aria-busy="pending || loading">
-    <header>
-      <h2>{{ t("exit.exitInfo") }}</h2>
-      <span class="ip-route">{{
+  <section class="ip-strip" :aria-label="t('exit.exitInfo')" :aria-busy="pending || loading">
+    <div class="ip-col">
+      <span class="ip-label">{{
         t((data?.viaProxy ?? connected) && !direct ? "exit.proxyExit" : "exit.directExit")
-      }}</span><IconButton
-        class="icon-button"
-        :disabled="!data?.ip || !preferencesReady"
-        :label="t(visible ? 'exit.hideIp' : 'exit.showIp')"
-        :title="t(visible ? 'exit.hideIp' : 'exit.showIp')"
-        @click="visible = !visible"
-      >
-        <EyeOff v-if="visible" :size="15" /><Eye v-else :size="15" /></IconButton
-      ><IconButton
-        class="icon-button"
-        :label="t('exit.refreshExitIp')"
-        :title="t('exit.refreshExitIp')"
-        :disabled="loading || pending"
-        @click="refresh"
-      >
-        <RefreshCw :size="15" :class="{ spin: loading || pending }" />
-      </IconButton>
-    </header>
-    <strong
-      class="ip-address"
-      :title="
-        data
-          ? `${visible && data.ip ? data.ip + ' · ' : ''}${data.source} · ${new Date(data.checkedAt).toLocaleString(locale)}`
-          : undefined
-      "
-      >{{ data?.ip ? (visible ? data.ip : "••••••••") : "—" }}</strong
-    >
-    <dl class="ip-details">
-      <template v-for="[label, value] in details" :key="label"
-        ><dt>{{ tx(label) }}</dt>
-        <dd :title="value || t('common.unknown')">{{ value || t("common.unknown") }}</dd></template
-      >
-    </dl>
-    <p v-if="preferenceError" class="ip-message error" role="status">{{ tx(preferenceError) }}</p>
-    <p v-if="error" class="ip-message error" role="status">{{ tx(error) }}</p>
-    <p v-else-if="data && !data.geo" class="ip-message">
-      {{ t("exit.exitIpIsAvailableLocation") }}
-    </p>
-    <footer>
-      <label class="ip-auto"
-        ><ToggleSwitch v-model="autoRefresh" :label="t('exit.autoRefreshIp')" :disabled="!preferencesReady" /><span>{{
-          t("exit.autoRefresh")
-        }}</span></label
-      ><small>300s</small>
-    </footer>
+      }}</span>
+      <div class="ip-line">
+        <strong
+          class="ip-address"
+          :title="
+            data
+              ? `${visible && data.ip ? data.ip + ' · ' : ''}${data.source} · ${new Date(data.checkedAt).toLocaleString(locale)}`
+              : undefined
+          "
+          >{{ place }}</strong><IconButton
+          class="ip-tool"
+          :disabled="!data?.ip || !preferencesReady"
+          :label="t(visible ? 'exit.hideIp' : 'exit.showIp')"
+          :title="t(visible ? 'exit.hideIp' : 'exit.showIp')"
+          @click="visible = !visible"
+        >
+          <EyeOff v-if="visible" :size="14" /><Eye v-else :size="14" />
+        </IconButton>
+      </div>
+    </div>
+    <div class="ip-col ip-col-wide">
+      <span class="ip-label">{{ t("exit.provider") }}</span>
+      <span v-if="notice" class="ip-text" :class="{ error: !!failure }" role="status" :title="notice">{{
+        notice
+      }}</span>
+      <span v-else class="ip-text" :title="provider || t('common.unknown')">{{ provider || t("common.unknown") }}</span>
+    </div>
+    <div class="ip-col ip-col-end">
+      <span class="ip-label" :title="t('exit.timezone')">{{ data?.geo?.timezone || t("exit.timezone") }}</span>
+      <div class="ip-line">
+        <IconButton
+          class="ip-tool"
+          :label="t('exit.refreshExitIp')"
+          :title="t('exit.refreshExitIp')"
+          :disabled="loading || pending"
+          @click="refresh"
+        >
+          <RefreshCw :size="14" :class="{ spin: loading || pending }" /></IconButton
+        ><button
+          type="button"
+          class="ip-auto"
+          :class="{ on: autoRefresh }"
+          :aria-pressed="autoRefresh"
+          :aria-label="t('exit.autoRefreshIp')"
+          :title="t('exit.autoRefreshIp')"
+          :disabled="!preferencesReady"
+          @click="autoRefresh = !autoRefresh"
+        >
+          {{ t("exit.autoRefresh") }}<template v-if="autoRefresh"> · 300s</template>
+        </button>
+      </div>
+    </div>
   </section>
 </template>
 <script setup lang="ts">
@@ -61,7 +67,6 @@
     type ExitInfo as Info,
   } from "../lib/exit-info-cache";
   import { RefreshCw, Eye, EyeOff } from "@lucide/vue";
-  import ToggleSwitch from "./ui/ToggleSwitch.vue";
   import IconButton from "./ui/IconButton.vue";
   import { readClientSetting, writeClientSetting, acceptBoolean, legacyBoolean } from "../lib/settings-store";
   import { translator, type Locale } from "../i18n";
@@ -94,13 +99,15 @@
   const provider = computed(() =>
     [data.value?.geo?.isp, data.value?.geo?.asn ? `AS${data.value.geo.asn}` : ""].filter(Boolean).join(" · ")
   );
-  const details = computed(
-    () =>
-      [
-        ["exit.location", location.value],
-        ["exit.provider", provider.value],
-        ["exit.timezone", data.value?.geo?.timezone],
-      ] as [string, string | undefined][]
+  // Location first, then the address (masked unless the user chose to show it).
+  const place = computed(() => {
+    if (!data.value?.ip) return "—";
+    return [location.value, visible.value ? data.value.ip : "••••••••"].filter(Boolean).join(" · ");
+  });
+  // Errors and partial results take the provider slot, so the strip never grows a second row.
+  const failure = computed(() => preferenceError.value || error.value);
+  const notice = computed(() =>
+    failure.value ? tx(failure.value) : data.value && !data.value.geo ? t("exit.exitIpIsAvailableLocation") : ""
   );
   let generation = 0,
     stopped = false,
@@ -200,121 +207,85 @@
   });
 </script>
 <style lang="scss" scoped>
-  .ip-card {
+  // One quiet strip: exit, provider, then timezone with the refresh controls.
+  .ip-strip {
     min-width: 0;
-    min-height: 0;
-    height: 100%;
-    overflow: hidden;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-24);
+  }
+  .ip-col {
+    flex: 0 1 auto;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    padding: var(--space-4) var(--space-16);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--bg);
-    box-shadow: var(--shadow-card);
+    gap: var(--space-2);
   }
-  .ip-card header {
+  .ip-col-wide {
+    flex: 1 1 0;
+  }
+  .ip-col-end {
+    flex: none;
+    align-items: flex-end;
+  }
+  .ip-label {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--font-caption);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ip-line {
     display: flex;
     align-items: center;
     gap: var(--space-4);
-  }
-  .ip-card h2 {
-    flex: none;
-    margin: 0;
-    font-size: var(--font-body);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .ip-route {
-    flex: 1;
     min-width: 0;
-    margin-left: var(--space-4);
-    font-size: var(--font-body);
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-height: 22px;
   }
-  .ip-card header .icon-button {
+  .ip-address,
+  .ip-text {
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--font-body);
+    line-height: 22px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .ip-address {
+    font-weight: 650;
+  }
+  .ip-text.error {
+    color: var(--danger);
+  }
+  .ip-tool {
     flex: none;
-    width: 26px;
-    height: 26px;
-    min-height: 26px;
+    width: 22px;
+    height: 22px;
+    min-height: 22px;
     padding: 0;
     border-color: transparent;
-    border-radius: var(--radius-field);
+    border-radius: var(--radius-control);
     background: transparent;
     color: var(--muted);
   }
-  .ip-address {
-    display: block;
-    min-width: 0;
-    max-width: 100%;
-    font-size: var(--font-title);
-    line-height: 20px;
-    font-weight: 650;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-variant-numeric: tabular-nums;
-  }
-  .ip-details {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-2) var(--space-12);
-    margin: 0;
-    font-size: var(--font-body);
-    line-height: 18px;
-  }
-  .ip-details dt {
-    color: var(--muted);
-    white-space: nowrap;
-  }
-  .ip-details dd {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    margin: 0;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-  }
-  .ip-card footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-8);
-    margin-top: auto;
-    color: var(--muted);
-    font-size: var(--font-body);
-  }
   .ip-auto {
-    display: flex;
-    align-items: center;
-    gap: var(--space-8);
-    min-width: 0;
-    white-space: nowrap;
-  }
-  .ip-auto > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .ip-card footer small {
     flex: none;
-    font-variant-numeric: tabular-nums;
-  }
-  .ip-auto .toggle-switch {
-    transform: scale(0.7);
-    transform-origin: left center;
-    margin-right: -10px;
-  }
-  .ip-message {
-    margin: 0;
+    min-height: 22px;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--muted);
     font-size: var(--font-body);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
-  .ip-message.error {
-    color: var(--danger);
+  .ip-auto.on {
+    color: var(--accent-text);
+  }
+  .ip-auto:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
   }
 </style>

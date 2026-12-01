@@ -23,7 +23,7 @@
 </template>
 <style scoped lang="scss">
   .progress-bar {
-    height: 5px;
+    height: 6px;
     overflow: hidden;
     border-radius: var(--radius-pill);
     background: var(--seg-bg);

@@ -13,9 +13,8 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--bg);
+  // Frameless: pull the rail out so its text lines up with the page title.
+  margin-left: calc(var(--space-12) * -1);
   overflow: hidden;
 }
 .icon-btn {

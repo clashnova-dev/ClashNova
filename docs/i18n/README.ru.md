@@ -29,7 +29,7 @@
   <b>Русский</b>
 </p>
 
-<img src="../screenshots/overview-light.jpg?v=20261129" width="840" alt="ClashNova Desktop" />
+<img src="../screenshots/overview-light.jpg" width="840" alt="ClashNova Desktop" />
 
 </div>
 
@@ -50,51 +50,51 @@
 
 Пропускайте трафик через несколько узлов по порядку — вход, любое число промежуточных узлов и выход. Соберите цепочку вручную, измерьте её сквозную задержку и сохраните часто используемые как именованные пресеты. Задержка складывается на каждом переходе, а вся цепочка надёжна лишь настолько, насколько надёжно её слабейшее звено, поэтому редактор всегда показывает весь путь.
 
-<p align="center"><img src="../screenshots/special-chain.jpg?v=20261129" width="760" alt="Редактор цепочки прокси"></p>
+<p align="center"><img src="../screenshots/special-chain.jpg" width="760" alt="Редактор цепочки прокси"></p>
 
 ### Защита сети и проверки
 
 Страница **Сеть** собирает всё о том, как трафик покидает устройство. Выберите, как применяется проксирование — системный прокси, TUN или вручную — с понятным пояснением, что каждый режим охватывает, а что нет. **Аварийный выключатель** (режим TUN) блокирует весь трафик в момент разрыва туннеля, чтобы ничего не ушло через настоящее соединение. По запросу запускаются проверка состояния (локальная сеть, доступность прокси, DNS, исходящий IP), тесты на утечки DNS / IPv6 / WebRTC и определение разблокировки стриминговых и ИИ-сервисов.
 
-<p align="center"><img src="../screenshots/special-network.jpg?v=20261129" width="760" alt="Защита сети и проверки"></p>
+<p align="center"><img src="../screenshots/special-network.jpg" width="760" alt="Защита сети и проверки"></p>
 
 ### Передача по локальной сети
 
 Отправляйте текст и файлы на свои устройства в той же сети, без сервера или облака между ними. Это работает как личный чат-помощник для файлов: один раз выполните сопряжение устройства, а затем обменивайтесь сообщениями и файлами в переписке. Сопряжение устанавливает доверие, поэтому сопряжённое устройство может принимать автоматически.
 
-<p align="center"><img src="../screenshots/special-lan.jpg?v=20261129" width="760" alt="Передача по локальной сети"></p>
+<p align="center"><img src="../screenshots/special-lan.jpg" width="760" alt="Передача по локальной сети"></p>
 
 ### Правила маршрутизации
 
 Просматривайте действующую таблицу маршрутизации — тип каждого правила, что оно сопоставляет, куда направляет трафик (напрямую / через прокси / блокировка) и откуда оно взято: из вашей подписки или из встроенных значений по умолчанию. Ищите по содержимому, типу или назначению, чтобы понять, почему конкретный домен идёт именно этим путём.
 
-<p align="center"><img src="../screenshots/special-rules.jpg?v=20261129" width="760" alt="Правила маршрутизации"></p>
+<p align="center"><img src="../screenshots/special-rules.jpg" width="760" alt="Правила маршрутизации"></p>
 
 ## 📸 Скриншоты
 
 ### Обзор
 
-<p align="center"><img src="../screenshots/overview-dark.jpg?v=20261129" width="840" alt="Обзор"></p>
+<p align="center"><img src="../screenshots/overview-dark.jpg" width="840" alt="Обзор"></p>
 
 ### Узлы
 
-<p align="center"><img src="../screenshots/nodes.jpg?v=20261129" width="840" alt="Узлы"></p>
+<p align="center"><img src="../screenshots/nodes.jpg" width="840" alt="Узлы"></p>
 
 ### Подписки
 
-<p align="center"><img src="../screenshots/subscriptions.jpg?v=20261129" width="840" alt="Подписки"></p>
+<p align="center"><img src="../screenshots/subscriptions.jpg" width="840" alt="Подписки"></p>
 
 ### Соединения
 
-<p align="center"><img src="../screenshots/connections.jpg?v=20261129" width="840" alt="Соединения"></p>
+<p align="center"><img src="../screenshots/connections.jpg" width="840" alt="Соединения"></p>
 
 ### Журналы
 
-<p align="center"><img src="../screenshots/logs.jpg?v=20261129" width="840" alt="Журналы"></p>
+<p align="center"><img src="../screenshots/logs.jpg" width="840" alt="Журналы"></p>
 
 ### Настройки
 
-<p align="center"><img src="../screenshots/settings.jpg?v=20261129" width="840" alt="Настройки"></p>
+<p align="center"><img src="../screenshots/settings.jpg" width="840" alt="Настройки"></p>
 
 ## 🛠️ Сборка
 
