@@ -360,7 +360,7 @@ impl ServiceProcess {
     /// held to that marker. An **outdated** service, though, runs a core from an earlier app
     /// version that predates the marker and never writes it — and connecting still tolerates such
     /// a service — so here waiting the full timeout would turn a working tunnel into a false
-    /// "TUN 内核未能启动". For that case the marker gets a short grace and then the egress check
+    /// native.tunCoreNotStarted. For that case the marker gets a short grace and then the egress check
     /// that runs next (which actually drives traffic through the proxy) becomes the gate.
     pub fn wait_ready(&mut self) -> Result<()> {
         let grace = if self.outdated {
