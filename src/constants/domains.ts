@@ -12,6 +12,9 @@ export const githubUrl = (env.VITE_GITHUB_URL ?? "https://github.com/clashnova-d
 // Social (X / Twitter).
 export const xUrl = (env.VITE_X_URL ?? "https://x.com/ClashNova2048").trim();
 
+// Telegram channel. Empty hides the About entry.
+export const telegramUrl = (env.VITE_TELEGRAM_URL ?? "https://t.me/clash_nova_x").trim();
+
 // —— Functional endpoints ——
 
 // Connectivity probe for the automatic (urltest) selection; a 204 response means reachable.

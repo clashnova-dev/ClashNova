@@ -11,7 +11,7 @@
   import BaseButton from "../../components/ui/BaseButton.vue";
   import { ArrowRight, CircleHelp, ExternalLink, Monitor, Sun, Moon } from "@lucide/vue";
   import appIcon from "../../assets/icon/favicon.png";
-  import { xUrl } from "../../constants/domains";
+  import { telegramUrl, xUrl } from "../../constants/domains";
   const {
     t,
     tx,
@@ -437,6 +437,15 @@
             />
           </svg>
           <span>X</span><ExternalLink :size="15" />
+        </BaseButton>
+        <BaseButton v-if="telegramUrl" class="about-link" @click="openExternal(telegramUrl)">
+          <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M9.04 15.3 8.9 19.1c.4 0 .58-.17.79-.38l1.9-1.82 3.94 2.89c.72.4 1.23.19 1.42-.67l2.58-12.15h.01c.23-1.05-.38-1.46-1.06-1.2L3.35 9.62c-1.02.4-1 .97-.17 1.22l4.3 1.34 9.98-6.29c.47-.3.9-.14.55.19"
+            />
+          </svg>
+          <span>Telegram</span><ExternalLink :size="15" />
         </BaseButton>
       </div>
       <BaseButton class="help-link" @click="tab = 'help'">

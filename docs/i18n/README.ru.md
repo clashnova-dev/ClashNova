@@ -16,6 +16,7 @@
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri_2-24c8db?style=flat-square&logo=tauri&logoColor=white">
   <img alt="sing-box core" src="https://img.shields.io/badge/core-sing--box-7d56f4?style=flat-square">
   <a href="https://x.com/ClashNova2048"><img alt="Follow on X" src="https://img.shields.io/badge/Follow-%40ClashNova2048-000000?style=flat-square&logo=x&logoColor=white"></a>
+  <a href="https://t.me/clash_nova_x"><img alt="Telegram" src="https://img.shields.io/badge/Telegram-%40clash__nova__x-26A5E4?style=flat-square&logo=telegram&logoColor=white"></a>
 </p>
 
 <p>
