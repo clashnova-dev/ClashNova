@@ -47,6 +47,6 @@
     "url": "https://github.com/clashnova-dev/ClashNova.git"
   },
   "homepage": "https://github.com/clashnova-dev/ClashNova",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "ClashNova desktop proxy client"
 }
