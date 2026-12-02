@@ -68,6 +68,7 @@
     "allow-fetch-subscription-details",
     "allow-fetch-provider",
     "allow-convert-subscription",
+    "allow-validate-subscription",
     "allow-load-subscriptions",
     "allow-save-subscriptions",
     "allow-save-profile",

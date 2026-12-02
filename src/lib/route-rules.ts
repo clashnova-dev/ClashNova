@@ -85,12 +85,30 @@ export function saveRuleEntries(entries: RuleEntry[], edited: UiRule[]): unknown
   const remaining = new Map(edited.map(rule => [rule.id, rule]));
   const result: unknown[] = [];
   for (const entry of entries) {
-    if (!entry.editable) { result.push(entry.raw); continue; }
+    if (!entry.editable) {
+      result.push(entry.raw);
+      continue;
+    }
     const rule = remaining.get(entry.editable.id);
     if (!rule) continue;
     remaining.delete(rule.id);
-    result.push(rule.type === entry.editable.type && rule.value === entry.editable.value && rule.policy === entry.editable.policy
-      ? entry.raw : uiToRule(rule));
+    result.push(
+      rule.type === entry.editable.type && rule.value === entry.editable.value && rule.policy === entry.editable.policy
+        ? entry.raw
+        : uiToRule(rule)
+    );
   }
-  return [...result, ...Array.from(remaining.values(), uiToRule)];
+  // 新规则必须位于无条件终止动作之前，否则 MATCH/FINAL 会提前结束匹配。
+  const additions = Array.from(remaining.values(), uiToRule);
+  const fallback = result.findIndex(raw => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+    const rule = raw as Record<string, unknown>;
+    return (
+      (typeof rule.outbound === "string" || ["reject", "hijack-dns"].includes(String(rule.action))) &&
+      (!rule.action || ["route", "reject", "hijack-dns"].includes(String(rule.action))) &&
+      Object.keys(rule).every(key => ["outbound", "action", "method", "no_drop"].includes(key))
+    );
+  });
+  result.splice(fallback < 0 ? result.length : fallback, 0, ...additions);
+  return result;
 }

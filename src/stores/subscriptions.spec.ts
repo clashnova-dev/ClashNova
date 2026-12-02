@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia, disposePinia, getActivePinia } from "pinia";
 import { nextTick } from "vue";
+import { confirmation } from "../lib/confirmation";
 import { normalizeSubscription } from "../lib/subscription-normalize";
 import { useSubscriptionsStore } from "./subscriptions";
 import { useCoreStore } from "./core";
@@ -20,6 +21,7 @@ const fixtures = vi.hoisted(() => {
         fetchDetails: vi.fn(),
         fetchProvider: vi.fn(),
         convert: vi.fn(),
+        validate: vi.fn(async () => {}),
       },
       profile: { save: vi.fn(async () => {}) },
       connection: {
@@ -78,10 +80,12 @@ const profile = { id: "second", name: "Second", url: "https://example.test/sub",
 
 beforeEach(() => {
   dismissNotice();
+  vi.spyOn(confirmation, "request").mockResolvedValue(true);
   setActivePinia(createPinia());
   fixtures.values.clear();
   fixtures.file.contents = "[]";
   vi.clearAllMocks();
+  fixtures.client.subscription.validate.mockReset().mockResolvedValue(undefined);
 });
 
 it("混合 SSR 订阅保留完整源文件，保存可运行策略并提示不支持的节点", async () => {
@@ -189,6 +193,7 @@ it("源文件校验或落盘失败时不覆盖原源文件和运行配置", asyn
 afterEach(() => {
   disposePinia(getActivePinia()!);
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 it("provider 周期更新只在内容变化时重载，失败保留原配置，销毁时取消计时器", async () => {
@@ -256,4 +261,98 @@ it("手动修改规则暂停 provider 更新，避免后台覆盖本地改动", 
   await vi.advanceTimersByTimeAsync(5000);
   expect(fixtures.client.subscription.fetchProvider).not.toHaveBeenCalled();
   expect(JSON.parse(store.rawProfile).route.rules[0].domain).toEqual(["local.test"]);
+});
+
+it("粘贴 Clash 一键链接走统一入口，只保存真实地址并保留原文", async () => {
+  const store = useSubscriptionsStore();
+  store.newProfileUrl = `clash://install-config?url=${encodeURIComponent(profile.url)}&name=Imported`;
+  fixtures.client.subscription.fetchDetails.mockResolvedValueOnce({ raw, userinfo: null });
+  await store.addExternal();
+  expect(store.profileError).toBe("");
+  expect(fixtures.client.subscription.fetchDetails).toHaveBeenCalledWith(profile.url);
+  const saved = JSON.parse(fixtures.file.contents)[0];
+  expect(saved.name).toBe("Imported");
+  expect(saved.url).toBe(profile.url);
+  expect(saved.sourceRaw).toBe(raw);
+});
+it("非法一键导入目标不会下载或覆盖本地订阅", async () => {
+  const store = useSubscriptionsStore();
+  store.newProfileName = "Explicit";
+  store.newProfileUrl = "clash://install-config?url=file:///etc/hosts";
+  await store.addExternal();
+  expect(store.profileError).toBe("deepLink.rejected");
+  expect(fixtures.client.subscription.fetchDetails).not.toHaveBeenCalled();
+  expect(fixtures.client.subscription.save).not.toHaveBeenCalled();
+});
+
+for (const operation of ["refresh", "edit", "info", "rules", "add"] as const) {
+  it(`内核校验失败时 ${operation} 保留旧订阅、选择和在线连接`, async () => {
+    const store = useSubscriptionsStore();
+    const original = { ...profile, sourceRaw: raw };
+    store.externalProfiles = [original];
+    store.activeExternalId = profile.id;
+    store.profileKind = "external";
+    store.rawProfile = raw;
+    fixtures.file.contents = JSON.stringify([original]);
+    useCoreStore().phase = "CONNECTED";
+    const before = fixtures.file.contents;
+    fixtures.client.subscription.validate.mockRejectedValueOnce(new Error("native.configInvalid"));
+    fixtures.client.subscription.fetchDetails.mockResolvedValue({ raw, userinfo: null });
+    if (operation === "refresh") await store.refreshExternal(original);
+    else if (operation === "edit")
+      await expect(store.saveExternalEdit(profile.id, raw)).rejects.toThrow("native.configInvalid");
+    else if (operation === "info")
+      await expect(store.saveExternalInfo(profile.id, "Renamed", "https://example.test/new")).rejects.toThrow(
+        "native.configInvalid"
+      );
+    else if (operation === "rules")
+      await expect(store.saveExternalRules(profile.id, "[]")).rejects.toThrow("native.configInvalid");
+    else {
+      store.newProfileName = "New";
+      store.newProfileUrl = profile.url;
+      await store.addExternal();
+      expect(store.profileError).toBe("native.configInvalid");
+    }
+    expect(fixtures.client.subscription.validate).toHaveBeenCalledTimes(1);
+    expect(fixtures.client.subscription.save).not.toHaveBeenCalled();
+    expect(fixtures.client.profile.save).not.toHaveBeenCalled();
+    expect(fixtures.client.connection.disconnect).not.toHaveBeenCalled();
+    expect(store.rawProfile).toBe(raw);
+    expect(store.activeExternalId).toBe(profile.id);
+    expect(store.externalProfiles[0]).toEqual(original);
+    expect(fixtures.file.contents).toBe(before);
+    expect(useCoreStore().connected).toBe(true);
+  });
+}
+
+it("provider 新配置未通过内核校验时不覆盖副本或中断连接", async () => {
+  vi.useFakeTimers();
+  const source = JSON.stringify({
+    "proxy-providers": { remote: { type: "http", url: "https://example.test/provider", interval: 1 } },
+    "proxy-groups": [{ name: "Proxy", type: "select", use: ["remote"] }],
+    rules: ["MATCH,Proxy"],
+  });
+  const store = useSubscriptionsStore();
+  const original = { ...profile, sourceRaw: source };
+  store.externalProfiles = [original];
+  store.activeExternalId = profile.id;
+  store.profileKind = "external";
+  store.rawProfile = raw;
+  fixtures.file.contents = JSON.stringify([original]);
+  useCoreStore().phase = "CONNECTED";
+  fixtures.client.subscription.fetchProvider.mockResolvedValue(
+    JSON.stringify({ proxies: [{ name: "new", type: "socks5" }] })
+  );
+  fixtures.client.subscription.convert.mockResolvedValue(
+    JSON.stringify({ outbounds: [{ type: "socks", tag: "new", server: "127.0.0.1", server_port: 1080 }] })
+  );
+  fixtures.client.subscription.validate.mockRejectedValueOnce(new Error("native.configInvalid"));
+  await nextTick();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(fixtures.client.subscription.validate).toHaveBeenCalledTimes(1);
+  expect(fixtures.client.subscription.save).not.toHaveBeenCalled();
+  expect(fixtures.client.connection.disconnect).not.toHaveBeenCalled();
+  expect(store.rawProfile).toBe(raw);
+  expect(store.currentExternal).toEqual(original);
+  expect(useCoreStore().connected).toBe(true);
 });

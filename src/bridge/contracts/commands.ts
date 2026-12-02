@@ -29,7 +29,7 @@ export interface CommandMap {
   connect: { args: { mode: ConnectionMode }; result: Snapshot };
   disconnect: { args: void; result: Snapshot };
   set_connection_mode: { args: { mode: ConnectionMode; config?: string }; result: void };
-  select_node: { args: { tag: string }; result: void };
+  select_node: { args: { tag: string; selector?: string }; result: void };
 
   // —— profile ——
   save_profile: { args: { config: string }; result: void };
@@ -45,11 +45,20 @@ export interface CommandMap {
 
   // —— subscription ——
   fetch_provider: {
-    args: { url: string; headers: Record<string, string>; maxAge: number; force: boolean };
+    args: {
+      url: string;
+      headers: Record<string, string>;
+      maxAge: number;
+      force: boolean;
+      format?: string;
+      behavior?: string;
+      sizeLimit?: number;
+    };
     result: string;
   };
   fetch_subscription: { args: { url: string }; result: string };
   fetch_subscription_details: { args: { url: string }; result: SubscriptionDownload };
+  validate_subscription: { args: { config: string }; result: void };
   convert_subscription: { args: { raw: string }; result: string };
   load_subscriptions: { args: void; result: string };
   save_subscriptions: { args: { data: string }; result: void };
@@ -128,6 +137,7 @@ export const COMMAND_NAMES = [
   "fetch_provider",
   "fetch_subscription_details",
   "convert_subscription",
+  "validate_subscription",
   "load_subscriptions",
   "save_subscriptions",
   "probe_node",

@@ -101,7 +101,7 @@ test("把旧版 dns.servers 转成 sing-box 1.14 新格式(覆盖各协议与端
   assert.deepEqual(dns.rules, [{ domain_suffix: ["a.com"], server: "ali" }]);
 });
 
-test("折叠被移除的顶层 dns.fakeip 块进 fakeip server,丢弃无对应的旧地址", () => {
+test("折叠旧 fakeip 配置，rcode 服务器迁移后不再保留旧服务器", () => {
   const dns: any = {
     servers: [
       { tag: "dns-local", address: "223.5.5.5" },
@@ -116,7 +116,7 @@ test("折叠被移除的顶层 dns.fakeip 块进 fakeip server,丢弃无对应�
   assert.deepEqual(dns.servers, [
     { type: "udp", tag: "dns-local", server: "223.5.5.5" },
     { type: "fakeip", tag: "fakeip", inet4_range: "198.18.0.0/15", inet6_range: "2001:2::/48" },
-    // rcode:// has no 1.14 server equivalent and is dropped.
+    // rcode 的响应语义由规则迁移，此处只检查服务器列表。
   ]);
 });
 

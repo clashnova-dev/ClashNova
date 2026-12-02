@@ -13,7 +13,7 @@ export interface ConnectionApi {
   /** 设置连接模式；在线系统代理/TUN 交接由后端保护，config 保留当前节点选择。 */
   setMode(mode: ConnectionMode, config?: string): Promise<void>;
   /** 在运行中的核心上热切换出口节点（Clash 选择器），保持连接不中断。 */
-  selectNode(tag: string): Promise<void>;
+  selectNode(tag: string, selector?: string): Promise<void>;
   /** 订阅连接状态推送。关键事件，逐条送达、不节流。 */
   onState(cb: (snapshot: Snapshot) => void): Promise<Unlisten>;
   /** 订阅连接进度阶段推送。 */
@@ -27,7 +27,8 @@ export function createConnectionApi(transport: Transport): ConnectionApi {
     disconnect: () => transport.invoke("disconnect"),
     setMode: (mode, config) =>
       transport.invoke("set_connection_mode", config === undefined ? { mode } : { mode, config }),
-    selectNode: tag => transport.invoke("select_node", { tag }),
+    selectNode: (tag, selector) =>
+      transport.invoke("select_node", selector === undefined ? { tag } : { tag, selector }),
     onState: cb => transport.listen("connection://state", cb),
     onProgress: cb => transport.listen("connection://progress", payload => cb(payload.stage)),
   };

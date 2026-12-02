@@ -33,6 +33,7 @@ type compatGroupOptions struct {
 	Lazy           bool               `json:"lazy,omitempty"`
 	DisableUDP     bool               `json:"disable_udp,omitempty"`
 	ExpectedStatus string             `json:"expected_status,omitempty"`
+	Tolerance      uint16             `json:"tolerance,omitempty"`
 }
 
 type stickyEntry struct {
@@ -41,21 +42,23 @@ type stickyEntry struct {
 }
 type compatGroup struct {
 	outbound.Adapter
-	ctx     context.Context
-	manager adapter.OutboundManager
-	options compatGroupOptions
-	members []adapter.Outbound
-	mu      sync.Mutex
-	failed  map[string]bool
-	sticky  map[string]stickyEntry
-	next    uint64
-	lastUse time.Time
-	cancel  context.CancelFunc
-	done    chan struct{}
+	ctx      context.Context
+	manager  adapter.OutboundManager
+	options  compatGroupOptions
+	members  []adapter.Outbound
+	mu       sync.Mutex
+	failed   map[string]bool
+	delays   map[string]time.Duration
+	selected map[string]string
+	sticky   map[string]stickyEntry
+	next     uint64
+	lastUse  time.Time
+	cancel   context.CancelFunc
+	done     chan struct{}
 }
 
 func registerCompatGroups(registry *outbound.Registry) {
-	for _, kind := range []string{"clash-fallback", "clash-load-balance"} {
+	for _, kind := range []string{"clash-fallback", "clash-load-balance", "clash-url-test"} {
 		outbound.Register[compatGroupOptions](registry, kind, func(ctx context.Context, _ adapter.Router, _ log.ContextLogger, tag string, options compatGroupOptions) (adapter.Outbound, error) {
 			return newCompatGroup(ctx, kind, tag, options)
 		})
@@ -103,7 +106,7 @@ func newCompatGroup(ctx context.Context, kind, tag string, options compatGroupOp
 	if options.DisableUDP {
 		networks = networks[:1]
 	}
-	return &compatGroup{Adapter: outbound.NewAdapter(kind, tag, networks, options.Outbounds), ctx: ctx, manager: service.FromContext[adapter.OutboundManager](ctx), options: options, failed: map[string]bool{}, sticky: map[string]stickyEntry{}}, nil
+	return &compatGroup{Adapter: outbound.NewAdapter(kind, tag, networks, options.Outbounds), ctx: ctx, manager: service.FromContext[adapter.OutboundManager](ctx), options: options, failed: map[string]bool{}, delays: map[string]time.Duration{}, selected: map[string]string{}, sticky: map[string]stickyEntry{}}, nil
 }
 
 func (g *compatGroup) Start(stage adapter.StartStage, scope *adapter.Scope) error {
@@ -174,6 +177,30 @@ func (g *compatGroup) candidates(ctx context.Context, network string, destinatio
 		return healthy
 	}
 	index := 0
+	if g.Type() == "clash-url-test" {
+		// 按实测延迟选择；0 容差不替换为默认值，相同延迟保持原节点。
+		best, current := -1, -1
+		for i, member := range healthy {
+			if member.Tag() == g.selected[network] {
+				current = i
+			}
+			if delay, ok := g.delays[member.Tag()]; ok && (best < 0 || delay < g.delays[healthy[best].Tag()]) {
+				best = i
+			}
+		}
+		if best >= 0 {
+			index = best
+			if current >= 0 {
+				if delay, ok := g.delays[healthy[current].Tag()]; ok && delay <= g.delays[healthy[best].Tag()]+time.Duration(g.options.Tolerance)*time.Millisecond {
+					index = current
+				}
+			}
+		} else if current >= 0 {
+			index = current
+		}
+		g.selected[network] = healthy[index].Tag()
+		return append(append([]adapter.Outbound{healthy[index]}, healthy[:index]...), healthy[index+1:]...)
+	}
 	key := destination.AddrString()
 	if destination.IsFqdn() {
 		if domain, err := publicsuffix.EffectiveTLDPlusOne(strings.ToLower(destination.Fqdn)); err == nil {
@@ -322,6 +349,7 @@ func (g *compatGroup) checkHealth(ctx context.Context) {
 			if err != nil {
 				return
 			}
+			started := time.Now()
 			res, err := client.Do(req)
 			ok := false
 			if err == nil {
@@ -329,7 +357,14 @@ func (g *compatGroup) checkHealth(ctx context.Context) {
 				res.Body.Close()
 			}
 			if ctx.Err() == nil {
-				g.mark(member.Tag(), !ok)
+				g.mu.Lock()
+				g.failed[member.Tag()] = !ok
+				if ok {
+					g.delays[member.Tag()] = time.Since(started)
+				} else {
+					delete(g.delays, member.Tag())
+				}
+				g.mu.Unlock()
 			}
 		}(member)
 	}

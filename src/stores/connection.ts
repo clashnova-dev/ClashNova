@@ -8,7 +8,13 @@ import { createBridge } from "../bridge";
 import { type Snapshot, type ExternalProfile, type ChainGroup } from "../types";
 import { notifications, loadNotificationPreference, prepareNotifications, dismissNotice } from "../lib/notifications";
 import { ensureTunService, refreshTunService, tunServiceBusy } from "../lib/tun-service";
-import { AUTOMATIC_NODE_ID, activeChain, configureSelection, outboundTag } from "../lib/automatic-selection";
+import {
+  AUTOMATIC_NODE_ID,
+  activeChain,
+  configureSelection,
+  outboundTag,
+  selectionPlan,
+} from "../lib/automatic-selection";
 import { preferencesKey } from "../lib/preferences";
 import { PREFS_MIGRATED_KEY } from "../constants/storage";
 import { loadExternalSubscriptions, loadActiveSubscription } from "../lib/subscriptions-store";
@@ -29,7 +35,7 @@ import { defaultNetworkSecurity, parseNetworkSecurity } from "../lib/network-sec
 import { liveAppPolicyRules, parseAppPolicies, type AppPolicy } from "../lib/app-policies";
 import { parseProfileConfig, parseSingBoxProfile } from "../lib/profiles";
 import { msg } from "../i18n";
-import { builtinRouteRules } from "../lib/routing-rules";
+import { builtinRouteRules, usesBuiltinRouting } from "../lib/routing-rules";
 import { mergeProfileRuleSets } from "../lib/profile-routing";
 import { ruleSetConfig } from "../lib/rule-sets";
 import { isNative, currentPlatform } from "../lib/platform";
@@ -179,12 +185,12 @@ export const useConnectionStore = defineStore(
     const chainGroupsByProfile = ref<Record<string, ChainGroup[]>>({});
     const profileCacheKey = () =>
       profileKind.value === "external" ? activeExternalId.value : `airport:${baseUrl.value}:${email.value}`;
-    function cachedNode(candidates: typeof nodes.value) {
+    function cachedNode(candidates: typeof nodes.value, fallback = true) {
       const cached = selectedNodes.value[profileCacheKey()];
       if (cached === AUTOMATIC_NODE_ID && candidates.some(node => node.agentOnline)) return AUTOMATIC_NODE_ID;
       return (
         candidates.find(node => node.id === cached && node.agentOnline)?.id ||
-        candidates.find(node => node.agentOnline)?.id ||
+        (fallback ? candidates.find(node => node.agentOnline)?.id : "") ||
         ""
       );
     }
@@ -320,8 +326,8 @@ export const useConnectionStore = defineStore(
       const external = profileKind.value === "external";
       if (chain.value.length && activeChain(chain.value, selectedNode.value).length === 0) chain.value = [];
       const chainExit = applyChain(cfg, external);
-      configureSelection(cfg, chainExit ?? selectedNode.value, nodes.value, external);
       cfg.route ??= {};
+      const builtinRouting = usesBuiltinRouting(external, cfg.route);
       // 直连仍由 sing-box 接管流量，只把默认出口改为 direct，不关闭系统代理或 TUN。
       if (routeMode.value === "direct") cfg.route.final = "direct";
       else if (routeMode.value === "global" || !external || !cfg.route.final) cfg.route.final = "select";
@@ -332,10 +338,13 @@ export const useConnectionStore = defineStore(
       cfg.route.rules =
         routeMode.value === "rule"
           ? [
-              ...mergeProfileRuleSets(cfg.route, builtinRouteRules(true, ruleToggles), ruleSetConfig(ruleToggles).defs),
+              ...(builtinRouting
+                ? mergeProfileRuleSets(cfg.route, builtinRouteRules(true, ruleToggles), ruleSetConfig(ruleToggles).defs)
+                : []),
               ...(profileKind.value === "external" && Array.isArray(cfg.route.rules) ? cfg.route.rules : []),
             ]
           : [];
+      configureSelection(cfg, chainExit ?? selectedNode.value, nodes.value, external);
       // Process-level policy: inject per-app process rules at the very front, taking priority over the default and China-direct rules.
       cfg.route.rules = [...liveAppPolicyRules(appPolicies.value), ...cfg.route.rules];
       cfg.inbounds = [
@@ -399,7 +408,10 @@ export const useConnectionStore = defineStore(
       if (!connected.value || selectedNode.value === AUTOMATIC_NODE_ID || chainActive.value) return false;
       const client = await bridge();
       const external = profileKind.value === "external";
-      await client.connection.selectNode(outboundTag(selectedNode.value, external));
+      const config = JSON.parse(buildProfileConfig());
+      for (const change of selectionPlan(config, outboundTag(selectedNode.value, external), external)) {
+        await client.connection.selectNode(change.tag, change.selector);
+      }
       // Mirror the choice to the on-disk config so a core restart (crash recovery) keeps this node.
       // Fire-and-forget: the live switch already took effect, so this must not block the UI.
       void client.profile.save(buildProfileConfig()).catch(() => {});

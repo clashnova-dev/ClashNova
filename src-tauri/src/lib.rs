@@ -1,6 +1,7 @@
 mod app_icons;
 mod app_policies;
 mod conversion;
+mod subscription_validation;
 mod subscription_sources;
 mod provider_cache;
 mod external_url;
@@ -562,6 +563,16 @@ fn download_subscription(
     headers: reqwest::header::HeaderMap,
     provider: bool,
 ) -> Result<SubscriptionDownload, String> {
+    let (bytes, userinfo) = download_subscription_bytes(url, headers, provider)?;
+    let raw = String::from_utf8(bytes).map_err(|_| "native.subscriptionNotUtf8".to_string())?;
+    Ok(SubscriptionDownload { raw, userinfo })
+}
+
+fn download_subscription_bytes(
+    url: String,
+    headers: reqwest::header::HeaderMap,
+    provider: bool,
+) -> Result<(Vec<u8>, Option<String>), String> {
     let parsed = if provider {
         subscription_url::validate_provider(&url)?
     } else {
@@ -588,15 +599,9 @@ fn download_subscription(
         }))
         .build()
         .map_err(|err| err.to_string())?;
-    let user_agent = if provider
-        || parsed
-            .query_pairs()
-            .any(|(key, value)| key == "clash" && value == "1")
-    {
-        "clash.meta"
-    } else {
-        "Airport/0.1.0 sing-box"
-    };
+    // 通用机场链接按 UA 协商格式；默认请求完整 Clash 配置，避免丢失策略与规则。
+    // 显式格式参数仍原样传给服务端，sing-box / URI 内容由统一导入器识别。
+    let user_agent = "clash.meta";
     let mut response = client
         .get(parsed)
         .header("User-Agent", user_agent)
@@ -647,8 +652,7 @@ fn download_subscription(
     if bytes.len() > 2 * 1024 * 1024 {
         return Err("error.subscriptionTooLarge".into());
     }
-    let raw = String::from_utf8(bytes).map_err(|_| "native.subscriptionNotUtf8".to_string())?;
-    Ok(SubscriptionDownload { raw, userinfo })
+    Ok((bytes, userinfo))
 }
 
 #[tauri::command]
@@ -658,6 +662,9 @@ async fn fetch_provider(
     headers: std::collections::BTreeMap<String, String>,
     max_age: u64,
     force: bool,
+    format: Option<String>,
+    behavior: Option<String>,
+    size_limit: Option<u64>,
 ) -> Result<String, String> {
     let dir = app
         .path()
@@ -665,9 +672,33 @@ async fn fetch_provider(
         .map_err(|e| e.to_string())?
         .join("subscription-providers");
     blocking(move || {
-        provider_cache::fetch(&dir, &url, &headers, max_age, force, |headers| {
-            download_subscription(url.clone(), headers, true).map(|result| result.raw)
-        })
+        let bytes = provider_cache::fetch_bytes(&dir, &url, &headers, max_age, force, |headers| {
+            download_subscription_bytes(url.clone(), headers, true).map(|result| result.0)
+        })?;
+        if size_limit.is_some_and(|limit| limit > 0 && bytes.len() as u64 > limit) {
+            return Err("error.subscriptionTooLarge".into());
+        }
+        if format.as_deref() != Some("mrs") {
+            return String::from_utf8(bytes).map_err(|_| "native.subscriptionNotUtf8".into());
+        }
+        if !matches!(behavior.as_deref(), Some("domain" | "ipcidr")) {
+            return Err("native.subscriptionConvertFailed".into());
+        }
+        // MRS 是压缩二进制，缓存保留原始字节；解码在有超时和输出上限的子进程完成。
+        let mut input = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
+        std::io::Write::write_all(&mut input, &bytes).map_err(|e| e.to_string())?;
+        let mut command = Command::new(resolve_sidecar("airport-core")?);
+        hide_console(&mut command)
+            .arg("decode-mrs")
+            .arg("-c")
+            .arg(input.path());
+        let output = conversion::output(&mut command, Duration::from_secs(15), 16 * 1024 * 1024)?;
+        let value: serde_json::Value =
+            serde_json::from_slice(&output).map_err(|_| "native.converterOutputInvalid")?;
+        if value["behavior"].as_str() != behavior.as_deref() {
+            return Err("native.subscriptionConvertFailed".into());
+        }
+        String::from_utf8(output).map_err(|_| "native.converterOutputInvalid".into())
     })
     .await
 }
@@ -696,6 +727,11 @@ fn resolve_sidecar(name: &str) -> Result<PathBuf, String> {
 
 fn resolve_converter() -> Result<PathBuf, String> {
     resolve_sidecar("sing-box-sub")
+}
+
+#[tauri::command]
+async fn validate_subscription(config: String) -> Result<(), String> {
+    blocking(move || subscription_validation::validate(&resolve_binary()?, &config)).await
 }
 
 #[tauri::command]
@@ -1054,7 +1090,12 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
         }
         Err(err) => {
             core.apply(ConnEvent::Fail)?;
-            core.message = msg("native.coreSpawnFailed", &[("error", text(err))]);
+            // 服务副本过旧不是 sing-box 丢失，直接显示可操作的修复提示。
+            core.message = if err == "native.tunServiceOutdated" {
+                err
+            } else {
+                msg("native.coreSpawnFailed", &[("error", text(err))])
+            };
             core.push_log(core.message.clone());
             Err(core.message.clone())
         }
@@ -1627,6 +1668,7 @@ pub fn run() {
             fetch_subscription_details,
             fetch_provider,
             convert_subscription,
+            validate_subscription,
             load_subscriptions,
             save_subscriptions,
             save_profile,

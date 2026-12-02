@@ -25,20 +25,95 @@ export function activeChain(chain: readonly string[], selected: string): string[
   if (selected && selected !== chain[chain.length - 1]) return [];
   return [...chain];
 }
-/** Use the core's URLTest group, so selection continues while the window is hidden. */
-export function configureSelection(config: any, selected: string, candidates: Candidate[], external: boolean) {
-  const selector = config.outbounds?.find((item: any) => item.type === "selector" && item.tag === "select");
-  if (!selector || !Array.isArray(selector.outbounds)) throw new Error("subscriptions.selectedNodeMissing");
-  if (selected !== AUTOMATIC_NODE_ID) {
-    const tag = outboundTag(selected, external);
-    if (!selector.outbounds.includes(tag)) throw new Error("subscriptions.selectedNodeMissing");
-    selector.default = tag;
-    return;
+export type SelectorChange = { selector: string; tag: string };
+
+/** 主出口来自首个无条件路由或 final；独立的按域名分流组不跟随主出口变化。 */
+export function primarySelector(config: any, external = true): any {
+  const outbounds = config.outbounds ?? [];
+  const terminal =
+    external &&
+    config.route?.rules?.find(
+      (rule: any) =>
+        rule &&
+        typeof rule.outbound === "string" &&
+        (!rule.action || rule.action === "route") &&
+        Object.keys(rule).every(key => ["action", "outbound"].includes(key))
+    );
+  const target = external ? (terminal?.outbound ?? config.route?.final ?? "select") : "select";
+  return (
+    outbounds.find((item: any) => item.type === "selector" && item.tag === target) ??
+    outbounds.find((item: any) => item.type === "selector" && item.tag === "select")
+  );
+}
+
+// 只沿手动选择器查找成员，不改写 fallback/url-test/load-balance 的自动策略。
+export function selectionPlan(config: any, selected: string, external = true): SelectorChange[] {
+  const root = primarySelector(config, external);
+  const byTag = new Map<string, any>((config.outbounds ?? []).map((item: any) => [item.tag, item]));
+  function visit(group: any, seen: Set<string>): SelectorChange[] | null {
+    if (group?.type !== "selector" || !Array.isArray(group.outbounds) || seen.has(group.tag)) return null;
+    const visited = new Set([...seen, group.tag]);
+    if (group.outbounds.includes(selected)) return [{ selector: group.tag, tag: selected }];
+    for (const tag of group.outbounds) {
+      const path = visit(byTag.get(tag), visited);
+      if (path) return [...path, { selector: group.tag, tag }];
+    }
+    return null;
   }
+  const plan = visit(root, new Set());
+  if (!plan) throw new Error("subscriptions.selectedNodeMissing");
+  return plan;
+}
+
+export function preferredNode(config: any, cached: string, candidates: Candidate[]): string {
+  if (cached === AUTOMATIC_NODE_ID) return cached;
+  try {
+    selectionPlan(config, cached);
+    return cached;
+  } catch {
+    /* 旧订阅缓存可能已不在该组。 */
+  }
+  const byTag = new Map<string, any>((config.outbounds ?? []).map((item: any) => [item.tag, item]));
+  let current = primarySelector(config),
+    seen = new Set<string>();
+  while (current?.type === "selector" && !seen.has(current.tag)) {
+    seen.add(current.tag);
+    const tag = current.default ?? current.outbounds?.[0];
+    if (candidates.some(node => node.id === tag)) return tag;
+    current = byTag.get(tag);
+  }
+  return (
+    candidates.find(node => {
+      try {
+        selectionPlan(config, node.id);
+        return true;
+      } catch {
+        return false;
+      }
+    })?.id ?? cached
+  );
+}
+
+/** 构建配置和在线热切换使用同一选择路径，避免界面节点与真实出口不一致。 */
+export function configureSelection(config: any, selected: string, candidates: Candidate[], external: boolean) {
+  if (selected !== AUTOMATIC_NODE_ID) {
+    const plan = selectionPlan(config, outboundTag(selected, external), external);
+    for (const change of plan) config.outbounds.find((item: any) => item.tag === change.selector).default = change.tag;
+    return plan;
+  }
+  const selector = primarySelector(config, external);
+  if (!selector) throw new Error("subscriptions.selectedNodeMissing");
   const tags = candidates
     .filter(node => node.agentOnline)
     .map(node => outboundTag(node.id, external))
-    .filter(tag => selector.outbounds.includes(tag));
+    .filter(tag => {
+      try {
+        selectionPlan(config, tag, external);
+        return true;
+      } catch {
+        return false;
+      }
+    });
   if (!tags.length) throw new Error("nodes.noneAvailable");
   if (config.outbounds.some((item: any) => item.tag === AUTOMATIC_OUTBOUND_TAG))
     throw new Error("error.subscriptionTagAuto");
@@ -54,4 +129,5 @@ export function configureSelection(config: any, selected: string, candidates: Ca
   });
   selector.outbounds = [AUTOMATIC_OUTBOUND_TAG, ...selector.outbounds];
   selector.default = AUTOMATIC_OUTBOUND_TAG;
+  return [{ selector: selector.tag, tag: AUTOMATIC_OUTBOUND_TAG }];
 }

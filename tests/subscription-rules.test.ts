@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { clashResolveRule } from "../src/lib/clash-rules.ts";
 import { normalizeSubscription } from "../src/lib/subscription-normalize.ts";
 import { openRuleEntries, saveRuleEntries } from "../src/lib/route-rules.ts";
 import { mergeProfileRuleSets } from "../src/lib/profile-routing.ts";
@@ -71,7 +72,7 @@ rules:
 `;
   const result = JSON.parse(await normalizeSubscription(source, converter));
   assert.deepEqual(result.route.rules[0], { domain: ["example.com"], action: "reject" });
-  assert.deepEqual(result.route.rules[1], { action: "resolve" });
+  assert.deepEqual(result.route.rules[1], clashResolveRule());
   assert.equal(result.route.rules[2].rule_set[0], "clashnova-import-geoip-cn");
   assert.deepEqual(result.route.rules[3], { outbound: "Proxy" });
   assert.deepEqual(result.outbounds.find((item: any) => item.tag === "Proxy").outbounds, ["N1", "direct"]);
@@ -93,10 +94,10 @@ rules:
   const result = JSON.parse(await normalizeSubscription(source, converter));
   const block = result.outbounds.find((item: any) => item.type === "block");
   assert.equal(block.tag, "clashnova-reject");
-  assert.deepEqual(
-    result.outbounds.find((item: any) => item.tag === "AdBlock").outbounds,
-    ["clashnova-reject", "direct"]
-  );
+  assert.deepEqual(result.outbounds.find((item: any) => item.tag === "AdBlock").outbounds, [
+    "clashnova-reject",
+    "direct",
+  ]);
   const drop = result.outbounds.find((item: any) => item.tag === "Drop");
   assert.deepEqual(drop.outbounds, ["clashnova-reject", "N1"]);
   assert.equal(drop.default, "clashnova-reject");
@@ -143,7 +144,7 @@ test("SSR 候选项不阻止混合订阅导入，保留嵌套策略与全部规�
     { domain_suffix: ["example.test"], outbound: "🔰国外流量" },
     { ip_cidr: ["192.168.0.0/16"], outbound: "direct" },
     { ip_cidr: ["fc00::/7"], outbound: "direct" },
-    { action: "resolve" },
+    clashResolveRule(),
   ]);
   assert.deepEqual(result.route.rules[5], { outbound: "⚓其他流量" });
 });
@@ -182,7 +183,7 @@ test("no-resolve 只接受合法 IP 规则；需要 DNS 时只按原顺序插入
   ];
   const result = JSON.parse(await normalizeSubscription(JSON.stringify({ proxies: [], rules }), converter));
   assert.deepEqual(result.route.rules[0], { ip_is_private: true, outbound: "direct" });
-  assert.deepEqual(result.route.rules[1], { action: "resolve" });
+  assert.deepEqual(result.route.rules[1], clashResolveRule());
   assert.equal(result.route.rules.filter((r: any) => r.action === "resolve").length, 1);
 });
 
@@ -268,12 +269,12 @@ test("自动收集节点只筛选新增候选，默认选择和 URL-test 参数�
   assert.deepEqual(
     result.outbounds.find((o: any) => o.tag === "Auto"),
     {
-      type: "urltest",
+      type: "clash-url-test",
       tag: "Auto",
       outbounds: ["N1", "HK-1"],
       url: "https://example.test/test",
       interval: "3600s",
-      idle_timeout: "3600s",
+      lazy: true,
       tolerance: 80,
     }
   );
@@ -304,7 +305,7 @@ test("循环引用、无效探测周期与无法等价转换的策略参数被�
       { name: "B", type: "select", proxies: ["A", "N1"] },
     ],
     [{ name: "A", type: "url-test", proxies: ["N1"], interval: -1 }],
-    [{ name: "A", type: "url-test", proxies: ["N1"], tolerance: 0 }],
+    [{ name: "A", type: "url-test", proxies: ["N1"], tolerance: -1 }],
     [{ name: "A", type: "select", proxies: ["N1"], "disable-udp": true }],
     [{ name: "A", type: "load-balance", proxies: ["N1"], strategy: "invalid" }],
   ])
@@ -318,5 +319,66 @@ test("只有 providers 的完整配置也必须校验规则，不能回退为只
   await assert.rejects(
     normalizeSubscription(JSON.stringify({ "proxy-providers": {}, rules: ["RULE-SET,remote,N1"] }), converter),
     /subscriptionRuleUnsupported/
+  );
+});
+
+test("AND/OR/NOT 嵌套规则保留逻辑、动作和 no-resolve", async () => {
+  const source = {
+    proxies: [],
+    rules: [
+      "AND,((DOMAIN-SUFFIX,example.test),(OR,((DST-PORT,443),(NOT,((NETWORK,udp)))))),N1",
+      "AND,((IP-CIDR,10.0.0.0/8),(NETWORK,tcp)),REJECT,no-resolve",
+    ],
+  };
+  const result = JSON.parse(await normalizeSubscription(JSON.stringify(source), converter));
+  assert.deepEqual(result.route.rules[0], {
+    type: "logical",
+    mode: "and",
+    rules: [
+      { domain_suffix: ["example.test"] },
+      {
+        type: "logical",
+        mode: "or",
+        rules: [{ port: [443] }, { type: "logical", mode: "and", rules: [{ network: ["udp"] }], invert: true }],
+      },
+    ],
+    outbound: "N1",
+  });
+  assert.equal(result.route.rules[1].action, "reject");
+  assert.equal(result.route.rules.length, 2);
+  for (const invalid of [
+    "AND,((NETWORK,tcp)(DST-PORT,80)),N1",
+    "OR,((NETWORK,tcp),),N1",
+    "NOT,((NETWORK,tcp),(DST-PORT,80)),N1",
+    "AND,((UNKNOWN,value)),N1",
+  ])
+    await assert.rejects(
+      normalizeSubscription(JSON.stringify({ proxies: [], rules: [invalid] }), converter),
+      /subscriptionRuleUnsupported/
+    );
+});
+
+test("无策略组的订阅也不能静默丢掉转换失败的节点", async () => {
+  await assert.rejects(
+    normalizeSubscription(
+      JSON.stringify({
+        proxies: [
+          { name: "N1", type: "socks5" },
+          { name: "Broken", type: "unknown" },
+        ],
+      }),
+      converter
+    ),
+    /unconverted proxy/
+  );
+});
+
+test("组合 IP 规则不能以提前 DNS 解析改变短路语义", async () => {
+  await assert.rejects(
+    normalizeSubscription(
+      JSON.stringify({ proxies: [], rules: ["AND,((DOMAIN,example.test),(IP-CIDR,10.0.0.0/8)),N1"] }),
+      converter
+    ),
+    /require explicit no-resolve/
   );
 });

@@ -486,6 +486,7 @@ pub fn safe_config(mut config: Value) -> Result<Value> {
                     | "dns"
                     | "selector"
                     | "urltest"
+                    | "clash-url-test"
                     | "clash-fallback"
                     | "clash-load-balance"
                     | "shadowsocks"
@@ -496,6 +497,7 @@ pub fn safe_config(mut config: Value) -> Result<Value> {
                     | "hysteria2"
                     | "tuic"
                     | "socks"
+                    | "socks-tls"
                     | "http"
                     | "anytls"
             )
@@ -625,6 +627,7 @@ mod tests {
     fn accepts_compat_groups_in_privileged_tun_config() {
         let mut c = config();
         c["outbounds"].as_array_mut().unwrap().extend([
+            serde_json::json!({"type":"clash-url-test","tag":"auto","outbounds":["direct"],"tolerance":0}),
             serde_json::json!({"type":"clash-fallback","tag":"fb","outbounds":["direct"],"interval":"300s"}),
             serde_json::json!({"type":"clash-load-balance","tag":"lb","outbounds":["fb","direct"],"strategy":"round-robin"}),
         ]);

@@ -156,3 +156,25 @@ func TestCoreAcceptsCompatGroups(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestURLTestHonorsZeroToleranceAndRetainsHealthySelection(t *testing.T) {
+	g, _, _ := groupFixture(t, "clash-url-test", "")
+	g.delays["a"], g.delays["b"] = 100*time.Millisecond, 110*time.Millisecond
+	pick := func() string { return g.candidates(context.Background(), "tcp", M.Socksaddr{})[0].Tag() }
+	if pick() != "a" {
+		t.Fatal("must select faster node")
+	}
+	g.delays["b"] = 99 * time.Millisecond
+	if pick() != "b" {
+		t.Fatal("zero tolerance must switch for a 1ms improvement")
+	}
+	g.options.Tolerance = 50
+	g.delays["a"] = 80 * time.Millisecond
+	if pick() != "b" {
+		t.Fatal("must retain selected node within tolerance")
+	}
+	g.mark("b", true)
+	if pick() != "a" {
+		t.Fatal("failed selection must not be retained")
+	}
+}

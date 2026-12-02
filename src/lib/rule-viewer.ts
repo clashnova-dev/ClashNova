@@ -51,6 +51,11 @@ export function ruleGroups(rules: unknown, final: string, appCount: number, buil
       const { inbound: _marker, ...fields } = rule;
       rule = { ...fields, process_path_regex: expressions };
     }
+    // 保留匹配顺序，但把内核兼容标记显示为解析步骤而非入站条件。
+    if (rule.action === "resolve" && rule.inbound?.length === 1 && rule.inbound[0] === "clashnova-clash-resolve") {
+      const { inbound: _marker, ...fields } = rule;
+      rule = fields;
+    }
     const source: RuleSource =
       index < appCount ? "application" : index < appCount + builtinCount ? "builtin" : "subscription";
     const target =

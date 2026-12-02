@@ -56,10 +56,15 @@ fn shipped_digests() -> Option<&'static (String, String)> {
 /// as in some development setups) counts as up to date: a false alarm would ask for an
 /// administrator password for nothing.
 fn outdated(response: &Response) -> bool {
-    shipped_digests().is_some_and(|(core, helper)| {
-        response.core_sha256.as_deref() != Some(core.as_str())
-            || response.helper_sha256.as_deref() != Some(helper.as_str())
-    })
+    shipped_digests().is_some_and(|(core, helper)| !same_binaries(response, core, helper))
+}
+fn same_binaries(response: &Response, core: &str, helper: &str) -> bool {
+    response.core_sha256.as_deref() == Some(core)
+        && response.helper_sha256.as_deref() == Some(helper)
+}
+// 冷启动也必须检查特权副本，不能等旧服务拒绝新协议后才报告「内核无法启动」。
+fn require_current(response: &Response) -> Result<()> {
+    if outdated(response) { Err("native.tunServiceOutdated".into()) } else { Ok(()) }
 }
 fn status(path: &Path) -> ServiceStatus {
     match credentials(path).and_then(|c| c.call(Action::Status)) {
@@ -271,6 +276,7 @@ impl ServiceProcess {
         logs: Arc<Mutex<Vec<String>>>,
     ) -> Result<Self> {
         let credentials = credentials(path)?;
+        require_current(&credentials.call(Action::Status)?)?;
         let session = airport_tun_service::random_id()?;
         let mut process = Self {
             logs,
@@ -425,9 +431,7 @@ impl ServiceProcess {
 pub fn protect_switch(path: &Path) -> Result<()> {
     let credentials = credentials(path)?;
     let response = credentials.call(Action::Status)?;
-    if outdated(&response) {
-        return Err("native.tunServiceOutdated".into());
-    }
+    require_current(&response)?;
     let response = credentials.call(Action::ProtectSwitch)?;
     if !response.blocking {
         return Err("native.tunServiceOperationIncomplete".into());
@@ -514,6 +518,18 @@ impl Drop for ServiceProcess {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicBool, Ordering};
+    #[test]
+    fn service_compatibility_requires_both_binary_digests() {
+        let mut response: Response = serde_json::from_value(serde_json::json!({
+            "id":"fixture", "protocol":3, "running":false, "session":null,
+            "error":null, "core_sha256":"new-core", "helper_sha256":"new-helper"
+        })).unwrap();
+        assert!(same_binaries(&response, "new-core", "new-helper"));
+        assert!(!same_binaries(&response, "old-core", "new-helper"));
+        assert!(!same_binaries(&response, "new-core", "old-helper"));
+        response.helper_sha256 = None;
+        assert!(!same_binaries(&response, "new-core", "new-helper"));
+    }
     #[test]
     fn installer_quotes_paths() {
         assert_eq!(shell_quote("a'b $(whoami)").unwrap(), "'a'\\''b $(whoami)'");

@@ -4,7 +4,7 @@ import { ruleSetConfig, type RuleSetToggles } from "./rule-sets.ts";
 const NO_RULE_SETS: RuleSetToggles = { chinaGeosite: false, adBlock: false };
 
 /**
- * Built-in routing precedes provider rules; application policies precede both.
+ * Built-in routing supplements profiles without their own routing; application policies always come first.
  * Ad blocking (reject) comes first; then private-network direct; China-direct uses the geosite:cn+geoip:cn rule sets (when chinaGeosite is on) or
  * falls back to the built-in China domain-suffix list. The corresponding rule_set definitions are injected into route.rule_set separately by ruleSetConfig(...).defs.
  */
@@ -18,4 +18,12 @@ export function builtinRouteRules(enabled: boolean, toggles: RuleSetToggles = NO
     { ip_is_private: true, outbound: "direct" },
     ...(china.length ? china : [{ domain_suffix: [...CHINA_DOMAINS], outbound: "direct" }]),
   ];
+}
+
+// 自带路由的外部订阅拥有完整分流意图，客户端不能在前面插入国内直连。
+export function usesBuiltinRouting(external: boolean, route: Record<string, any> | undefined): boolean {
+  return (
+    !external ||
+    !((Array.isArray(route?.rules) && route.rules.length) || (typeof route?.final === "string" && route.final))
+  );
 }

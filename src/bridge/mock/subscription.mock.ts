@@ -5,7 +5,8 @@ import { type MockHandlers } from "./state";
 
 export function subscriptionMock(): MockHandlers {
   return {
-    fetch_provider: async ({ url, headers }) => {
+    fetch_provider: async ({ url, headers, format }) => {
+      if (format === "mrs") throw unsupported("error.conversionDesktopOnly");
       const response = await fetch(url, { headers });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.text();
@@ -21,6 +22,9 @@ export function subscriptionMock(): MockHandlers {
       return { raw: await response.text(), userinfo: response.headers.get("subscription-userinfo") };
     },
     convert_subscription: () => {
+      throw unsupported("error.conversionDesktopOnly");
+    },
+    validate_subscription: () => {
       throw unsupported("error.conversionDesktopOnly");
     },
     load_subscriptions: () => "[]",

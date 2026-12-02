@@ -289,7 +289,7 @@ pub async fn get_auto_selection(
 /// chains, route mode) — those cannot be expressed by the selector's default alone. `tag`
 /// must already be a member of the "select" selector group built into the running config.
 #[tauri::command]
-pub async fn select_node(state: State<'_, Arc<Mutex<Core>>>, tag: String) -> Result<(), String> {
+pub async fn select_node(state: State<'_, Arc<Mutex<Core>>>, tag: String, selector: Option<String>) -> Result<(), String> {
     let (endpoint, _) = current(state.inner())?;
     let Some(endpoint) = endpoint else {
         return Err("native.nodeSwitchNotConnected".into());
@@ -297,8 +297,12 @@ pub async fn select_node(state: State<'_, Arc<Mutex<Core>>>, tag: String) -> Res
     let client = auto_selection_client()?;
     // reqwest has no "json" feature here, so serialize the body ourselves (serde_json escapes the tag).
     let body = serde_json::json!({ "name": tag }).to_string();
+    // 策略名作为单个 URL 路径段编码，中文、斜线和空格不能改变 API 路径。
+    let selector = selector.as_deref().unwrap_or("select");
+    let mut path = reqwest::Url::parse("http://localhost/proxies/").map_err(|_| "native.nodeSwitchFailed")?;
+    path.path_segments_mut().map_err(|_| "native.nodeSwitchFailed")?.pop_if_empty().push(selector);
     endpoint
-        .request(client, reqwest::Method::PUT, "/proxies/select")
+        .request(client, reqwest::Method::PUT, path.path())
         .header(reqwest::header::CONTENT_TYPE, "application/json")
         .body(body)
         .send()

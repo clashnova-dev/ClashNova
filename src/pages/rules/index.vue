@@ -10,7 +10,7 @@
   import { connectionSearch, type SearchOptions } from "../../lib/connection-search";
   import { liveAppPolicyRules } from "../../lib/app-policies";
   import { ruleGroups, rulePage, type RuleSource, type RuleRow } from "../../lib/rule-viewer";
-  import { builtinRouteRules } from "../../lib/routing-rules";
+  import { builtinRouteRules, usesBuiltinRouting } from "../../lib/routing-rules";
   const {
     t,
     tx,
@@ -54,15 +54,17 @@
     { deep: true }
   );
   const data = computed(() => {
-    if (!rawProfile.value) return { groups: [], error: "" };
+    if (!rawProfile.value) return { groups: [], error: "", builtinRouting: false };
     try {
       const config = JSON.parse(buildProfileConfig());
+      const builtinRouting = usesBuiltinRouting(profileKind.value === "external", JSON.parse(rawProfile.value).route);
       return {
+        builtinRouting,
         groups: ruleGroups(
           config.route?.rules,
           config.route?.final,
           liveAppPolicyRules(appPolicies.value).length,
-          builtinRouteRules(routeMode.value === "rule", {
+          builtinRouteRules(routeMode.value === "rule" && builtinRouting, {
             chinaGeosite: chinaGeosite.value,
             adBlock: adBlock.value,
           }).length
@@ -70,7 +72,7 @@
         error: "",
       };
     } catch (error) {
-      return { groups: [], error: String(error) };
+      return { groups: [], error: String(error), builtinRouting: false };
     }
   });
   const sourceNames = computed(() => ({
@@ -144,7 +146,7 @@
           <Pencil :size="15" />{{ t("rules.edit") }}
         </BaseButton>
       </div>
-      <div v-if="rawProfile && routeMode === 'rule'" class="rules-options">
+      <div v-if="data.builtinRouting && routeMode === 'rule'" class="rules-options">
         <label class="rules-option"
           ><ToggleSwitch
             :model-value="chinaGeosite"

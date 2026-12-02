@@ -28,8 +28,16 @@ type Outbound = {
 // SingBoxDnsServer parser (airport-mobile .../config/dns_server.dart) to keep both ends identical.
 const DNS_DEFAULT_PORTS: Record<string, number> = { udp: 53, tcp: 53, tls: 853, quic: 853, https: 443, h3: 443 };
 const DNS_SCHEME_TYPES: Record<string, string> = {
-  udp: "udp", tcp: "tcp", tls: "tls", dot: "tls", quic: "quic", doq: "quic",
-  https: "https", doh: "https", h3: "h3", http3: "h3",
+  udp: "udp",
+  tcp: "tcp",
+  tls: "tls",
+  dot: "tls",
+  quic: "quic",
+  doq: "quic",
+  https: "https",
+  doh: "https",
+  h3: "h3",
+  http3: "h3",
 };
 // Fake-IP ranges when the removed top-level dns.fakeip block named none; matches tun.rs.
 const DNS_FAKEIP_V4 = "198.18.0.0/15";
@@ -61,8 +69,13 @@ function splitDnsHostPort(input: string): { host: string; port?: number } {
 }
 
 function remoteDnsServer(
-  type: string, tag: string | undefined, host: string, port: number | undefined,
-  detour: string | undefined, domainResolver: string | undefined, path: string,
+  type: string,
+  tag: string | undefined,
+  host: string,
+  port: number | undefined,
+  detour: string | undefined,
+  domainResolver: string | undefined,
+  path: string
 ): Record<string, unknown> | null {
   if (!host) return null;
   const isIp = isIpLiteral(host);
@@ -79,14 +92,18 @@ function remoteDnsServer(
 }
 
 // Convert one legacy `address` string to a 1.14 server object. Returns null for forms with no
-// server equivalent (rcode://, plain http://, fakeip — handled by the caller or dropped).
+// server equivalent (rcode:// and fakeip are handled by the caller; unsupported forms are rejected).
 function legacyDnsAddressToServer(
-  address: string, tag: string | undefined, detour: string | undefined, domainResolver: string | undefined,
+  address: string,
+  tag: string | undefined,
+  detour: string | undefined,
+  domainResolver: string | undefined
 ): Record<string, unknown> | null {
   const input = address.trim();
   if (!input) return null;
   const lower = input.toLowerCase();
-  if (lower === "local" || lower === "system" || lower === "local://") return { type: "local", ...(tag ? { tag } : {}) };
+  if (lower === "local" || lower === "system" || lower === "local://")
+    return { type: "local", ...(tag ? { tag } : {}) };
   const schemeEnd = input.indexOf("://");
   if (schemeEnd < 0) {
     const { host, port } = splitDnsHostPort(input);
@@ -96,10 +113,14 @@ function legacyDnsAddressToServer(
   let rest = input.slice(schemeEnd + 3);
   if (scheme === "dhcp") {
     const iface = rest.replace(/\//g, "").trim();
-    return { type: "dhcp", ...(tag ? { tag } : {}), ...(iface && iface.toLowerCase() !== "auto" ? { interface: iface } : {}) };
+    return {
+      type: "dhcp",
+      ...(tag ? { tag } : {}),
+      ...(iface && iface.toLowerCase() !== "auto" ? { interface: iface } : {}),
+    };
   }
   const type = DNS_SCHEME_TYPES[scheme];
-  if (!type) return null; // rcode:// / http:// / unknown: no 1.14 server equivalent.
+  if (!type) return null; // 调用方处理 rcode/fakeip，其他未实现的地址拒绝导入。
   const hash = rest.indexOf("#");
   if (hash >= 0) rest = rest.slice(0, hash);
   let path = "";
@@ -108,7 +129,10 @@ function legacyDnsAddressToServer(
   let cut = -1;
   if (slash >= 0 && (question < 0 || slash < question)) cut = slash;
   else if (question >= 0) cut = question;
-  if (cut >= 0) { path = rest.slice(cut); rest = rest.slice(0, cut); }
+  if (cut >= 0) {
+    path = rest.slice(cut);
+    rest = rest.slice(0, cut);
+  }
   const at = rest.lastIndexOf("@");
   if (at >= 0) rest = rest.slice(at + 1);
   const { host, port } = splitDnsHostPort(rest);
@@ -122,28 +146,65 @@ function legacyDnsAddressToServer(
 // servers and configs without a legacy trace are left untouched.
 export function normalizeLegacyDns(dns: unknown): void {
   if (!dns || typeof dns !== "object") return;
-  const block = dns as { servers?: unknown; fakeip?: { inet4_range?: string; inet6_range?: string } };
+  const block = dns as Record<string, any>;
   const servers = Array.isArray(block.servers) ? (block.servers as Record<string, unknown>[]) : null;
   const fakeip = block.fakeip && typeof block.fakeip === "object" ? block.fakeip : null;
-  const hasLegacy = !!servers && servers.some(s => s && typeof s === "object" && typeof s.address === "string" && s.type == null);
+  const hasLegacy =
+    !!servers && servers.some(s => s && typeof s === "object" && typeof s.address === "string" && s.type == null);
   if (!hasLegacy && !fakeip) return;
   const v4 = fakeip?.inet4_range ?? DNS_FAKEIP_V4;
   const v6 = fakeip?.inet6_range ?? DNS_FAKEIP_V6;
   if (servers) {
+    // 旧 rcode 服务器是本地响应，迁移为 predefined 动作，不能删除后回落到普通 DNS。
+    const rcodes = new Map<string, string>();
+    const aliases: Record<string, string> = {
+      success: "NOERROR",
+      format_error: "FORMERR",
+      server_failure: "SERVFAIL",
+      name_error: "NXDOMAIN",
+      not_implemented: "NOTIMP",
+      refused: "REFUSED",
+    };
+    for (const [index, server] of servers.entries()) {
+      if (server?.type == null && typeof server?.address === "string" && /^rcode:\/\//i.test(server.address.trim())) {
+        const code = aliases[server.address.trim().slice(8).toLowerCase()];
+        if (!code) throw new Error("error.subscriptionNotSingBox");
+        rcodes.set(typeof server.tag === "string" && server.tag ? server.tag : String(index), code);
+      }
+    }
+    if (rcodes.size) {
+      block.rules = (block.rules ?? []).map((rule: Record<string, any>) => {
+        if (!rcodes.has(rule.server)) return rule;
+        if (rule.action && rule.action !== "route") throw new Error("error.subscriptionNotSingBox");
+        const { server, ...rest } = rule;
+        return { ...rest, action: "predefined", rcode: rcodes.get(server) };
+      });
+      const fallback = block.final || servers[0]?.tag || "0";
+      if (rcodes.has(fallback)) {
+        block.rules.push({ action: "predefined", rcode: rcodes.get(fallback) });
+        delete block.final;
+      }
+    }
     const out: Record<string, unknown>[] = [];
     for (const server of servers) {
       if (!server || typeof server !== "object") continue;
-      if (typeof server.type === "string") { out.push(server); continue; } // already 1.14.
+      if (typeof server.type === "string") {
+        out.push(server);
+        continue;
+      } // already 1.14.
       const address = typeof server.address === "string" ? server.address.trim() : "";
+      if (/^rcode:\/\//i.test(address)) continue;
       const tag = typeof server.tag === "string" && server.tag ? server.tag : undefined;
       if (address.toLowerCase() === "fakeip") {
         out.push({ type: "fakeip", ...(tag ? { tag } : {}), inet4_range: v4, inet6_range: v6 });
         continue;
       }
       const detour = typeof server.detour === "string" && server.detour ? server.detour : undefined;
-      const domainResolver = typeof server.address_resolver === "string" && server.address_resolver ? server.address_resolver : undefined;
+      const domainResolver =
+        typeof server.address_resolver === "string" && server.address_resolver ? server.address_resolver : undefined;
       const converted = legacyDnsAddressToServer(address, tag, detour, domainResolver);
-      if (converted) out.push(converted); // Unconvertible legacy forms are dropped, not passed through.
+      if (!converted) throw new Error("error.subscriptionNotSingBox");
+      out.push(converted);
     }
     block.servers = out;
   }
@@ -238,10 +299,8 @@ export function parseSingBoxProfile(raw: string): {
   if (!tags.has("direct")) outbounds.push({ type: "direct", tag: "direct" });
   const selector = outbounds.find(item => item.tag === "select" && item.type === "selector");
   if (tags.has("select") && !selector) throw new Error("error.subscriptionTagSelect");
-  if (selector) {
-    selector.outbounds = nodes.map(node => node.id);
-    selector.default = nodes[0].id;
-  } else {
+  // 订阅自己的选择器必须保留成员与默认值，不能拿全部节点覆盖它。
+  if (!selector) {
     outbounds.push({
       type: "selector",
       tag: "select",

@@ -32,7 +32,7 @@ import (
 	"github.com/sagernet/sing/service"
 )
 
-const usage = "usage: airport-core run -c <config> | check -c <config> | version"
+const usage = "usage: airport-core run -c <config> | check -c <config> | decode-mrs -c <file> | version"
 
 func main() {
 	if err := execute(os.Args[1:], os.Stdout); err != nil {
@@ -46,6 +46,12 @@ func execute(args []string, stdout io.Writer) error {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "decode-mrs":
+		path, err := configPath(args[0], args[1:])
+		if err != nil {
+			return err
+		}
+		return decodeMrsFile(path, stdout)
 	case "run", "check":
 		path, err := configPath(args[0], args[1:])
 		if err != nil {
@@ -93,6 +99,7 @@ func buildTags() string {
 func create(path string) (*box.Box, context.CancelFunc, error) {
 	registry := include.OutboundRegistry()
 	registerCompatGroups(registry)
+	registerSocksTLS(registry)
 	ctx := box.Context(service.ContextWith(context.Background(), deprecated.NewStderrManager(log.StdLogger())), include.InboundRegistry(), registry, include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
 	content, err := os.ReadFile(path)
 	if err != nil {
@@ -116,6 +123,11 @@ func create(path string) (*box.Box, context.CancelFunc, error) {
 	if err != nil {
 		cancel()
 		return nil, nil, fmt.Errorf("create service: %w", err)
+	}
+	if err = installClashResolve(ctx, instance.Router(), options.Route); err != nil {
+		cancel()
+		_ = instance.Close()
+		return nil, nil, err
 	}
 	isolateRuleCache(ctx)
 	return instance, cancel, nil

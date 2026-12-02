@@ -11,7 +11,7 @@ import { notifications } from "../lib/notifications";
 import { parseSingBoxProfile } from "../lib/profiles";
 import { openSettingsStore } from "../lib/settings-store";
 import { saveActiveSubscription } from "../lib/subscriptions-store";
-import { AUTOMATIC_NODE_ID } from "../lib/automatic-selection";
+import { AUTOMATIC_NODE_ID, preferredNode } from "../lib/automatic-selection";
 import { parseDeepLink, redeemedSubscription } from "../lib/deep-link";
 import { useCoreStore } from "./core";
 import { useI18nStore } from "./i18n";
@@ -67,7 +67,7 @@ export const useSubscriptionsStore = defineStore(
 
     async function normalizeExternalRaw(raw: string, force = true): Promise<string> {
       const { bridge } = useConnectionStore();
-      return normalizeSubscription(
+      const normalized = await normalizeSubscription(
         raw,
         async text => (await bridge()).subscription.convert(text),
         names => {
@@ -77,8 +77,19 @@ export const useSubscriptionsStore = defineStore(
           void notifications.show({ body: useI18nStore().tx(notice), kind: "info", native: false });
         },
         async request =>
-          (await bridge()).subscription.fetchProvider(request.url, request.headers, request.interval, force)
+          (await bridge()).subscription.fetchProvider(
+            request.url,
+            request.headers,
+            request.interval,
+            force,
+            request.format,
+            request.behavior,
+            request.sizeLimit
+          )
       );
+      // 所有导入、刷新和源文件编辑共用此入口；内核验证通过前不写副本、不切断旧连接。
+      await (await bridge()).subscription.validate(normalized);
+      return normalized;
     }
 
     let providerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -159,7 +170,7 @@ export const useSubscriptionsStore = defineStore(
       subUrl.value = profile.url;
       activeSub.value = null;
       nodes.value = parsed.nodes;
-      selectedNode.value = cachedNode(parsed.nodes);
+      selectedNode.value = preferredNode(parsed.config, cachedNode(parsed.nodes, false), parsed.nodes);
       chain.value = cachedChain(parsed.nodes);
       chainGroups.value = cachedChainGroups();
       latencies.value = {};
@@ -293,14 +304,25 @@ export const useSubscriptionsStore = defineStore(
     }
 
     async function addExternal() {
+      const { t } = useI18nStore();
       const connection = useConnectionStore();
       const { bridge } = connection;
       const core = useCoreStore();
       const { busy, connected } = storeToRefs(core);
       const { tab } = storeToRefs(useUiStore());
       if (busy.value) return;
-      const name = newProfileName.value.trim();
-      const url = newProfileUrl.value.trim();
+      let name = newProfileName.value.trim();
+      let url = newProfileUrl.value.trim();
+      // 粘贴的一键导入链接与系统唤起共用解析器；仅保存解出的订阅地址。
+      if (!selectedFile.value && /^(clash|clashmeta):/i.test(url)) {
+        const link = parseDeepLink(url);
+        if (link?.kind !== "importUrl") {
+          profileError.value = "deepLink.rejected";
+          return;
+        }
+        url = link.url;
+        name ||= link.name || t("deepLink.importedName");
+      }
       if (!name || (!url && !selectedFile.value)) {
         profileError.value = "subscriptions.formIncomplete";
         return;

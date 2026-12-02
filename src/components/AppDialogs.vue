@@ -41,7 +41,7 @@
           }}<input
             :disabled="busy"
             type="file"
-            accept=".json,.yaml,.yml,.txt,application/json,text/yaml,text/plain"
+            accept=".json,.yaml,.yml,.txt,.conf,.ini,.list,application/json,text/yaml,text/plain"
             @change="chooseFile" /></label
         ><BaseButton v-if="selectedFile" variant="link" @click="selectedFile = null">
           {{ t("app.useAUrlInstead") }}

@@ -46,6 +46,7 @@ fn main() {
             "fetch_subscription_details",
             "fetch_provider",
             "convert_subscription",
+            "validate_subscription",
             "load_subscriptions",
             "save_subscriptions",
             "save_profile",

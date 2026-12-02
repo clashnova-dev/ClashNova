@@ -224,3 +224,58 @@ test("非法健康检查参数在保存前拒绝", async () => {
     );
   }
 });
+
+test("URI/Base64 provider 在原规则中展开，名称前缀和 detour 引用同步更新", async () => {
+  const source = {
+    "proxy-providers": {
+      remote: { type: "http", url: "https://example.test/nodes", override: { "additional-prefix": "R-" } },
+    },
+    "proxy-groups": [{ name: "Proxy", type: "select", use: ["remote"] }],
+    rules: ["MATCH,Proxy"],
+  };
+  for (const raw of [
+    "trojan://password@127.0.0.1:443#node",
+    Buffer.from("trojan://password@127.0.0.1:443#node").toString("base64"),
+  ]) {
+    const converted = JSON.stringify({
+      outbounds: [
+        { type: "socks", tag: "node", server: "127.0.0.1", server_port: 1080, detour: "base" },
+        { type: "socks", tag: "base", server: "127.0.0.1", server_port: 1081 },
+      ],
+    });
+    const result = JSON.parse(
+      await normalizeSubscription(
+        JSON.stringify(source),
+        async input => {
+          assert.equal(input, raw);
+          return converted;
+        },
+        undefined,
+        async () => raw
+      )
+    );
+    assert.equal(result.outbounds.find((o: any) => o.tag === "R-node").detour, "R-base");
+    assert.deepEqual(result.outbounds.find((o: any) => o.tag === "Proxy").outbounds, ["R-node", "R-base"]);
+    assert.deepEqual(result.route.rules, [{ outbound: "Proxy" }]);
+  }
+});
+test("MRS 请求保留行为与压缩大小限制，解码结果按域名语义展开", async () => {
+  const source = {
+    proxies: [node("n")],
+    "rule-providers": {
+      remote: { type: "http", url: "https://example.test/a.mrs", format: "mrs", behavior: "domain", "size-limit": 10 },
+    },
+    rules: ["RULE-SET,remote,n", "MATCH,DIRECT"],
+  };
+  const result = JSON.parse(
+    await normalizeSubscription(JSON.stringify(source), converter, undefined, async request => {
+      assert.equal(request.format, "mrs");
+      assert.equal(request.behavior, "domain");
+      assert.equal(request.sizeLimit, 10);
+      return JSON.stringify({ behavior: "domain", payload: ["example.test", ".example.test", "*.other.test"] });
+    })
+  );
+  assert.deepEqual(result.route.rules[0], { domain: ["example.test"], outbound: "n" });
+  assert.deepEqual(result.route.rules[1], { domain_suffix: [".example.test"], outbound: "n" });
+  assert.equal(result.route.rules[2].domain_regex[0], "(?i)^.*\\.other\\.test$");
+});
