@@ -9,7 +9,7 @@ import { request } from "node:http";
 import { once } from "node:events";
 import { spawn, execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
+import { access, mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 const node = (tag: string) => ({
@@ -114,6 +114,16 @@ const triple =
 const core = process.env.CLASHNOVA_TEST_CORE ?? resolve(`src-tauri/binaries/airport-core-${triple}`);
 const converter = process.env.CLASHNOVA_TEST_CONVERTER ?? resolve(`src-tauri/binaries/sing-box-sub-${triple}`);
 const exec = promisify(execFile);
+async function sidecarsReady(t: { skip: (message?: string) => void }, ...paths: string[]) {
+  try {
+    for (const path of paths) await access(path);
+  } catch (error) {
+    if (process.env.CLASHNOVA_TEST_CORE || process.env.CLASHNOVA_TEST_CONVERTER) throw error;
+    t.skip("先执行 prepare:sidecars");
+    return false;
+  }
+  return true;
+}
 async function port() {
   const s = createServer();
   s.listen(0, "127.0.0.1");
@@ -176,6 +186,7 @@ async function visit(port: number, host = "127.0.0.1") {
 }
 
 test("真实内核：Clash 主策略组冷启动和 API 热切换都使用 B，独立 Media 仍用 A", { timeout: 15000 }, async t => {
+  if (!(await sidecarsReady(t, core, converter))) return;
   const dir = await mkdtemp(join(tmpdir(), "clashnova-selection-regression-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const hits: Record<string, number> = { A: 0, B: 0 };
@@ -241,6 +252,7 @@ test("真实内核：Clash 主策略组冷启动和 API 热切换都使用 B，�
 });
 
 test("真实内核：旧 rcode DNS 拦截不会向普通解析器发出任何请求", { timeout: 10000 }, async t => {
+  if (!(await sidecarsReady(t, core))) return;
   const dir = await mkdtemp(join(tmpdir(), "clashnova-rcode-regression-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const dns = createSocket("udp4");
