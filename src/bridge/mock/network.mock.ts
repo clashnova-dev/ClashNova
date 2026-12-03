@@ -10,6 +10,9 @@ export function networkMock(state: MockState, deps: MockDeps): MockHandlers {
       state.network = settings;
       return settings;
     },
+    flush_dns_cache: () => {
+      throw new Error("secnet.repairDesktopOnly");
+    },
     proxy_diagnostics: () => "settings.proxyCheckDesktopOnly",
     inspect_proxy_port: () => null,
     release_proxy_port: () => {},

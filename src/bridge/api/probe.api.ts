@@ -1,3 +1,4 @@
+import type { ServiceResult } from "../../lib/quality-services";
 // 测速领域 API：延迟探测、批量测速会话、下行/上行测速，及测速进度事件（高频，已节流）。
 
 import { listenThrottled, type Transport, type Unlisten } from "../transport/transport";
@@ -13,6 +14,8 @@ export interface ProbeApi {
   begin(config: string, tags: string[]): Promise<string>;
   /** 测量指定出口标签的延迟。 */
   delay(session: string, tag: string): Promise<ProbeDelay>;
+  /** 通过指定节点的隔离入站检测服务，不经过当前系统代理。 */
+  unlock(session: string, tag: string, services: string[]): Promise<{ items: ServiceResult[]; cancelled: boolean }>;
   /** 下行测速。 */
   speed(session: string, tag: string): Promise<SpeedSample>;
   /** 上行测速。 */
@@ -29,6 +32,7 @@ export function createProbeApi(transport: Transport): ProbeApi {
   return {
     node: (host, port) => transport.invoke("probe_node", { host, port }),
     begin: (config, tags) => transport.invoke("begin_probe", { config, tags }),
+    unlock: (session, tag, services) => transport.invoke("probe_unlock", { session, tag, services }),
     delay: (session, tag) => transport.invoke("probe_delay", { session, tag }),
     speed: (session, tag) => transport.invoke("probe_speed", { session, tag }),
     speedUp: (session, tag) => transport.invoke("probe_speed_up", { session, tag }),

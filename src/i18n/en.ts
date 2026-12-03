@@ -1,6 +1,38 @@
 import type zhCN from "./zh-CN.ts";
 
 const en: Record<keyof typeof zhCN, string> = {
+  "quality.tab": "Network quality",
+  "quality.security": "Network security",
+  "quality.start": "Check network quality",
+  "quality.cancel": "Stop testing",
+  "quality.export": "Export report",
+  "quality.exported": "Report saved (IP masked)",
+  "quality.exportFailed": "Could not export report. Try again.",
+  "quality.overall": "Overall quality",
+  "quality.connection": "Connection quality",
+  "quality.availability": "Service availability",
+  "quality.reputation": "IP reputation",
+  "quality.unassessed": "Not assessed",
+  "quality.unconfirmed": "Unconfirmed",
+  "quality.jitter": "HTTP jitter",
+  "quality.failure": "HTTP failure rate",
+  "quality.withSpeed": "Include download / upload test (uses subscription data)",
+  "quality.method": "Scoring and test scope",
+  "quality.scoreNote":
+    "Connection = 50% latency + 30% request success + 20% jitter. Latency points = max(0, 100 − ms/10); jitter points = max(0, 100 − ms/2). Available services count as 1, partial as 0.5; unknown results are excluded with coverage shown. Overall = 60% connection + 40% services, only after 3 probes and conclusive results for every service. Privacy and IP reputation are excluded; untested items never get full marks.",
+  "quality.ipTitle": "IP information & quality",
+  "quality.ipType": "Residential / hosting",
+  "quality.blacklist": "Blacklist check",
+  "quality.location": "Location",
+  "quality.source": "Source",
+  "quality.details": "View details",
+  "quality.risk": "Risk observed",
+  "quality.observed": "Observations match",
+  "quality.connected": "Connected",
+  "quality.disconnected": "Disconnected",
+  "quality.history": "Current node history",
+  "quality.historyNote": "Last 10 results in this page session; cleared when the profile changes.",
+
   "subscriptions.skippedSsrNodes":
     "sing-box does not support SSR. Excluded {count} nodes from the runtime profile: {names}. The original subscription is kept intact.",
   "error.subscriptionRuleUnsupported":
@@ -67,8 +99,6 @@ const en: Record<keyof typeof zhCN, string> = {
   "rules.pageOf": "Page {page} / {pages}",
 
   "check.webrtcTimeout": "Probe timed out; unconfirmed",
-  "check.reconnectConfirm":
-    "Reapply the current configuration. An active connection will briefly disconnect and reconnect. System DNS and other proxy apps are not reset.",
   "check.proxyScope":
     "System/manual proxy covers proxy-aware apps. System DNS, IPv6 and WebRTC UDP may connect directly. Use TUN and retest for broader routing coverage.",
   "check.tunScope":
@@ -762,6 +792,8 @@ const en: Record<keyof typeof zhCN, string> = {
   "log.proxyPortReclaimed": "Stopped the previous proxy process that was using port {port}.",
   "log.profileSaved": "Subscription configuration saved locally",
   "log.signedOut": "Signed out",
+  "log.proxyEgressUnconfirmed":
+    "Startup connectivity could not be confirmed; the core is ready, continuing connection: {error}",
   "log.coreStarted": "Started {path}",
   "log.disconnectedManually": "Disconnected manually",
   "log.coreExited": "Core exited: {status}",
@@ -937,8 +969,6 @@ const en: Record<keyof typeof zhCN, string> = {
   "native.installPathInvalid": "Invalid installation path",
   "native.windowsDirNotFound": "Could not locate the Windows system directory",
   "native.tunNoFinalOutbound": "TUN has no default outbound",
-  "native.tunCoreStartFailed":
-    "The TUN core failed to start. This account may not be allowed to create a virtual network adapter. Check system authorization or switch to system proxy mode.",
   "native.tunCoreNotStarted": "The TUN core did not start",
   "native.tunCoreStopped": "The TUN core has stopped",
   "native.tunStopUnconfirmed":
@@ -1027,13 +1057,24 @@ const en: Record<keyof typeof zhCN, string> = {
   "secnet.repair": "Network repair",
   "secnet.repairHint": "Reset the system proxy in one click when the network breaks after a proxy error or switch",
   "secnet.repairOpen": "Repair",
+  "secnet.repairConfirm":
+    "Run the selected repairs and verify the results. Rebuilding the proxy may briefly interrupt connections; clearing DNS caches may require administrator authorization.",
+  "secnet.actionConnection": "Reapply the current node configuration and rebuild failed connections",
+  "secnet.actionProxy": "Restore proxy settings saved by ClashNova and reapply the current mode",
+  "secnet.actionDns": "Clear system DNS caches and resolve domains again",
+  "secnet.statusPending": "Queued",
+  "secnet.statusUnresolved": "Still abnormal",
+  "secnet.repairStillProblem":
+    "Repair actions completed, but verification still failed. Check DNS servers, the node, or the upstream network.",
+  "native.dnsRepairFailed": "DNS cache clearing did not complete: {error}",
+  "native.dnsRepairTimeout": "DNS cache clearing timed out. Complete system authorization and retry.",
+  "native.dnsRepairUnsupported": "No supported DNS caching service was found on this system.",
   "secnet.repairTitle": "Network repair",
-  "secnet.repairDesc":
-    "One-click repair re-syncs the system proxy and refreshes diagnostics, to fix no-internet after a proxy crash or a mode switch.",
+  "secnet.repairDesc": "Restore proxy settings, rebuild failed connections, clear DNS caches, and verify each result.",
   "secnet.repairRun": "One-click repair",
   "secnet.repairDesktopOnly": "Network repair is available on the desktop app only.",
   "secnet.repairRecheck": "Re-check",
-  "secnet.repairNoIssue": "No issues found. The network is healthy.",
+  "secnet.repairNoIssue": "No repairable proxy issues found.",
   "secnet.itemConnection": "Proxy connection",
   "secnet.itemProxy": "System proxy",
   "secnet.itemDns": "DNS resolution",
@@ -1043,6 +1084,8 @@ const en: Record<keyof typeof zhCN, string> = {
   "secnet.statusProblem": "Problem",
   "secnet.statusFixing": "Fixing…",
   "secnet.statusFixed": "Fixed",
+  "secnet.statusOff": "Not enabled",
+  "secnet.statusUnknown": "Unconfirmed",
   "secnet.statusFailed": "Failed",
   "check.notRun": "Not checked",
   "check.running": "Checking",

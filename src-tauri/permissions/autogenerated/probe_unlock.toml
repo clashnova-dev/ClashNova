@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-probe-unlock"
+description = "Enables the probe_unlock command without any pre-configured scope."
+commands.allow = ["probe_unlock"]
+
+[[permission]]
+identifier = "deny-probe-unlock"
+description = "Denies the probe_unlock command without any pre-configured scope."
+commands.deny = ["probe_unlock"]

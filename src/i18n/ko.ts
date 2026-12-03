@@ -1,6 +1,38 @@
 import type zhCN from "./zh-CN.ts";
 
 const ko: Record<keyof typeof zhCN, string> = {
+  "quality.tab": "네트워크 품질",
+  "quality.security": "네트워크 보안",
+  "quality.start": "네트워크 품질 검사",
+  "quality.cancel": "검사 중지",
+  "quality.export": "보고서 내보내기",
+  "quality.exported": "보고서를 저장했습니다 (IP 숨김)",
+  "quality.exportFailed": "내보내지 못했습니다. 다시 시도하세요.",
+  "quality.overall": "종합 품질",
+  "quality.connection": "연결 품질",
+  "quality.availability": "서비스 가용성",
+  "quality.reputation": "IP 평판",
+  "quality.unassessed": "평가 안 됨",
+  "quality.unconfirmed": "미확인",
+  "quality.jitter": "HTTP 지터",
+  "quality.failure": "HTTP 실패율",
+  "quality.withSpeed": "다운로드 / 업로드 측정 포함 (구독 데이터 사용)",
+  "quality.method": "평가 기준 및 검사 범위",
+  "quality.scoreNote":
+    "연결 점수 = 지연 점수 × 50% + 요청 성공률 × 30% + 지터 점수 × 20%. 지연 점수 = max(0, 100 − ms/10), 지터 점수 = max(0, 100 − ms/2). 사용 가능은 1, 일부 가능은 0.5이며 미확인은 제외하고 확인 수를 표시합니다. 3회 측정과 모든 서비스의 확정 결과가 있을 때만 종합 점수(연결 60% + 서비스 40%)를 제공합니다. 개인정보 보호 및 IP 평판은 제외되며 미검사 항목에 만점을 주지 않습니다.",
+  "quality.ipTitle": "IP 정보 및 품질",
+  "quality.ipType": "주거용 / 호스팅 속성",
+  "quality.blacklist": "블랙리스트 검사",
+  "quality.location": "위치",
+  "quality.source": "데이터 출처",
+  "quality.details": "자세히 보기",
+  "quality.risk": "위험 발견",
+  "quality.observed": "관측 결과 일치",
+  "quality.connected": "연결됨",
+  "quality.disconnected": "연결 안 됨",
+  "quality.history": "현재 노드 검사 기록",
+  "quality.historyNote": "이 페이지 세션의 최근 결과 10개. 설정 변경 시 삭제됩니다.",
+
   "subscriptions.skippedSsrNodes":
     "sing-box는 SSR을 지원하지 않습니다. 실행 설정에서 노드 {count}개를 제외했습니다: {names}. 원본 구독은 그대로 보존됩니다.",
   "error.subscriptionRuleUnsupported":
@@ -66,8 +98,6 @@ const ko: Record<keyof typeof zhCN, string> = {
   "rules.pageOf": "{page} / {pages} 페이지",
 
   "check.webrtcTimeout": "시간 초과 · 확인되지 않음",
-  "check.reconnectConfirm":
-    "현재 설정을 다시 적용합니다. 연결 중이면 잠시 끊고 다시 연결합니다. 시스템 DNS나 다른 프록시 앱은 초기화하지 않습니다.",
   "check.proxyScope":
     "시스템/수동 프록시는 지원 앱만 처리합니다. 시스템 DNS, IPv6, WebRTC UDP는 직접 연결될 수 있습니다. TUN에서 다시 검사하세요.",
   "check.tunScope":
@@ -747,6 +777,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "log.proxyPortReclaimed": "포트 {port}을(를) 사용하던 이전 프록시 프로세스를 종료했습니다.",
   "log.profileSaved": "구독 구성을 로컬에 저장했습니다",
   "log.signedOut": "로그아웃했습니다",
+  "log.proxyEgressUnconfirmed": "시작 연결 확인에 실패했지만 코어가 준비되어 연결을 계속합니다: {error}",
   "log.coreStarted": "{path}을(를) 시작했습니다",
   "log.disconnectedManually": "수동으로 연결을 끊었습니다",
   "log.coreExited": "코어가 종료되었습니다: {status}",
@@ -913,8 +944,6 @@ const ko: Record<keyof typeof zhCN, string> = {
   "native.installPathInvalid": "잘못된 설치 경로입니다",
   "native.windowsDirNotFound": "Windows 시스템 디렉터리를 찾을 수 없습니다",
   "native.tunNoFinalOutbound": "TUN에 기본 아웃바운드가 없습니다",
-  "native.tunCoreStartFailed":
-    "TUN 코어 시작에 실패했습니다. 이 계정은 가상 네트워크 어댑터를 만들 권한이 없을 수 있습니다. 시스템 권한을 확인하거나 시스템 프록시 모드로 전환하세요.",
   "native.tunCoreNotStarted": "TUN 코어가 시작되지 않았습니다",
   "native.tunCoreStopped": "TUN 코어가 중지되었습니다",
   "native.tunStopUnconfirmed":
@@ -998,13 +1027,24 @@ const ko: Record<keyof typeof zhCN, string> = {
   "secnet.repair": "네트워크 복구",
   "secnet.repairHint": "프록시 오류나 전환 후 네트워크가 끊겼을 때 한 번의 클릭으로 시스템 프록시를 재설정합니다",
   "secnet.repairOpen": "복구",
+  "secnet.repairConfirm":
+    "선택한 복구를 실행하고 다시 검사합니다. 연결이 잠시 끊길 수 있으며 DNS 캐시 삭제에 관리자 승인이 필요할 수 있습니다.",
+  "secnet.actionConnection": "현재 노드 설정을 다시 적용하고 실패한 연결 재구성",
+  "secnet.actionProxy": "ClashNova가 저장한 프록시 설정 복원 및 현재 모드 적용",
+  "secnet.actionDns": "시스템 DNS 캐시 삭제 및 도메인 재조회",
+  "secnet.statusPending": "복구 대기",
+  "secnet.statusUnresolved": "이상 지속",
+  "secnet.repairStillProblem":
+    "복구 작업은 완료했지만 재검사에서 여전히 이상이 발견되었습니다. DNS, 노드 또는 상위 네트워크를 확인하세요.",
+  "native.dnsRepairFailed": "DNS 캐시 삭제를 완료하지 못했습니다: {error}",
+  "native.dnsRepairTimeout": "DNS 캐시 삭제 시간이 초과되었습니다. 시스템 승인을 완료하고 다시 시도하세요.",
+  "native.dnsRepairUnsupported": "지원되는 DNS 캐시 서비스가 없습니다.",
   "secnet.repairTitle": "네트워크 복구",
-  "secnet.repairDesc":
-    "원클릭 복구는 시스템 프록시를 다시 동기화하고 네트워크 진단을 새로 고쳐, 프록시가 비정상 종료된 뒤 인터넷이 안 되거나 모드를 전환한 뒤 네트워크가 끊기는 문제를 해결합니다.",
+  "secnet.repairDesc": "프록시 설정 복원, 연결 재구성, DNS 캐시 삭제 후 각 결과를 재검사합니다.",
   "secnet.repairRun": "원클릭 복구",
   "secnet.repairDesktopOnly": "네트워크 복구는 데스크톱 앱에서만 사용할 수 있습니다.",
   "secnet.repairRecheck": "다시 검사",
-  "secnet.repairNoIssue": "문제가 없습니다. 네트워크가 정상입니다.",
+  "secnet.repairNoIssue": "복구 가능한 프록시 문제가 없습니다.",
   "secnet.itemConnection": "프록시 연결",
   "secnet.itemProxy": "시스템 프록시",
   "secnet.itemDns": "DNS 해석",
@@ -1014,6 +1054,8 @@ const ko: Record<keyof typeof zhCN, string> = {
   "secnet.statusProblem": "이상",
   "secnet.statusFixing": "복구 중…",
   "secnet.statusFixed": "복구됨",
+  "secnet.statusOff": "활성화 안 됨",
+  "secnet.statusUnknown": "미확인",
   "secnet.statusFailed": "복구 실패",
   "check.notRun": "검사 안 함",
   "check.running": "검사 중",

@@ -100,7 +100,7 @@ func create(path string) (*box.Box, context.CancelFunc, error) {
 	registry := include.OutboundRegistry()
 	registerCompatGroups(registry)
 	registerSocksTLS(registry)
-	ctx := box.Context(service.ContextWith(context.Background(), deprecated.NewStderrManager(log.StdLogger())), include.InboundRegistry(), registry, include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
+	ctx := box.Context(service.ContextWith(context.Background(), deprecated.Manager(subscriptionDeprecations{fallback: deprecated.NewStderrManager(log.StdLogger())})), include.InboundRegistry(), registry, include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read config: %w", err)
@@ -114,6 +114,10 @@ func create(path string) (*box.Box, context.CancelFunc, error) {
 		options.Log = &option.LogOptions{}
 	}
 	options.Log.DisableColor = true
+	migrateDNSCache(&options)
+	if err = migrateRuleSetHTTPClients(&options); err != nil {
+		return nil, nil, err
+	}
 	ctx, err = prepareAppPolicies(ctx, &options)
 	if err != nil {
 		return nil, nil, err

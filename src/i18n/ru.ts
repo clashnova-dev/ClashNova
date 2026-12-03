@@ -1,6 +1,38 @@
 import type zhCN from "./zh-CN.ts";
 
 const ru: Record<keyof typeof zhCN, string> = {
+  "quality.tab": "Качество сети",
+  "quality.security": "Безопасность сети",
+  "quality.start": "Проверить качество сети",
+  "quality.cancel": "Остановить тест",
+  "quality.export": "Экспорт отчёта",
+  "quality.exported": "Отчёт сохранён (IP скрыт)",
+  "quality.exportFailed": "Не удалось экспортировать. Повторите попытку.",
+  "quality.overall": "Общее качество",
+  "quality.connection": "Качество соединения",
+  "quality.availability": "Доступность сервисов",
+  "quality.reputation": "Репутация IP",
+  "quality.unassessed": "Не оценено",
+  "quality.unconfirmed": "Не подтверждено",
+  "quality.jitter": "Джиттер HTTP",
+  "quality.failure": "Доля ошибок HTTP",
+  "quality.withSpeed": "Проверить загрузку / отдачу (расходует трафик)",
+  "quality.method": "Методика оценки и область проверки",
+  "quality.scoreNote":
+    "Соединение = 50% баллов задержки + 30% успешных запросов + 20% баллов джиттера. Задержка = max(0, 100 − мс/10), джиттер = max(0, 100 − мс/2). Доступность сервиса даёт 1, частичная — 0,5; неопределённые результаты исключаются с указанием охвата. Общая оценка = 60% соединение + 40% сервисы, только после 3 запросов и определённых результатов всех сервисов. Приватность и репутация IP не учитываются; непроверенные пункты не получают максимум.",
+  "quality.ipTitle": "Информация и качество IP",
+  "quality.ipType": "Домашний / хостинговый адрес",
+  "quality.blacklist": "Проверка чёрных списков",
+  "quality.location": "Местоположение",
+  "quality.source": "Источник данных",
+  "quality.details": "Подробнее",
+  "quality.risk": "Обнаружен риск",
+  "quality.observed": "Наблюдения совпадают",
+  "quality.connected": "Подключено",
+  "quality.disconnected": "Не подключено",
+  "quality.history": "История текущего узла",
+  "quality.historyNote": "Последние 10 результатов сеанса страницы; сбрасываются при изменении профиля.",
+
   "subscriptions.skippedSsrNodes":
     "sing-box не поддерживает SSR. Из рабочего профиля исключено узлов: {count} ({names}). Исходная подписка сохранена полностью.",
   "error.subscriptionRuleUnsupported":
@@ -66,8 +98,6 @@ const ru: Record<keyof typeof zhCN, string> = {
   "rules.pageOf": "Страница {page} / {pages}",
 
   "check.webrtcTimeout": "Время проверки истекло; не подтверждено",
-  "check.reconnectConfirm":
-    "Текущая конфигурация будет применена заново с кратким переподключением. Системный DNS и другие прокси-приложения не сбрасываются.",
   "check.proxyScope":
     "Системный/ручной прокси охватывает только совместимые приложения. DNS, IPv6 и WebRTC UDP могут идти напрямую. Для более полного охвата используйте TUN и повторите проверку.",
   "check.tunScope":
@@ -763,6 +793,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "log.proxyPortReclaimed": "Завершён предыдущий процесс прокси, занимавший порт {port}.",
   "log.profileSaved": "Конфигурация подписки сохранена локально",
   "log.signedOut": "Выполнен выход",
+  "log.proxyEgressUnconfirmed": "Связь при запуске не подтверждена; ядро готово, подключение продолжается: {error}",
   "log.coreStarted": "Запущено {path}",
   "log.disconnectedManually": "Отключено вручную",
   "log.coreExited": "Ядро завершило работу: {status}",
@@ -930,8 +961,6 @@ const ru: Record<keyof typeof zhCN, string> = {
   "native.installPathInvalid": "Недопустимый путь установки",
   "native.windowsDirNotFound": "Не удалось найти системный каталог Windows",
   "native.tunNoFinalOutbound": "У TUN нет исходящего по умолчанию",
-  "native.tunCoreStartFailed":
-    "Ядро TUN не запустилось. Возможно, этой учётной записи не разрешено создавать виртуальный сетевой адаптер. Проверьте разрешения системы или переключитесь на режим системного прокси.",
   "native.tunCoreNotStarted": "Ядро TUN не запустилось",
   "native.tunCoreStopped": "Ядро TUN остановлено",
   "native.tunStopUnconfirmed":
@@ -1020,13 +1049,24 @@ const ru: Record<keyof typeof zhCN, string> = {
   "secnet.repairHint":
     "Сбрасывает системный прокси в один клик, когда сеть перестаёт работать после ошибки или смены прокси",
   "secnet.repairOpen": "Восстановить",
+  "secnet.repairConfirm":
+    "Выполнить выбранные исправления и проверить результат. Соединение может прерваться; очистка DNS-кэша может потребовать прав администратора.",
+  "secnet.actionConnection": "Повторно применить настройки узла и восстановить неработающие подключения",
+  "secnet.actionProxy": "Восстановить сохранённые ClashNova настройки прокси и применить текущий режим",
+  "secnet.actionDns": "Очистить системный DNS-кэш и повторить разрешение доменов",
+  "secnet.statusPending": "В очереди",
+  "secnet.statusUnresolved": "Проблема остаётся",
+  "secnet.repairStillProblem":
+    "Исправление выполнено, но проверка снова выявила проблему. Проверьте DNS, узел или внешнюю сеть.",
+  "native.dnsRepairFailed": "Не удалось очистить DNS-кэш: {error}",
+  "native.dnsRepairTimeout": "Истекло время очистки DNS-кэша. Завершите системную авторизацию и повторите попытку.",
+  "native.dnsRepairUnsupported": "Поддерживаемая служба DNS-кэша не найдена.",
   "secnet.repairTitle": "Восстановление сети",
-  "secnet.repairDesc":
-    "Восстановление в один клик заново синхронизирует системный прокси и обновляет сетевую диагностику, чтобы устранить отсутствие интернета после сбоя прокси или смены режима.",
+  "secnet.repairDesc": "Восстановить настройки прокси, подключения и DNS-кэш, затем проверить результаты.",
   "secnet.repairRun": "Восстановить в один клик",
   "secnet.repairDesktopOnly": "Восстановление сети доступно только в настольном приложении.",
   "secnet.repairRecheck": "Проверить снова",
-  "secnet.repairNoIssue": "Проблемы не обнаружены. Сеть работает нормально.",
+  "secnet.repairNoIssue": "Исправляемых проблем прокси не обнаружено.",
   "secnet.itemConnection": "Подключение прокси",
   "secnet.itemProxy": "Системный прокси",
   "secnet.itemDns": "Разрешение DNS",
@@ -1036,6 +1076,8 @@ const ru: Record<keyof typeof zhCN, string> = {
   "secnet.statusProblem": "Проблема",
   "secnet.statusFixing": "Исправление…",
   "secnet.statusFixed": "Исправлено",
+  "secnet.statusOff": "Не включено",
+  "secnet.statusUnknown": "Не подтверждено",
   "secnet.statusFailed": "Не удалось",
   "check.notRun": "Не проверено",
   "check.running": "Проверка",

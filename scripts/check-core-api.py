@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isolated sing-box 1.14 control API smoke test; never changes OS proxy."""
+"""Isolated sing-box control API smoke test; never changes OS proxy."""
 import argparse
 import json
 import os

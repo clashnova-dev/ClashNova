@@ -1,3 +1,4 @@
+import type { ServiceResult } from "../../lib/quality-services";
 // 命令契约：集中声明每个 Tauri command 的「入参键名 + 返回类型」。
 //
 // 这是前端调用 IPC 命令的唯一事实来源：命令名、参数形状、返回类型都在此登记并强类型约束，
@@ -39,6 +40,7 @@ export interface CommandMap {
   load_network_settings: { args: void; result: NetworkSettings };
   save_network_settings: { args: { settings: NetworkSettings }; result: NetworkSettings };
   proxy_diagnostics: { args: void; result: string };
+  flush_dns_cache: { args: void; result: void };
   inspect_proxy_port: { args: void; result: PortConflict | null };
   release_proxy_port: { args: { token: string }; result: void };
   set_application_policy: { args: { app: string; policy: AppPolicy }; result: ApplicationPolicyResult };
@@ -66,6 +68,11 @@ export interface CommandMap {
   // —— probe ——
   probe_node: { args: { host: string; port: number }; result: number };
   begin_probe: { args: { config: string; tags: string[] }; result: string };
+  probe_unlock: {
+    args: { session: string; tag: string; services: string[] };
+    result: { items: ServiceResult[]; cancelled: boolean };
+  };
+  save_quality_report: { args: { png: number[] }; result: boolean };
   probe_delay: { args: { session: string; tag: string }; result: ProbeDelay };
   probe_speed: { args: { session: string; tag: string }; result: SpeedSample };
   probe_speed_up: { args: { session: string; tag: string }; result: SpeedSample };
@@ -130,6 +137,7 @@ export const COMMAND_NAMES = [
   "load_network_settings",
   "save_network_settings",
   "proxy_diagnostics",
+  "flush_dns_cache",
   "inspect_proxy_port",
   "release_proxy_port",
   "set_application_policy",
@@ -143,6 +151,8 @@ export const COMMAND_NAMES = [
   "probe_node",
   "begin_probe",
   "probe_delay",
+  "probe_unlock",
+  "save_quality_report",
   "probe_speed",
   "probe_speed_up",
   "end_probe",

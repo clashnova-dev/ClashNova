@@ -1,6 +1,38 @@
 import type zhCN from "./zh-CN.ts";
 
 const de: Record<keyof typeof zhCN, string> = {
+  "quality.tab": "Netzwerkqualität",
+  "quality.security": "Netzwerksicherheit",
+  "quality.start": "Netzwerkqualität prüfen",
+  "quality.cancel": "Test stoppen",
+  "quality.export": "Bericht exportieren",
+  "quality.exported": "Bericht gespeichert (IP maskiert)",
+  "quality.exportFailed": "Export fehlgeschlagen. Bitte erneut versuchen.",
+  "quality.overall": "Gesamtqualität",
+  "quality.connection": "Verbindungsqualität",
+  "quality.availability": "Dienstverfügbarkeit",
+  "quality.reputation": "IP-Reputation",
+  "quality.unassessed": "Nicht bewertet",
+  "quality.unconfirmed": "Unbestätigt",
+  "quality.jitter": "HTTP-Jitter",
+  "quality.failure": "HTTP-Fehlerrate",
+  "quality.withSpeed": "Download / Upload testen (verbraucht Datenvolumen)",
+  "quality.method": "Bewertung und Testumfang",
+  "quality.scoreNote":
+    "Verbindung = 50% Latenzpunkte + 30% Anfragenerfolg + 20% Jitterpunkte. Latenz = max(0, 100 − ms/10), Jitter = max(0, 100 − ms/2). Verfügbar zählt 1, teilweise 0,5; unbekannte Ergebnisse werden ausgeschlossen und separat gezählt. Gesamt = 60% Verbindung + 40% Dienste, nur nach 3 Proben und eindeutigen Ergebnissen für alle Dienste. Datenschutz und IP-Reputation zählen nicht mit; ungetestete Werte erhalten keine volle Punktzahl.",
+  "quality.ipTitle": "IP-Informationen und Qualität",
+  "quality.ipType": "Privatanschluss / Hosting",
+  "quality.blacklist": "Blacklist-Prüfung",
+  "quality.location": "Standort",
+  "quality.source": "Datenquelle",
+  "quality.details": "Details ansehen",
+  "quality.risk": "Risiko festgestellt",
+  "quality.observed": "Beobachtungen stimmen überein",
+  "quality.connected": "Verbunden",
+  "quality.disconnected": "Nicht verbunden",
+  "quality.history": "Verlauf des aktuellen Knotens",
+  "quality.historyNote": "Letzte 10 Ergebnisse dieser Seitensitzung; bei Profiländerungen gelöscht.",
+
   "subscriptions.skippedSsrNodes":
     "sing-box unterstützt SSR nicht. {count} Knoten wurden aus dem Laufzeitprofil ausgeschlossen: {names}. Das Originalabonnement bleibt vollständig erhalten.",
   "error.subscriptionRuleUnsupported":
@@ -69,8 +101,6 @@ const de: Record<keyof typeof zhCN, string> = {
   "rules.pageOf": "Seite {page} / {pages}",
 
   "check.webrtcTimeout": "Zeitüberschreitung; ungeprüft",
-  "check.reconnectConfirm":
-    "Die aktuelle Konfiguration wird erneut angewendet. Eine aktive Verbindung wird kurz getrennt. System-DNS und andere Proxy-Apps bleiben unverändert.",
   "check.proxyScope":
     "System-/manueller Proxy erfasst nur unterstützte Apps. DNS, IPv6 und WebRTC-UDP können direkt verbinden. Für umfassenderes Routing TUN verwenden und erneut prüfen.",
   "check.tunScope":
@@ -782,6 +812,8 @@ const de: Record<keyof typeof zhCN, string> = {
   "log.proxyPortReclaimed": "Den vorherigen Proxy-Prozess auf Port {port} beendet.",
   "log.profileSaved": "Abonnementkonfiguration lokal gespeichert",
   "log.signedOut": "Abgemeldet",
+  "log.proxyEgressUnconfirmed":
+    "Startverbindung nicht bestätigt; der Kern ist bereit, Verbindung wird fortgesetzt: {error}",
   "log.coreStarted": "{path} gestartet",
   "log.disconnectedManually": "Manuell getrennt",
   "log.coreExited": "Kern beendet: {status}",
@@ -955,8 +987,6 @@ const de: Record<keyof typeof zhCN, string> = {
   "native.installPathInvalid": "Ungültiger Installationspfad",
   "native.windowsDirNotFound": "Das Windows-Systemverzeichnis konnte nicht gefunden werden",
   "native.tunNoFinalOutbound": "TUN hat keinen Standard-Outbound",
-  "native.tunCoreStartFailed":
-    "Der TUN-Kern konnte nicht gestartet werden. Dieses Konto darf möglicherweise keinen virtuellen Netzwerkadapter erstellen. Prüfe die Systemautorisierung oder wechsle in den Systemproxy-Modus.",
   "native.tunCoreNotStarted": "Der TUN-Kern wurde nicht gestartet",
   "native.tunCoreStopped": "Der TUN-Kern wurde gestoppt",
   "native.tunStopUnconfirmed":
@@ -1046,13 +1076,26 @@ const de: Record<keyof typeof zhCN, string> = {
   "secnet.repairHint":
     "Setzt den Systemproxy mit einem Klick zurück, wenn das Netzwerk nach einem Proxy-Fehler oder -Wechsel nicht mehr funktioniert",
   "secnet.repairOpen": "Reparieren",
+  "secnet.repairConfirm":
+    "Ausgewählte Reparaturen ausführen und prüfen. Verbindungen können kurz unterbrochen werden; das Leeren des DNS-Caches kann Administratorrechte erfordern.",
+  "secnet.actionConnection": "Aktuelle Knotenkonfiguration anwenden und fehlerhafte Verbindungen neu aufbauen",
+  "secnet.actionProxy": "Von ClashNova gesicherte Proxy-Einstellungen wiederherstellen und aktuellen Modus anwenden",
+  "secnet.actionDns": "System-DNS-Cache leeren und Domains erneut auflösen",
+  "secnet.statusPending": "Wartend",
+  "secnet.statusUnresolved": "Weiterhin gestört",
+  "secnet.repairStillProblem":
+    "Reparatur ausgeführt, Prüfung weiterhin fehlgeschlagen. DNS, Knoten oder vorgelagertes Netzwerk prüfen.",
+  "native.dnsRepairFailed": "DNS-Cache konnte nicht geleert werden: {error}",
+  "native.dnsRepairTimeout":
+    "Zeitüberschreitung beim Leeren des DNS-Caches. Systemautorisierung abschließen und erneut versuchen.",
+  "native.dnsRepairUnsupported": "Kein unterstützter DNS-Cache-Dienst gefunden.",
   "secnet.repairTitle": "Netzwerkreparatur",
   "secnet.repairDesc":
-    "Die Ein-Klick-Reparatur synchronisiert den Systemproxy neu und aktualisiert die Netzwerkdiagnose, um fehlenden Internetzugang nach einem Proxy-Absturz oder Moduswechsel zu beheben.",
+    "Proxy-Einstellungen wiederherstellen, Verbindungen neu aufbauen, DNS-Cache leeren und Ergebnisse prüfen.",
   "secnet.repairRun": "Ein-Klick-Reparatur",
   "secnet.repairDesktopOnly": "Die Netzwerkreparatur ist nur in der Desktop-App verfügbar.",
   "secnet.repairRecheck": "Erneut prüfen",
-  "secnet.repairNoIssue": "Keine Probleme gefunden. Das Netzwerk ist in Ordnung.",
+  "secnet.repairNoIssue": "Keine behebbaren Proxy-Probleme gefunden.",
   "secnet.itemConnection": "Proxy-Verbindung",
   "secnet.itemProxy": "Systemproxy",
   "secnet.itemDns": "DNS-Auflösung",
@@ -1062,6 +1105,8 @@ const de: Record<keyof typeof zhCN, string> = {
   "secnet.statusProblem": "Problem",
   "secnet.statusFixing": "Wird behoben…",
   "secnet.statusFixed": "Behoben",
+  "secnet.statusOff": "Nicht aktiviert",
+  "secnet.statusUnknown": "Unbestätigt",
   "secnet.statusFailed": "Fehlgeschlagen",
   "check.notRun": "Nicht geprüft",
   "check.running": "Prüfung läuft",

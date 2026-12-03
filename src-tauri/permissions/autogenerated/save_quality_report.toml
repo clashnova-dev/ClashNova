@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-save-quality-report"
+description = "Enables the save_quality_report command without any pre-configured scope."
+commands.allow = ["save_quality_report"]
+
+[[permission]]
+identifier = "deny-save-quality-report"
+description = "Denies the save_quality_report command without any pre-configured scope."
+commands.deny = ["save_quality_report"]

@@ -16,6 +16,8 @@ airport-core version
 
 普通代理和测速由 Tauri 进程直接启动它，TUN 模式由特权服务把它安装到服务目录后启动。
 
+当前内核固定为 **sing-box 1.15.0-alpha.16（预发布版）**，与移动端 `native/source.json` 保持一致。
+
 ## 构建
 
 ```sh
@@ -30,6 +32,12 @@ python3 ../scripts/prepare-sidecars.py --test                           # go vet
 - **不要执行 `go mod tidy`**：`go.mod` 和 `go.sum` 只收录上述构建标签在五个目标上实际用到的依赖，`go mod tidy` 会按全部构建标签重新解析，把没有编入的可选功能的依赖也加进来。
 - **编入的能力**：TUN 协议栈、QUIC 类协议（Hysteria、Hysteria2、TUIC）、WireGuard、uTLS、DHCP DNS、本地流量接口。
 - **未编入**：naive 出站（要求按平台附带 Chromium 网络库）、Tailscale、ACME、Cloudflare Tunnel、OpenVPN、OpenConnect、USB/IP。需要时在脚本的 `CORE_TAGS` 里加标签。
+
+## 1.15 DNS 订阅兼容
+
+`independent_cache` 已无实际作用，运行前移除。旧 DNS 规则的 `strategy`、地址过滤和 `rule_set_ip_cidr_accept_empty` 仍交给 1.15 的旧规则执行路径处理，避免删除条件后改变解析结果。桌面端只豁免这三项弃用通知，不设置全局 `ENABLE_DEPRECATED_*`，其他弃用检查照常执行；移动端 libbox 同样保留上游旧规则语义。
+
+这是 **1.15 的兼容策略，不是 1.16 迁移完成**：版本门禁限定在 1.15，升级到移除旧实现的内核时必须重新迁移并验证。新旧 DNS 模式不允许混用的配置仍需遵守上游校验。`dns_compat_test.go` 通过本地 DNS 上游验证 IPv4/IPv6 限制、命中/回退、空响应及逻辑条件。
 
 ## 许可
 

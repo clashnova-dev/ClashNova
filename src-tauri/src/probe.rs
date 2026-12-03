@@ -62,6 +62,31 @@ impl Session {
     }
 }
 
+/// 持有会话引用，检测全程只走对应节点的隔离入站，绝不回退直连。
+pub struct ProbeTarget {
+    session: Arc<Session>,
+    pub port: u16,
+}
+impl ProbeTarget {
+    pub fn cancelled(&self) -> bool {
+        self.session.cancelled.load(Ordering::SeqCst)
+    }
+}
+pub fn target(id: &str, tag: &str) -> Result<ProbeTarget, String> {
+    let session = SESSION
+        .lock()
+        .unwrap()
+        .as_ref()
+        .filter(|s| s.id == id)
+        .cloned()
+        .ok_or("native.probeEnded")?;
+    if session.cancelled.load(Ordering::SeqCst) {
+        return Err("native.probeStopped".into());
+    }
+    let port = *session.ports.get(tag).ok_or("native.probeNodeNotFound")?;
+    Ok(ProbeTarget { session, port })
+}
+
 fn isolated_config(raw: &str, targets: &[(String, u16)]) -> Result<Value, String> {
     if raw.len() > crate::network_settings::MAX_CONFIG_BYTES {
         return Err("native.configTooLarge".into());

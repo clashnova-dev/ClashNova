@@ -2253,6 +2253,12 @@
           "markdownDescription": "Enables the fetch_subscription_details command without any pre-configured scope."
         },
         {
+          "description": "Enables the flush_dns_cache command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-flush-dns-cache",
+          "markdownDescription": "Enables the flush_dns_cache command without any pre-configured scope."
+        },
+        {
           "description": "Enables the get_auto_selection command without any pre-configured scope.",
           "type": "string",
           "const": "allow-get-auto-selection",
@@ -2547,6 +2553,12 @@
           "markdownDescription": "Enables the probe_speed_up command without any pre-configured scope."
         },
         {
+          "description": "Enables the probe_unlock command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-probe-unlock",
+          "markdownDescription": "Enables the probe_unlock command without any pre-configured scope."
+        },
+        {
           "description": "Enables the proxy_diagnostics command without any pre-configured scope.",
           "type": "string",
           "const": "allow-proxy-diagnostics",
@@ -2575,6 +2587,12 @@
           "type": "string",
           "const": "allow-save-profile",
           "markdownDescription": "Enables the save_profile command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the save_quality_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-save-quality-report",
+          "markdownDescription": "Enables the save_quality_report command without any pre-configured scope."
         },
         {
           "description": "Enables the save_shortcuts command without any pre-configured scope.",
@@ -2755,6 +2773,12 @@
           "type": "string",
           "const": "deny-fetch-subscription-details",
           "markdownDescription": "Denies the fetch_subscription_details command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the flush_dns_cache command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-flush-dns-cache",
+          "markdownDescription": "Denies the flush_dns_cache command without any pre-configured scope."
         },
         {
           "description": "Denies the get_auto_selection command without any pre-configured scope.",
@@ -3051,6 +3075,12 @@
           "markdownDescription": "Denies the probe_speed_up command without any pre-configured scope."
         },
         {
+          "description": "Denies the probe_unlock command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-probe-unlock",
+          "markdownDescription": "Denies the probe_unlock command without any pre-configured scope."
+        },
+        {
           "description": "Denies the proxy_diagnostics command without any pre-configured scope.",
           "type": "string",
           "const": "deny-proxy-diagnostics",
@@ -3079,6 +3109,12 @@
           "type": "string",
           "const": "deny-save-profile",
           "markdownDescription": "Denies the save_profile command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the save_quality_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-save-quality-report",
+          "markdownDescription": "Denies the save_quality_report command without any pre-configured scope."
         },
         {
           "description": "Denies the save_shortcuts command without any pre-configured scope.",

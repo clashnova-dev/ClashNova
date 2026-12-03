@@ -355,11 +355,13 @@
   color: var(--success);
 }
 .repair-status.problem,
-.repair-status.failed {
+.repair-status.failed,
+.repair-status.unresolved {
   color: var(--danger);
 }
 .repair-status.checking,
-.repair-status.fixing {
+.repair-status.fixing,
+.repair-status.pending {
   color: var(--muted);
 }
 .repair-fix {
@@ -384,4 +386,9 @@
     max-width: none;
     text-align: left;
   }
+}
+
+.network-sections {
+  align-self: flex-start;
+  margin-bottom: var(--space-8);
 }

@@ -1254,9 +1254,48 @@ pub async fn unlock_check(
     })
 }
 
+/// 批量质量评估复用服务判定器，但不复用当前代理的缓存和取消开关。
+#[tauri::command]
+pub async fn probe_unlock(
+    session: String,
+    tag: String,
+    services: Vec<String>,
+) -> Result<UnlockReport, String> {
+    let target = crate::probe::target(&session, &tag)?;
+    let client = proxied(target.port)?;
+    let ids = known_services(&services);
+    let mut items = Vec::new();
+    for chunk in ids.chunks(CONCURRENCY) {
+        if target.cancelled() {
+            break;
+        }
+        let batch = run_chunk(&client, &tag, chunk).await;
+        if target.cancelled() {
+            break;
+        }
+        items.extend(batch);
+    }
+    Ok(UnlockReport {
+        node_id: tag,
+        cancelled: target.cancelled(),
+        items,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn quality_check_rejects_unknown_session_before_any_network_request() {
+        let result = probe_unlock(
+            "missing-quality-session".into(),
+            "qa".into(),
+            vec!["reddit".into()],
+        )
+        .await;
+        assert!(matches!(result, Err(error) if error == "native.probeEnded"));
+    }
 
     fn page(status: u16, url: &str, body: &str) -> Fetched {
         Fetched {

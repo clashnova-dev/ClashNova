@@ -1,3 +1,4 @@
+import { REPAIR_KEYS, type RepairKey, type RepairReport, type RepairProgress } from "../lib/network-repair";
 import { defineStore, storeToRefs } from "pinia";
 import { ref, computed } from "vue";
 import {
@@ -218,34 +219,75 @@ export const useSettingsStore = defineStore(
       }
     }
 
-    /** Explicit resync, unlike selecting the already-selected mode (which is a no-op). */
-    async function repairNetwork() {
+    /** 逐项执行修复；缓存修复和代理修复互不阻断，结果由页面复检。 */
+    async function repairNetwork(
+      keys: RepairKey[] = REPAIR_KEYS,
+      onProgress?: RepairProgress
+    ): Promise<RepairReport | null> {
       const connection = useConnectionStore();
       const { bridge, applySnapshot, buildProfileConfig, reconcileConnectionError } = connection;
-      const { busy, connected, connectionMode } = storeToRefs(useCoreStore());
+      const { busy, connected, connectionMode, phase } = storeToRefs(useCoreStore());
       const { rawProfile } = storeToRefs(useSubscriptionsStore());
       const { logs } = storeToRefs(useLogsStore());
-      if (busy.value || tunServiceBusy.value) return false;
+      if (busy.value || tunServiceBusy.value) return null;
+      const targets = REPAIR_KEYS.filter(key => keys.includes(key));
+      if (!targets.length) return null;
       busy.value = true;
+      networkError.value = "";
+      const report: RepairReport = [];
       try {
         if (
           !(await confirmation.request({
             title: "secnet.repairTitle",
-            body: "check.reconnectConfirm",
+            body: "secnet.repairConfirm",
+            details: targets.map(
+              key =>
+                (
+                  ({
+                    connection: "secnet.actionConnection",
+                    systemProxy: "secnet.actionProxy",
+                    dns: "secnet.actionDns",
+                  }) as const
+                )[key]
+            ),
           }))
         )
-          return false;
+          return null;
         const client = await bridge();
-        const reconnect = connected.value;
-        applySnapshot(await client.connection.disconnect());
-        await client.connection.setMode(connectionMode.value);
-        if (rawProfile.value) await client.profile.save(buildProfileConfig());
-        if (reconnect) applySnapshot(await client.connection.connect(connectionMode.value));
-        logs.value = await client.log.read();
-        return true;
-      } catch (error) {
-        await reconcileConnectionError(error);
-        return false;
+        // 先清理系统缓存，让后续节点连接使用新的解析结果；不更换用户的 DNS 服务器。
+        if (targets.includes("dns")) {
+          onProgress?.("dns");
+          try {
+            await client.network.flushDnsCache();
+            report.push({ key: "dns" });
+          } catch (error) {
+            report.push({ key: "dns", error: error instanceof Error ? error.message : String(error) });
+          }
+        }
+        const proxyTargets = targets.filter(key => key !== "dns");
+        if (proxyTargets.length) {
+          for (const key of proxyTargets) onProgress?.(key);
+          try {
+            // 已断开的用户不会因一键修复被自动连接；失败连接则按明确修复请求重建。
+            const reconnect = connected.value || (targets.includes("connection") && phase.value === "FAILED");
+            const mode = connectionMode.value;
+            if (reconnect && !rawProfile.value) throw new Error("native.importSubscriptionFirst");
+            const config = rawProfile.value ? buildProfileConfig() : undefined;
+            // disconnect 会恢复 ClashNova 保存的代理备份，并清理自身 TUN / DNS 接管。
+            applySnapshot(await client.connection.disconnect());
+            await client.connection.setMode(mode);
+            if (config) await client.profile.save(config);
+            if (reconnect) applySnapshot(await client.connection.connect(mode));
+            report.push(...proxyTargets.map(key => ({ key })));
+          } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error);
+            report.push(...proxyTargets.map(key => ({ key, error: detail })));
+            await reconcileConnectionError(error);
+          }
+        }
+        networkError.value = report.find(item => item.error)?.error || "";
+        logs.value = await client.log.read().catch(() => logs.value);
+        return report;
       } finally {
         busy.value = false;
       }

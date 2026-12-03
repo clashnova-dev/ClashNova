@@ -285,3 +285,16 @@ test("真实内核：旧 rcode DNS 拦截不会向普通解析器发出任何请
   assert.doesNotMatch(logs, /transport not found/);
   assert.match(logs, /predefined/);
 });
+
+
+test("1.15 独立 DNS 缓存迁移不删除规则策略、地址过滤和逻辑条件", () => {
+  const rules = [
+    { type: "logical", mode: "and", rules: [{ domain: ["fixture.test"] }, { ip_is_private: true }], server: "local", strategy: "ipv4_only" },
+    { rule_set: ["private"], rule_set_ip_cidr_accept_empty: true, server: "local" },
+  ];
+  const config = { outbounds: [node("A")], dns: { independent_cache: true, servers: [{ type: "local", tag: "local" }], rules }, route: { rule_set: [{ type: "inline", tag: "private", rules: [{ ip_cidr: ["10.0.0.0/8"] }] }] } };
+  const result = parseSingBoxProfile(JSON.stringify(config)).config as any;
+  assert.equal("independent_cache" in result.dns, false);
+  assert.deepEqual(result.dns.rules, rules);
+  assert.deepEqual(parseSingBoxProfile(JSON.stringify(result)).config, result);
+});

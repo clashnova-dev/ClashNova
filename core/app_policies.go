@@ -38,11 +38,14 @@ type policyState struct {
 	update  sync.Mutex
 }
 
-func (p policyMatchers) policy(path string) string {
+// 1.15 可返回同一连接的多个进程路径；先按策略优先级匹配，避免直连覆盖阻断。
+func (p policyMatchers) policy(paths ...string) string {
 	for _, kind := range policyKinds {
 		for _, pattern := range p[kind] {
-			if pattern.MatchString(path) {
-				return kind
+			for _, path := range paths {
+				if path != "" && pattern.MatchString(path) {
+					return kind
+				}
 			}
 		}
 	}
@@ -130,7 +133,7 @@ type livePolicyRule struct {
 }
 
 func (r *livePolicyRule) Match(metadata *adapter.InboundContext) bool {
-	return metadata.ProcessInfo != nil && metadata.ProcessInfo.ProcessPath != "" && r.state.current.Load().policy(metadata.ProcessInfo.ProcessPath) == r.kind
+	return metadata.ProcessInfo != nil && len(metadata.ProcessInfo.ProcessPaths) > 0 && r.state.current.Load().policy(metadata.ProcessInfo.ProcessPaths...) == r.kind
 }
 func (r *livePolicyRule) String() string { return "application-policy=" + r.kind }
 
@@ -243,10 +246,10 @@ func policyHandler(state *policyState, secret string, traffic *trafficcontrol.Ma
 		if traffic != nil {
 			for _, connection := range traffic.Connections() {
 				process := connection.Metadata.ProcessInfo
-				if process == nil || process.ProcessPath == "" {
+				if process == nil || len(process.ProcessPaths) == 0 {
 					continue
 				}
-				before, after := previous.policy(process.ProcessPath), next.policy(process.ProcessPath)
+				before, after := previous.policy(process.ProcessPaths...), next.policy(process.ProcessPaths...)
 				if before == after && after != "block" {
 					continue
 				}

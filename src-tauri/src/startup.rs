@@ -5,7 +5,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-const EGRESS_TIMEOUT: Duration = Duration::from_secs(8);
+pub const EGRESS_TIMEOUT: Duration = Duration::from_secs(4);
 pub const LISTENER_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Cold starts (including rule-set loading) may exceed five seconds on Windows.
@@ -36,6 +36,39 @@ pub fn wait_for_listener(
             ));
         }
         thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// 外站可达性只作为诊断；内核仍存活且本地代理监听正常才允许继续接管。
+/// 等待期间轮询进程，同时续租 TUN 服务，避免把内核退出误当作站点超时。
+pub fn wait_for_egress(
+    receiver: std::sync::mpsc::Receiver<Result<(), String>>,
+    addr: SocketAddr,
+    timeout: Duration,
+    mut poll: impl FnMut() -> Result<Option<String>, String>,
+) -> Result<Option<String>, String> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(status) = poll()? {
+            return Err(crate::message::msg(
+                "native.coreStartFailed",
+                &[("status", crate::message::text(status))],
+            ));
+        }
+        let result = match receiver.recv_timeout(
+            deadline
+                .saturating_duration_since(Instant::now())
+                .min(Duration::from_millis(200)),
+        ) {
+            Ok(result) => result,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) if Instant::now() < deadline => {
+                continue
+            }
+            Err(_) => Err("native.proxyEgressTimeout".into()),
+        };
+        // 成功响应与进程退出可能同时发生，返回前仍需检查进程和本地监听。
+        wait_for_listener(addr, Duration::ZERO, &mut poll)?;
+        return Ok(result.err());
     }
 }
 
@@ -89,8 +122,14 @@ pub fn check_proxy_egress(port: u16) -> Result<(), String> {
         tokio::time::timeout(
             EGRESS_TIMEOUT,
             first_success(
-                check("https://cp.cloudflare.com/generate_204"),
-                check("https://www.gstatic.com/generate_204"),
+                first_success(
+                    check("https://cp.cloudflare.com/generate_204"),
+                    check("https://www.gstatic.com/generate_204"),
+                ),
+                first_success(
+                    check("https://www.apple.com/library/test/success.html"),
+                    check("https://detectportal.firefox.com/success.txt"),
+                ),
             ),
         )
         .await
@@ -187,6 +226,123 @@ mod tests {
             assert!(error.contains("first failed") && error.contains("second failed"));
         });
     }
+    #[test]
+    fn backup_probe_succeeds_when_primary_pair_fails() {
+        tauri::async_runtime::block_on(async {
+            let cancelled = Arc::new(AtomicBool::new(false));
+            let guard = Cancelled(cancelled.clone());
+            first_success(
+                first_success(async { Err("cloudflare timeout".into()) }, async {
+                    Err("google timeout".into())
+                }),
+                first_success(async { Ok(()) }, async move {
+                    let _guard = guard;
+                    std::future::pending::<Result<(), String>>().await
+                }),
+            )
+            .await
+            .unwrap();
+            assert!(cancelled.load(Ordering::SeqCst));
+        });
+    }
+
+    #[test]
+    fn all_probe_failures_are_advisory_for_a_live_listener() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let failure = "cloudflare timeout; google timeout; apple timeout; firefox timeout";
+        tx.send(Err(failure.to_string())).unwrap();
+        let result = wait_for_egress(
+            rx,
+            listener.local_addr().unwrap(),
+            Duration::from_secs(1),
+            || Ok(None),
+        );
+        assert_eq!(result, Ok(Some(failure.to_string())));
+    }
+
+    #[test]
+    fn unresponsive_probe_has_a_bounded_wait_and_keeps_heartbeats() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (_tx, rx) = std::sync::mpsc::channel();
+        let started = Instant::now();
+        let mut polls = 0;
+        let result = wait_for_egress(
+            rx,
+            listener.local_addr().unwrap(),
+            Duration::from_millis(250),
+            || {
+                polls += 1;
+                Ok(None)
+            },
+        );
+        assert_eq!(result, Ok(Some("native.proxyEgressTimeout".into())));
+        assert!(polls >= 3);
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn disconnected_probe_worker_is_advisory_not_a_start_failure() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        drop(tx);
+        assert_eq!(
+            wait_for_egress(
+                rx,
+                listener.local_addr().unwrap(),
+                Duration::from_secs(1),
+                || Ok(None)
+            ),
+            Ok(Some("native.proxyEgressTimeout".into()))
+        );
+    }
+
+    #[test]
+    fn closed_listener_and_process_failure_still_prevent_startup() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        drop(listener);
+        for observation in [Ok(()), Err("external timeout".to_string())] {
+            let (tx, rx) = std::sync::mpsc::channel();
+            tx.send(observation).unwrap();
+            let error = wait_for_egress(rx, addr, Duration::from_secs(1), || Ok(None)).unwrap_err();
+            assert!(error.contains("native.coreListenTimeout"));
+        }
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        for process in [
+            Ok(Some("exit 1".to_string())),
+            Err("service failed".to_string()),
+        ] {
+            let (tx, rx) = std::sync::mpsc::channel();
+            tx.send(Ok(())).unwrap();
+            assert!(wait_for_egress(
+                rx,
+                listener.local_addr().unwrap(),
+                Duration::from_secs(1),
+                || process.clone()
+            )
+            .is_err());
+        }
+    }
+
+    #[test]
+    fn a_probe_success_cannot_hide_a_core_that_just_exited() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(Ok(())).unwrap();
+        let mut polls = 0;
+        let result = wait_for_egress(
+            rx,
+            listener.local_addr().unwrap(),
+            Duration::from_secs(1),
+            || {
+                polls += 1;
+                Ok((polls == 2).then(|| "exit 1".to_string()))
+            },
+        );
+        assert!(result.unwrap_err().contains("native.coreStartFailed"));
+    }
+
     #[test]
     fn a_closed_local_proxy_never_succeeds_via_the_system_network() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

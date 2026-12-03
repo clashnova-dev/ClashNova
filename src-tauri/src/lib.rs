@@ -15,6 +15,7 @@ mod lan;
 mod lan_transfer;
 mod message;
 mod network_info;
+mod dns_repair;
 mod network_settings;
 mod notifications;
 mod recovery;
@@ -22,6 +23,7 @@ mod shortcuts;
 mod tun;
 mod tun_service;
 mod unlock;
+mod quality_report;
 pub mod watchdog;
 #[cfg(windows)]
 use network_settings::default_proxy_port;
@@ -882,7 +884,7 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
         core.push_log(core.message.clone());
         return Err(core.message.clone());
     }
-    // Read-only. Overlaps config, process start and the node check. Applied only if that check passes.
+    // Read-only. Overlaps config and process start; applied only after the local core is ready.
     #[cfg(not(windows))]
     let prepared = if core.mode == "system" {
         Some(thread::spawn(move || unix_proxy::prepare_enable(port)))
@@ -990,25 +992,25 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                 }
             }
             startup_progress(core, app, "startup.verifying", started);
-            // Heartbeat while the check runs. This thread holds the core lock, so the watcher
-            // cannot renew the TUN lease, and the service drops a silent session after 15s.
-            let egress = verify_proxy_egress(core, port);
-            if let Err(err) = egress {
-                let exited = core
-                    .child
-                    .as_mut()
-                    .and_then(|child| child.try_wait().ok().flatten());
-                if let Some(mut child) = core.child.take() {
-                    let _ = terminate_child(&mut child);
+            // 外站探测失败不代表本地代理启动失败；仅记录诊断，继续接管。
+            // verify_proxy_egress 仍会拦截内核退出、服务错误和本地端口关闭。
+            match verify_proxy_egress(core, port) {
+                Ok(Some(error)) => core.push_log(msg(
+                    "log.proxyEgressUnconfirmed", &[("error", text(error))],
+                )),
+                Ok(None) => {}
+                Err(error) => {
+                    if let Some(mut child) = core.child.take() {
+                        if let Err(stop_error) = terminate_child(&mut child) {
+                            core.push_log(stop_error);
+                            core.child = Some(child);
+                        }
+                    }
+                    core.apply(ConnEvent::Fail)?;
+                    core.message = error;
+                    core.push_log(core.message.clone());
+                    return Err(core.message.clone());
                 }
-                core.apply(ConnEvent::Fail)?;
-                core.message = if core.mode == "tun" && exited.is_some() {
-                    "native.tunCoreStartFailed".into()
-                } else {
-                    msg("native.egressCheckFailed", &[("error", text(err))])
-                };
-                core.push_log(core.message.clone());
-                return Err(core.message.clone());
             }
             startup_progress(core, app, "startup.applying", started);
             if core.mode == "system" {
@@ -1045,8 +1047,7 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                     }
                 }
             }
-            // The tunnel is verified end to end, which is the moment the kill switch can take over:
-            // armed any earlier, a core that fails to start would block a network it never served.
+            // 内核和隧道已就绪后启用断网保护；外站检测失败不应阻止保护生效。
             if !core.switch_guard && core.mode == "tun" && (core.network.tun.kill_switch || core.tun_guard) {
                 let wanted = core.network.tun.kill_switch;
                 let armed = match core.child.as_ref() {
@@ -1179,37 +1180,21 @@ async fn set_connection_mode(
     .await
 }
 
-/// The egress check can take several seconds. Pump TUN heartbeats until it finishes, and
-/// return as soon as the core has exited instead of waiting out the probe timeout.
-fn verify_proxy_egress(core: &mut Core, port: u16) -> Result<(), String> {
+/// 诊断外站连通性并持续检查真实内核状态；警告不阻止启动。
+fn verify_proxy_egress(core: &mut Core, port: u16) -> Result<Option<String>, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     thread::spawn(move || {
         let _ = tx.send(check_proxy_egress(port));
     });
-    let deadline = Instant::now() + Duration::from_secs(9);
-    loop {
-        match rx.recv_timeout(Duration::from_millis(200)) {
-            Ok(result) => return result,
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                return Err("native.proxyEgressTimeout".into());
-            }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                if let Some(reason) = tun_heartbeat(core)? {
-                    return Err(reason);
-                }
-                if Instant::now() >= deadline {
-                    return Err("native.proxyEgressTimeout".into());
-                }
-            }
-        }
-    }
-}
-
-fn tun_heartbeat(core: &mut Core) -> Result<Option<String>, String> {
-    match core.child.as_mut() {
-        Some(CoreProcess::Service(service)) => service.poll(),
-        _ => Ok(None),
-    }
+    startup::wait_for_egress(
+        rx,
+        SocketAddr::from(([127, 0, 0, 1], port)),
+        startup::EGRESS_TIMEOUT + Duration::from_secs(1),
+        || match core.child.as_mut() {
+            Some(child) => child.try_wait(),
+            None => Ok(Some("process missing".into())),
+        },
+    )
 }
 
 fn start_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
@@ -1634,7 +1619,10 @@ pub fn run() {
             network_info::get_exit_info,
             lan::get_lan_addresses,
             network_info::network_check,
+            dns_repair::flush_dns_cache,
             unlock::unlock_check,
+            unlock::probe_unlock,
+            quality_report::save_quality_report,
             unlock::unlock_cancel,
             network_info::get_auto_selection,
             network_info::select_node,
@@ -1955,6 +1943,39 @@ mod runtime_tests {
         assert!(start_core(&mut core, None).is_err());
         assert_eq!(core.phase, Phase::Failed);
         assert!(core.child.is_none());
+    }
+
+    #[test]
+    #[ignore = "requires bundled sing-box; starts an isolated manual proxy with all traffic rejected"]
+    fn external_probe_failure_keeps_real_core_alive() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.json");
+        let reservation = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = reservation.local_addr().unwrap();
+        drop(reservation);
+        // 直接启动隔离内核：拒绝全部外网请求，不经过主应用的系统代理冲突检查。
+        // 因此本机正在使用其他代理时也能验证，且不会修改系统代理或 TUN。
+        let config = serde_json::json!({
+            "inbounds":[{"type":"mixed","listen":"127.0.0.1","listen_port":addr.port()}],
+            "outbounds":[{"type":"direct","tag":"direct"}],
+            "route":{"rules":[{"action":"reject"}],"final":"direct"}
+        });
+        storage::write_private(&path, config.to_string().as_bytes()).unwrap();
+        let mut cmd = Command::new(resolve_binary().unwrap());
+        let child = hide_console(&mut cmd).arg("run").arg("-c").arg(&path)
+            .stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+        let mut running = RunningCore(Core::new());
+        running.0.mode = "manual".into();
+        running.0.child = Some(CoreProcess::Local(child));
+        startup::wait_for_listener(addr, startup::LISTENER_TIMEOUT, || {
+            running.0.child.as_mut().unwrap().try_wait()
+        }).unwrap();
+        assert!(verify_proxy_egress(&mut running.0, addr.port())
+            .expect("external failures are advisory").is_some());
+        assert!(running.0.child.as_mut().unwrap().try_wait().unwrap().is_none());
+        assert!(TcpStream::connect_timeout(&addr, Duration::from_millis(100)).is_ok());
+        stop_core(&mut running.0).unwrap();
+        assert!(running.0.child.is_none());
     }
 
     #[test]

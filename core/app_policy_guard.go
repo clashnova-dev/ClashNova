@@ -13,7 +13,7 @@ import (
 type policyGuard struct{ state *policyState }
 
 func (g *policyGuard) blocked(metadata adapter.InboundContext) bool {
-	return metadata.ProcessInfo != nil && metadata.ProcessInfo.ProcessPath != "" && g.state.current.Load().policy(metadata.ProcessInfo.ProcessPath) == "block"
+	return metadata.ProcessInfo != nil && len(metadata.ProcessInfo.ProcessPaths) > 0 && g.state.current.Load().policy(metadata.ProcessInfo.ProcessPaths...) == "block"
 }
 func (g *policyGuard) RoutedConnection(_ context.Context, conn net.Conn, metadata adapter.InboundContext, _ adapter.Rule, _ adapter.Outbound) net.Conn {
 	if g.blocked(metadata) {

@@ -315,7 +315,70 @@ pub async fn select_node(state: State<'_, Arc<Mutex<Core>>>, tag: String, select
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct RepairDiagnostics {
+    connection: &'static str,
+    system_proxy: &'static str,
+    system_proxy_error: Option<String>,
+}
+
+#[cfg(not(windows))]
+fn system_proxy_matches(port: u16) -> Result<bool, String> {
+    crate::unix_proxy::matches_current(port)
+}
+
+#[cfg(windows)]
+fn system_proxy_matches(port: u16) -> Result<bool, String> {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let key = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings")
+        .map_err(|error| error.to_string())?;
+    let enabled: u32 = key.get_value("ProxyEnable").unwrap_or(0);
+    let server: String = key.get_value("ProxyServer").unwrap_or_default();
+    let pac: String = key.get_value("AutoConfigURL").unwrap_or_default();
+    Ok(enabled == 1 && server == format!("127.0.0.1:{port}") && pac.is_empty())
+}
+
+fn repair_diagnostics(
+    phase: Phase,
+    mode: &str,
+    listener_ready: bool,
+    pending_restore: bool,
+    proxy: Option<Result<bool, String>>,
+) -> RepairDiagnostics {
+    let connection = if phase == Phase::Connected {
+        if listener_ready {
+            "ok"
+        } else {
+            "problem"
+        }
+    } else if phase == Phase::Failed {
+        "problem"
+    } else {
+        "off"
+    };
+    let (system_proxy, system_proxy_error) = if phase == Phase::Connected && mode == "system" {
+        match proxy {
+            Some(Ok(true)) => ("ok", None),
+            Some(Ok(false)) => ("problem", None),
+            Some(Err(error)) => ("unknown", Some(error)),
+            None => ("unknown", None),
+        }
+    } else if phase != Phase::Connected && pending_restore {
+        ("problem", None)
+    } else {
+        ("off", None)
+    };
+    RepairDiagnostics {
+        connection,
+        system_proxy,
+        system_proxy_error,
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NetworkCheck {
+    repair: RepairDiagnostics,
     local_ok: bool,
     proxy: String,
     dns_ok: bool,
@@ -364,23 +427,43 @@ async fn proxy_trace(connected: bool, port: u16) -> (bool, String) {
     }
 }
 
-/// System DNS, bounded so a stuck resolver cannot hold the check open.
+/// 多域名交叉检查系统解析器；任一成功即可，避免单域名被屏蔽造成 DNS 故障误报。
 async fn dns_resolves() -> bool {
+    dns_resolves_with(
+        |host| {
+            (host, 443u16)
+                .to_socket_addrs()
+                .map(|mut addrs| addrs.next().is_some())
+                .unwrap_or(false)
+        },
+        Duration::from_secs(4),
+    )
+    .await
+}
+
+async fn dns_resolves_with<F>(lookup: F, budget: Duration) -> bool
+where
+    F: Fn(&'static str) -> bool + Send + Sync + 'static,
+{
+    const HOSTS: [&str; 3] = ["one.one.one.one", "www.apple.com", "www.baidu.com"];
     let (tx, rx) = mpsc::channel();
-    thread::spawn(move || {
-        let ok = ("one.one.one.one", 443u16)
-            .to_socket_addrs()
-            .map(|mut addrs| addrs.next().is_some())
-            .unwrap_or(false);
-        let _ = tx.send(ok);
-    });
+    let lookup = Arc::new(lookup);
+    for host in HOSTS {
+        let tx = tx.clone();
+        let lookup = lookup.clone();
+        thread::spawn(move || {
+            let _ = tx.send(lookup(host));
+        });
+    }
+    drop(tx);
     let start = Instant::now();
     loop {
         match rx.try_recv() {
-            Ok(ok) => return ok,
+            Ok(true) => return true,
+            Ok(false) => continue,
             Err(mpsc::TryRecvError::Disconnected) => return false,
             Err(mpsc::TryRecvError::Empty) => {
-                if start.elapsed() >= Duration::from_secs(4) {
+                if start.elapsed() >= budget {
                     return false;
                 }
                 tokio::time::sleep(Duration::from_millis(40)).await;
@@ -408,12 +491,18 @@ pub async fn network_check(state: State<'_, Arc<Mutex<Core>>>) -> Result<Network
             core.network.tun.ipv6,
             core.network.proxy_port,
             core.traffic_endpoint.clone(),
+            core.proxy_backup.is_some()
+                || core
+                    .proxy_backup_path
+                    .as_ref()
+                    .is_some_and(|path| path.exists()),
         ))
     };
     let before = snapshot()?;
-    let (phase, mode, tun_ipv6, port, _) = before.clone();
+    let (phase, mode, tun_ipv6, port, _, pending_restore) = before.clone();
     let connected = phase == Phase::Connected;
-    let (direct, v6, proxied, proxy_v6, dns_ok) = tokio::join!(
+    let diagnostic_mode = mode.clone();
+    let (direct, v6, proxied, proxy_v6, dns_ok, repair) = tokio::join!(
         trace(None, "https://www.cloudflare.com/cdn-cgi/trace"),
         trace(None, "https://ipv6.cloudflare.com/cdn-cgi/trace"),
         proxy_trace(connected, port),
@@ -425,7 +514,25 @@ pub async fn network_check(state: State<'_, Arc<Mutex<Core>>>) -> Result<Network
             }
         },
         dns_resolves(),
+        tauri::async_runtime::spawn_blocking(move || {
+            let listener_ready = connected
+                && std::net::TcpStream::connect_timeout(
+                    &std::net::SocketAddr::from(([127, 0, 0, 1], port)),
+                    Duration::from_millis(300),
+                )
+                .is_ok();
+            let proxy =
+                (connected && diagnostic_mode == "system").then(|| system_proxy_matches(port));
+            repair_diagnostics(
+                phase,
+                &diagnostic_mode,
+                listener_ready,
+                pending_restore,
+                proxy,
+            )
+        }),
     );
+    let repair = repair.map_err(|error| error.to_string())?;
     if snapshot()? != before {
         return Err("native.networkChangedRecheckExit".into());
     }
@@ -458,6 +565,7 @@ pub async fn network_check(state: State<'_, Arc<Mutex<Core>>>) -> Result<Network
         String::new()
     };
     Ok(NetworkCheck {
+        repair,
         local_ok: direct.0,
         proxy: proxy.into(),
         dns_ok,
@@ -473,6 +581,103 @@ pub async fn network_check(state: State<'_, Arc<Mutex<Core>>>) -> Result<Network
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn repair_distinguishes_disabled_proxy_from_failure() {
+        let idle =
+            super::repair_diagnostics(crate::connection::Phase::Idle, "system", false, false, None);
+        assert_eq!(idle.connection, "off");
+        assert_eq!(idle.system_proxy, "off");
+        let failed = super::repair_diagnostics(
+            crate::connection::Phase::Failed,
+            "system",
+            false,
+            true,
+            None,
+        );
+        assert_eq!(failed.connection, "problem");
+        assert_eq!(failed.system_proxy, "problem");
+        for mode in ["tun", "manual"] {
+            let result = super::repair_diagnostics(
+                crate::connection::Phase::Connected,
+                mode,
+                true,
+                false,
+                None,
+            );
+            assert_eq!(result.connection, "ok");
+            assert_eq!(result.system_proxy, "off");
+        }
+    }
+
+    #[test]
+    fn repair_reads_listener_and_system_configuration_not_external_http() {
+        use crate::connection::Phase;
+        let ready =
+            super::repair_diagnostics(Phase::Connected, "system", true, false, Some(Ok(true)));
+        assert_eq!(ready.connection, "ok");
+        assert_eq!(ready.system_proxy, "ok");
+        let mismatch =
+            super::repair_diagnostics(Phase::Connected, "system", false, false, Some(Ok(false)));
+        assert_eq!(mismatch.connection, "problem");
+        assert_eq!(mismatch.system_proxy, "problem");
+        let unreadable = super::repair_diagnostics(
+            Phase::Connected,
+            "system",
+            true,
+            false,
+            Some(Err("permission denied".into())),
+        );
+        assert_eq!(unreadable.system_proxy, "unknown");
+        assert_eq!(
+            unreadable.system_proxy_error.as_deref(),
+            Some("permission denied")
+        );
+    }
+
+    #[test]
+    fn dns_succeeds_if_an_alternative_domain_resolves() {
+        tauri::async_runtime::block_on(async {
+            assert!(
+                super::dns_resolves_with(
+                    |host| host == "www.baidu.com",
+                    std::time::Duration::from_secs(1)
+                )
+                .await
+            );
+            assert!(!super::dns_resolves_with(|_| false, std::time::Duration::from_secs(1)).await);
+        });
+    }
+
+    #[test]
+    fn dns_returns_without_waiting_for_a_stalled_domain() {
+        tauri::async_runtime::block_on(async {
+            let started = std::time::Instant::now();
+            assert!(
+                super::dns_resolves_with(
+                    |host| {
+                        if host == "one.one.one.one" {
+                            std::thread::sleep(std::time::Duration::from_millis(300));
+                        }
+                        host == "www.apple.com"
+                    },
+                    std::time::Duration::from_millis(150)
+                )
+                .await
+            );
+            assert!(started.elapsed() < std::time::Duration::from_millis(250));
+            assert!(
+                !super::dns_resolves_with(
+                    |_| {
+                        std::thread::sleep(std::time::Duration::from_millis(300));
+                        false
+                    },
+                    std::time::Duration::from_millis(40)
+                )
+                .await
+            );
+        });
+    }
+
     use super::*;
     #[test]
     fn exit_query_never_falls_back_from_connected_or_switching_to_direct() {

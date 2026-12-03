@@ -1,0 +1,33 @@
+export const services = [
+  { id: "chatgpt", name: "unlock.chatgpt", group: "ai" },
+  { id: "claude", name: "unlock.claude", group: "ai" },
+  { id: "gemini", name: "unlock.gemini", group: "ai" },
+  { id: "copilot", name: "unlock.copilot", group: "ai" },
+  { id: "perplexity", name: "unlock.perplexity", group: "ai" },
+  { id: "metaai", name: "unlock.metaai", group: "ai" },
+  { id: "netflix", name: "unlock.netflix", group: "streaming" },
+  { id: "disney", name: "unlock.disney", group: "streaming" },
+  { id: "youtube", name: "unlock.youtube", group: "streaming" },
+  { id: "prime", name: "unlock.prime", group: "streaming" },
+  { id: "max", name: "unlock.max", group: "streaming" },
+  { id: "paramount", name: "unlock.paramount", group: "streaming" },
+  { id: "peacock", name: "unlock.peacock", group: "streaming" },
+  { id: "hulu", name: "unlock.hulu", group: "streaming" },
+  { id: "dazn", name: "unlock.dazn", group: "streaming" },
+  { id: "abema", name: "unlock.abema", group: "streaming" },
+  { id: "bahamut", name: "unlock.bahamut", group: "streaming" },
+  { id: "bilibili", name: "unlock.bilibili", group: "streaming" },
+  { id: "bbc", name: "unlock.bbc", group: "streaming" },
+  { id: "iqiyi", name: "unlock.iqiyi", group: "streaming" },
+  { id: "kktv", name: "unlock.kktv", group: "streaming" },
+  { id: "viu", name: "unlock.viu", group: "streaming" },
+  { id: "mytvsuper", name: "unlock.mytvsuper", group: "streaming" },
+  { id: "spotify", name: "unlock.spotify", group: "streaming" },
+  { id: "tiktok", name: "unlock.tiktok", group: "streaming" },
+  { id: "apple", name: "unlock.apple", group: "other" },
+  { id: "wikipedia", name: "unlock.wikipedia", group: "other" },
+  { id: "reddit", name: "unlock.reddit", group: "other" },
+] as const;
+
+export type ServiceStatus = "available" | "partial" | "region_blocked" | "unreachable" | "unknown";
+export type ServiceResult = { serviceId: string; status: ServiceStatus; region: string; testedAt?: number };

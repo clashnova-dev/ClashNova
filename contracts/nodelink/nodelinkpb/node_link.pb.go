@@ -28,11 +28,14 @@ type Command int32
 const (
 	Command_COMMAND_UNSPECIFIED Command = 0
 	// 10xx 连接 / 鉴权 / 心跳
-	Command_HELLO         Command = 1000
-	Command_HELLO_ACK     Command = 1001
-	Command_HEARTBEAT     Command = 1002
-	Command_HEARTBEAT_ACK Command = 1003
-	Command_BYE           Command = 1004
+	Command_HELLO            Command = 1000
+	Command_HELLO_ACK        Command = 1001
+	Command_HEARTBEAT        Command = 1002
+	Command_HEARTBEAT_ACK    Command = 1003
+	Command_BYE              Command = 1004
+	Command_CREDENTIAL_OFFER Command = 1100
+	Command_CREDENTIAL_READY Command = 1101
+	Command_CREDENTIAL_ACK   Command = 1102
 	// 20xx 配置（阶段 2）
 	Command_CONFIG_CHANGED Command = 2000
 	Command_GET_CONFIG     Command = 2001
@@ -67,6 +70,9 @@ var (
 		1002: "HEARTBEAT",
 		1003: "HEARTBEAT_ACK",
 		1004: "BYE",
+		1100: "CREDENTIAL_OFFER",
+		1101: "CREDENTIAL_READY",
+		1102: "CREDENTIAL_ACK",
 		2000: "CONFIG_CHANGED",
 		2001: "GET_CONFIG",
 		2002: "CONFIG",
@@ -93,6 +99,9 @@ var (
 		"HEARTBEAT":           1002,
 		"HEARTBEAT_ACK":       1003,
 		"BYE":                 1004,
+		"CREDENTIAL_OFFER":    1100,
+		"CREDENTIAL_READY":    1101,
+		"CREDENTIAL_ACK":      1102,
 		"CONFIG_CHANGED":      2000,
 		"GET_CONFIG":          2001,
 		"CONFIG":              2002,
@@ -228,9 +237,11 @@ type AgentCapabilities struct {
 	// core 是内核类型（目前只有 sing-box）。
 	Core string `protobuf:"bytes,1,opt,name=core,proto3" json:"core,omitempty"`
 	// speed_limit 表示内核是否带按用户限速服务。
-	SpeedLimit    bool `protobuf:"varint,2,opt,name=speed_limit,json=speedLimit,proto3" json:"speed_limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SpeedLimit bool `protobuf:"varint,2,opt,name=speed_limit,json=speedLimit,proto3" json:"speed_limit,omitempty"`
+	// Agent can durably stage credentials before acknowledging a rotation.
+	CredentialRotation bool `protobuf:"varint,3,opt,name=credential_rotation,json=credentialRotation,proto3" json:"credential_rotation,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *AgentCapabilities) Reset() {
@@ -273,6 +284,13 @@ func (x *AgentCapabilities) GetCore() string {
 func (x *AgentCapabilities) GetSpeedLimit() bool {
 	if x != nil {
 		return x.SpeedLimit
+	}
+	return false
+}
+
+func (x *AgentCapabilities) GetCredentialRotation() bool {
+	if x != nil {
+		return x.CredentialRotation
 	}
 	return false
 }
@@ -1067,6 +1085,156 @@ func (x *FirewallReportAck) GetOk() bool {
 	return false
 }
 
+// Offered only over an authenticated TLS WebSocket. Never log this payload.
+type CredentialOffer struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	RotationId      string                 `protobuf:"bytes,1,opt,name=rotation_id,json=rotationId,proto3" json:"rotation_id,omitempty"`
+	Token           string                 `protobuf:"bytes,2,opt,name=token,proto3" json:"token,omitempty"`
+	ExpiresAtUnixMs int64                  `protobuf:"varint,3,opt,name=expires_at_unix_ms,json=expiresAtUnixMs,proto3" json:"expires_at_unix_ms,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CredentialOffer) Reset() {
+	*x = CredentialOffer{}
+	mi := &file_nodelinkpb_node_link_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CredentialOffer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CredentialOffer) ProtoMessage() {}
+
+func (x *CredentialOffer) ProtoReflect() protoreflect.Message {
+	mi := &file_nodelinkpb_node_link_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CredentialOffer.ProtoReflect.Descriptor instead.
+func (*CredentialOffer) Descriptor() ([]byte, []int) {
+	return file_nodelinkpb_node_link_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *CredentialOffer) GetRotationId() string {
+	if x != nil {
+		return x.RotationId
+	}
+	return ""
+}
+
+func (x *CredentialOffer) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *CredentialOffer) GetExpiresAtUnixMs() int64 {
+	if x != nil {
+		return x.ExpiresAtUnixMs
+	}
+	return 0
+}
+
+// READY means the candidate is already persisted alongside the current token.
+type CredentialReady struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RotationId    string                 `protobuf:"bytes,1,opt,name=rotation_id,json=rotationId,proto3" json:"rotation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CredentialReady) Reset() {
+	*x = CredentialReady{}
+	mi := &file_nodelinkpb_node_link_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CredentialReady) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CredentialReady) ProtoMessage() {}
+
+func (x *CredentialReady) ProtoReflect() protoreflect.Message {
+	mi := &file_nodelinkpb_node_link_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CredentialReady.ProtoReflect.Descriptor instead.
+func (*CredentialReady) Descriptor() ([]byte, []int) {
+	return file_nodelinkpb_node_link_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CredentialReady) GetRotationId() string {
+	if x != nil {
+		return x.RotationId
+	}
+	return ""
+}
+
+type CredentialAck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RotationId    string                 `protobuf:"bytes,1,opt,name=rotation_id,json=rotationId,proto3" json:"rotation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CredentialAck) Reset() {
+	*x = CredentialAck{}
+	mi := &file_nodelinkpb_node_link_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CredentialAck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CredentialAck) ProtoMessage() {}
+
+func (x *CredentialAck) ProtoReflect() protoreflect.Message {
+	mi := &file_nodelinkpb_node_link_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CredentialAck.ProtoReflect.Descriptor instead.
+func (*CredentialAck) Descriptor() ([]byte, []int) {
+	return file_nodelinkpb_node_link_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CredentialAck) GetRotationId() string {
+	if x != nil {
+		return x.RotationId
+	}
+	return ""
+}
+
 var File_nodelinkpb_node_link_proto protoreflect.FileDescriptor
 
 const file_nodelinkpb_node_link_proto_rawDesc = "" +
@@ -1078,11 +1246,12 @@ const file_nodelinkpb_node_link_proto_rawDesc = "" +
 	"request_id\x18\x02 \x01(\tR\trequestId\x12\x10\n" +
 	"\x03seq\x18\x03 \x01(\x04R\x03seq\x12\x13\n" +
 	"\x05ts_ms\x18\x04 \x01(\x03R\x04tsMs\x12\x18\n" +
-	"\apayload\x18\x05 \x01(\fR\apayload\"H\n" +
+	"\apayload\x18\x05 \x01(\fR\apayload\"y\n" +
 	"\x11AgentCapabilities\x12\x12\n" +
 	"\x04core\x18\x01 \x01(\tR\x04core\x12\x1f\n" +
 	"\vspeed_limit\x18\x02 \x01(\bR\n" +
-	"speedLimit\"\xe9\x01\n" +
+	"speedLimit\x12/\n" +
+	"\x13credential_rotation\x18\x03 \x01(\bR\x12credentialRotation\"\xe9\x01\n" +
 	"\x05Hello\x12\x16\n" +
 	"\x06bearer\x18\x01 \x01(\tR\x06bearer\x12#\n" +
 	"\ragent_version\x18\x02 \x01(\tR\fagentVersion\x12J\n" +
@@ -1144,7 +1313,18 @@ const file_nodelinkpb_node_link_proto_rawDesc = "" +
 	"\x0eSecurityReport\x12\x12\n" +
 	"\x04json\x18\x01 \x01(\fR\x04json\"#\n" +
 	"\x11FirewallReportAck\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok*\xaa\x03\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\"u\n" +
+	"\x0fCredentialOffer\x12\x1f\n" +
+	"\vrotation_id\x18\x01 \x01(\tR\n" +
+	"rotationId\x12\x14\n" +
+	"\x05token\x18\x02 \x01(\tR\x05token\x12+\n" +
+	"\x12expires_at_unix_ms\x18\x03 \x01(\x03R\x0fexpiresAtUnixMs\"2\n" +
+	"\x0fCredentialReady\x12\x1f\n" +
+	"\vrotation_id\x18\x01 \x01(\tR\n" +
+	"rotationId\"0\n" +
+	"\rCredentialAck\x12\x1f\n" +
+	"\vrotation_id\x18\x01 \x01(\tR\n" +
+	"rotationId*\xed\x03\n" +
 	"\aCommand\x12\x17\n" +
 	"\x13COMMAND_UNSPECIFIED\x10\x00\x12\n" +
 	"\n" +
@@ -1152,7 +1332,10 @@ const file_nodelinkpb_node_link_proto_rawDesc = "" +
 	"\tHELLO_ACK\x10\xe9\a\x12\x0e\n" +
 	"\tHEARTBEAT\x10\xea\a\x12\x12\n" +
 	"\rHEARTBEAT_ACK\x10\xeb\a\x12\b\n" +
-	"\x03BYE\x10\xec\a\x12\x13\n" +
+	"\x03BYE\x10\xec\a\x12\x15\n" +
+	"\x10CREDENTIAL_OFFER\x10\xcc\b\x12\x15\n" +
+	"\x10CREDENTIAL_READY\x10\xcd\b\x12\x13\n" +
+	"\x0eCREDENTIAL_ACK\x10\xce\b\x12\x13\n" +
 	"\x0eCONFIG_CHANGED\x10\xd0\x0f\x12\x0f\n" +
 	"\n" +
 	"GET_CONFIG\x10\xd1\x0f\x12\v\n" +
@@ -1187,7 +1370,7 @@ func file_nodelinkpb_node_link_proto_rawDescGZIP() []byte {
 }
 
 var file_nodelinkpb_node_link_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_nodelinkpb_node_link_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_nodelinkpb_node_link_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_nodelinkpb_node_link_proto_goTypes = []any{
 	(Command)(0),              // 0: airport.nodelink.v1.Command
 	(*Frame)(nil),             // 1: airport.nodelink.v1.Frame
@@ -1205,6 +1388,9 @@ var file_nodelinkpb_node_link_proto_goTypes = []any{
 	(*LogsAck)(nil),           // 13: airport.nodelink.v1.LogsAck
 	(*SecurityReport)(nil),    // 14: airport.nodelink.v1.SecurityReport
 	(*FirewallReportAck)(nil), // 15: airport.nodelink.v1.FirewallReportAck
+	(*CredentialOffer)(nil),   // 16: airport.nodelink.v1.CredentialOffer
+	(*CredentialReady)(nil),   // 17: airport.nodelink.v1.CredentialReady
+	(*CredentialAck)(nil),     // 18: airport.nodelink.v1.CredentialAck
 }
 var file_nodelinkpb_node_link_proto_depIdxs = []int32{
 	0,  // 0: airport.nodelink.v1.Frame.command:type_name -> airport.nodelink.v1.Command
@@ -1230,7 +1416,7 @@ func file_nodelinkpb_node_link_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_nodelinkpb_node_link_proto_rawDesc), len(file_nodelinkpb_node_link_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   15,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

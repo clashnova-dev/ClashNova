@@ -1,6 +1,38 @@
 import type zhCN from "./zh-CN.ts";
 
 const ja: Record<keyof typeof zhCN, string> = {
+  "quality.tab": "ネットワーク品質",
+  "quality.security": "ネットワークセキュリティ",
+  "quality.start": "ネットワーク品質を検査",
+  "quality.cancel": "検査を停止",
+  "quality.export": "レポートを書き出す",
+  "quality.exported": "レポートを保存しました（IP はマスク済み）",
+  "quality.exportFailed": "書き出せませんでした。再試行してください。",
+  "quality.overall": "総合品質",
+  "quality.connection": "接続品質",
+  "quality.availability": "サービス可用性",
+  "quality.reputation": "IP の評判",
+  "quality.unassessed": "未評価",
+  "quality.unconfirmed": "未確認",
+  "quality.jitter": "HTTP ジッター",
+  "quality.failure": "HTTP 失敗率",
+  "quality.withSpeed": "ダウンロード / アップロード測定を含む（通信量を消費）",
+  "quality.method": "採点基準と検査範囲",
+  "quality.scoreNote":
+    "接続点 = 遅延点 × 50% + リクエスト成功率 × 30% + ジッター点 × 20%。遅延点 = max(0, 100 − ms/10)、ジッター点 = max(0, 100 − ms/2)。利用可能は 1、部分的は 0.5、不明は除外して件数を表示。3 回の検査と全サービスの判定が揃った場合のみ総合点（接続 60% + サービス 40%）を表示。プライバシーと IP 評判は含まず、未検査を満点にしません。",
+  "quality.ipTitle": "IP 情報と品質",
+  "quality.ipType": "住宅 / ホスティング属性",
+  "quality.blacklist": "ブラックリスト検査",
+  "quality.location": "所在地",
+  "quality.source": "データソース",
+  "quality.details": "詳細を見る",
+  "quality.risk": "リスクを検出",
+  "quality.observed": "観測結果が一致",
+  "quality.connected": "接続済み",
+  "quality.disconnected": "未接続",
+  "quality.history": "現在のノードの検査履歴",
+  "quality.historyNote": "このページのセッションで直近 10 件を保持。設定変更時に消去。",
+
   "subscriptions.skippedSsrNodes":
     "sing-box は SSR に対応していません。実行用設定から {count} 個のノードを除外しました: {names}。元の購読データはすべて保持されます。",
   "error.subscriptionRuleUnsupported":
@@ -66,8 +98,6 @@ const ja: Record<keyof typeof zhCN, string> = {
   "rules.pageOf": "{page} / {pages} ページ",
 
   "check.webrtcTimeout": "タイムアウト・未確認",
-  "check.reconnectConfirm":
-    "現在の設定を再適用します。接続中は一度切断して再接続します。システム DNS や他のプロキシアプリは変更しません。",
   "check.proxyScope":
     "システム／手動プロキシは対応アプリのみ対象です。DNS、IPv6、WebRTC UDP は直接接続する場合があります。TUN に切り替えて再確認してください。",
   "check.tunScope":
@@ -764,6 +794,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "log.proxyPortReclaimed": "ポート {port} を使用していた前回のプロキシプロセスを終了しました。",
   "log.profileSaved": "サブスクリプション設定をローカルに保存しました",
   "log.signedOut": "サインアウトしました",
+  "log.proxyEgressUnconfirmed": "起動時の疎通を確認できませんでした。コアは準備完了のため接続を続行します：{error}",
   "log.coreStarted": "{path} を起動しました",
   "log.disconnectedManually": "手動で切断しました",
   "log.coreExited": "コアが終了しました：{status}",
@@ -933,8 +964,6 @@ const ja: Record<keyof typeof zhCN, string> = {
   "native.installPathInvalid": "インストールパスが無効です",
   "native.windowsDirNotFound": "Windows のシステムディレクトリが見つかりませんでした",
   "native.tunNoFinalOutbound": "TUN に既定の outbound がありません",
-  "native.tunCoreStartFailed":
-    "TUN コアの起動に失敗しました。このアカウントには仮想ネットワークアダプターの作成が許可されていない可能性があります。システムの承認を確認するか、システムプロキシモードに切り替えてください。",
   "native.tunCoreNotStarted": "TUN コアが起動しませんでした",
   "native.tunCoreStopped": "TUN コアが停止しました",
   "native.tunStopUnconfirmed":
@@ -1021,13 +1050,24 @@ const ja: Record<keyof typeof zhCN, string> = {
   "secnet.repairHint":
     "プロキシの異常や切り替えの後にネットワークがつながらなくなったとき、ワンクリックでシステムプロキシをリセットします",
   "secnet.repairOpen": "修復",
+  "secnet.repairConfirm":
+    "選択した修復を実行して再検査します。接続が一時中断する場合があります。DNS キャッシュの消去には管理者認証が必要な場合があります。",
+  "secnet.actionConnection": "現在のノード設定を再適用し、失敗した接続を再構築",
+  "secnet.actionProxy": "ClashNova が保存したプロキシ設定を復元し、現在のモードを再適用",
+  "secnet.actionDns": "システム DNS キャッシュを消去して再解決",
+  "secnet.statusPending": "修復待ち",
+  "secnet.statusUnresolved": "異常が継続",
+  "secnet.repairStillProblem":
+    "修復処理は完了しましたが、再検査で異常が残っています。DNS、ノード、上流ネットワークを確認してください。",
+  "native.dnsRepairFailed": "DNS キャッシュを消去できませんでした：{error}",
+  "native.dnsRepairTimeout": "DNS キャッシュの消去がタイムアウトしました。システム認証を完了して再試行してください。",
+  "native.dnsRepairUnsupported": "対応する DNS キャッシュサービスがありません。",
   "secnet.repairTitle": "ネットワーク修復",
-  "secnet.repairDesc":
-    "ワンクリック修復はシステムプロキシを再同期し、ネットワーク診断を更新します。プロキシが異常終了した後にインターネットに接続できない、モードを切り替えた後に通信できないといった問題の解決に使います。",
+  "secnet.repairDesc": "プロキシ設定の復元、接続の再構築、DNS キャッシュの消去と再検査を行います。",
   "secnet.repairRun": "ワンクリック修復",
   "secnet.repairDesktopOnly": "ネットワーク修復はデスクトップ版でのみ利用できます。",
   "secnet.repairRecheck": "再検査",
-  "secnet.repairNoIssue": "問題は見つかりませんでした。ネットワークは正常です。",
+  "secnet.repairNoIssue": "修復可能なプロキシの問題はありません。",
   "secnet.itemConnection": "プロキシ接続",
   "secnet.itemProxy": "システムプロキシ",
   "secnet.itemDns": "DNS 解決",
@@ -1037,6 +1077,8 @@ const ja: Record<keyof typeof zhCN, string> = {
   "secnet.statusProblem": "異常",
   "secnet.statusFixing": "修復中…",
   "secnet.statusFixed": "修復済み",
+  "secnet.statusOff": "未有効",
+  "secnet.statusUnknown": "未確認",
   "secnet.statusFailed": "修復失敗",
   "check.notRun": "未検査",
   "check.running": "検査中",

@@ -147,6 +147,8 @@ function legacyDnsAddressToServer(
 export function normalizeLegacyDns(dns: unknown): void {
   if (!dns || typeof dns !== "object") return;
   const block = dns as Record<string, any>;
+  // 1.15 缓存已按服务器隔离，旧开关可以直接移除。
+  delete block.independent_cache;
   const servers = Array.isArray(block.servers) ? (block.servers as Record<string, unknown>[]) : null;
   const fakeip = block.fakeip && typeof block.fakeip === "object" ? block.fakeip : null;
   const hasLegacy =

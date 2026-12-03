@@ -35,6 +35,9 @@ enum Command {
   HEARTBEAT = 1002;
   HEARTBEAT_ACK = 1003;
   BYE = 1004;
+  CREDENTIAL_OFFER = 1100;
+  CREDENTIAL_READY = 1101;
+  CREDENTIAL_ACK = 1102;
 
   // 20xx 配置（阶段 2）
   CONFIG_CHANGED = 2000;
@@ -71,6 +74,8 @@ message AgentCapabilities {
   string core = 1;
   // speed_limit 表示内核是否带按用户限速服务。
   bool speed_limit = 2;
+  // Agent can durably stage credentials before acknowledging a rotation.
+  bool credential_rotation = 3;
 }
 
 // Hello 是 agent 开连后的首帧（command=HELLO）。
@@ -174,3 +179,14 @@ message SecurityReport {
 message FirewallReportAck {
   bool ok = 1;
 }
+
+// Offered only over an authenticated TLS WebSocket. Never log this payload.
+message CredentialOffer {
+  string rotation_id = 1;
+  string token = 2;
+  int64 expires_at_unix_ms = 3;
+}
+
+// READY means the candidate is already persisted alongside the current token.
+message CredentialReady { string rotation_id = 1; }
+message CredentialAck { string rotation_id = 1; }

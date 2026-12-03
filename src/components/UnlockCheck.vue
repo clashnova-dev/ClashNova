@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, onUnmounted, ref } from "vue";
+  import { computed, onUnmounted, ref, watch } from "vue";
   import { invoke } from "@tauri-apps/api/core";
   import { RefreshCw } from "@lucide/vue";
   import HelpTip from "./ui/HelpTip.vue";
@@ -9,6 +9,15 @@
 
   const { t, tx, isNative, connected, selectedNode, selectedNodeName } = useApp();
 
+  import { services, type ServiceResult } from "../lib/quality-services";
+  const props = defineProps<{
+    disabled?: boolean;
+    checking?: boolean;
+    checkError?: string;
+    report?: ServiceResult[];
+    runCheck?: (ids: string[]) => Promise<void>;
+  }>();
+  const emit = defineEmits<{ running: [value: boolean]; cancel: [] }>();
   type Status = "available" | "partial" | "region_blocked" | "unreachable" | "unknown";
   type Item = { serviceId: string; status: Status; region: string };
   type Group = "all" | "ai" | "streaming" | "other";
@@ -20,37 +29,6 @@
     query: "?no-inline",
   }) as Record<string, string>;
   const failedLogos = ref<Record<string, boolean>>({});
-
-  const services = [
-    { id: "chatgpt", name: "unlock.chatgpt", group: "ai" },
-    { id: "claude", name: "unlock.claude", group: "ai" },
-    { id: "gemini", name: "unlock.gemini", group: "ai" },
-    { id: "copilot", name: "unlock.copilot", group: "ai" },
-    { id: "perplexity", name: "unlock.perplexity", group: "ai" },
-    { id: "metaai", name: "unlock.metaai", group: "ai" },
-    { id: "netflix", name: "unlock.netflix", group: "streaming" },
-    { id: "disney", name: "unlock.disney", group: "streaming" },
-    { id: "youtube", name: "unlock.youtube", group: "streaming" },
-    { id: "prime", name: "unlock.prime", group: "streaming" },
-    { id: "max", name: "unlock.max", group: "streaming" },
-    { id: "paramount", name: "unlock.paramount", group: "streaming" },
-    { id: "peacock", name: "unlock.peacock", group: "streaming" },
-    { id: "hulu", name: "unlock.hulu", group: "streaming" },
-    { id: "dazn", name: "unlock.dazn", group: "streaming" },
-    { id: "abema", name: "unlock.abema", group: "streaming" },
-    { id: "bahamut", name: "unlock.bahamut", group: "streaming" },
-    { id: "bilibili", name: "unlock.bilibili", group: "streaming" },
-    { id: "bbc", name: "unlock.bbc", group: "streaming" },
-    { id: "iqiyi", name: "unlock.iqiyi", group: "streaming" },
-    { id: "kktv", name: "unlock.kktv", group: "streaming" },
-    { id: "viu", name: "unlock.viu", group: "streaming" },
-    { id: "mytvsuper", name: "unlock.mytvsuper", group: "streaming" },
-    { id: "spotify", name: "unlock.spotify", group: "streaming" },
-    { id: "tiktok", name: "unlock.tiktok", group: "streaming" },
-    { id: "apple", name: "unlock.apple", group: "other" },
-    { id: "wikipedia", name: "unlock.wikipedia", group: "other" },
-    { id: "reddit", name: "unlock.reddit", group: "other" },
-  ] as const;
 
   function logo(id: string) {
     return icons[`../assets/unlock/${id}.png`] ?? "";
@@ -74,12 +52,13 @@
   const filter = ref<Group>("all");
   const results = ref<Record<string, Item>>({});
   const running = ref(false);
+  const isRunning = computed(() => running.value || props.checking);
   const ran = ref(false);
   const error = ref<Text>("");
   const busy = ref<string[]>([]);
   let ticket = 0;
 
-  const visible = computed(() =>
+  const filtered = computed(() =>
     filter.value === "all" ? services : services.filter(service => service.group === filter.value)
   );
   const nodeLabel = computed(() =>
@@ -92,8 +71,19 @@
   }
 
   async function run(ids: string[], refresh: boolean) {
+    if (isRunning.value || props.disabled) return;
+    if (props.runCheck) {
+      busy.value = ids;
+      try {
+        await props.runCheck(ids);
+      } finally {
+        busy.value = [];
+      }
+      return;
+    }
     const current = ++ticket;
     running.value = true;
+    emit("running", true);
     busy.value = ids;
     error.value = "";
     if (!isNative) {
@@ -116,11 +106,30 @@
     }
     if (current === ticket) {
       running.value = false;
+      emit("running", false);
       ran.value = true;
       busy.value = [];
     }
   }
 
+  watch(
+    () => props.report,
+    report => {
+      results.value = Object.fromEntries((report || []).map(item => [item.serviceId, item]));
+      ran.value = !!report?.length;
+    },
+    { immediate: true }
+  );
+  watch([selectedNode, connected], () => {
+    if (props.runCheck) return;
+    ticket++;
+    results.value = {};
+    ran.value = false;
+    if (running.value && isNative) void invoke("unlock_cancel").catch(() => undefined);
+    running.value = false;
+    busy.value = [];
+    emit("running", false);
+  });
   onUnmounted(() => {
     ticket += 1;
     if (isNative) void invoke("unlock_cancel").catch(() => undefined);
@@ -128,21 +137,23 @@
 </script>
 
 <template>
-  <section class="card unlock" :aria-label="t('unlock.title')" :aria-busy="running">
+  <section class="card unlock" :aria-label="t('unlock.title')" :aria-busy="isRunning">
     <header class="unlock-head">
       <h2>{{ t("unlock.title") }}<HelpTip :text="t('unlock.subtitle')" /></h2>
+      <BaseButton v-if="checking" @click="emit('cancel')">{{ t("quality.cancel") }}</BaseButton>
       <BaseButton
+        v-else
         variant="primary"
-        :disabled="running"
+        :disabled="isRunning || disabled"
         @click="
           run(
-            visible.map(service => service.id),
+            filtered.map(service => service.id),
             ran
           )
         "
       >
         <RefreshCw :size="16" :stroke-width="2" />{{
-          running ? t("unlock.running") : ran ? t("unlock.again") : t("unlock.start")
+          isRunning ? t("unlock.running") : ran ? t("unlock.again") : t("unlock.start")
         }}
       </BaseButton>
     </header>
@@ -161,7 +172,7 @@
       <span class="unlock-node">{{ nodeLabel }}</span>
     </div>
     <div class="unlock-grid">
-      <article v-for="service in visible" :key="service.id" class="unlock-card">
+      <article v-for="service in filtered" :key="service.id" class="unlock-card">
         <div class="unlock-card-top">
           <img
             v-if="logo(service.id) && !failedLogos[service.id]"
@@ -177,7 +188,7 @@
           }}</span>
           <BaseButton
             class="unlock-retry"
-            :disabled="running"
+            :disabled="isRunning || disabled"
             :aria-label="t('unlock.retry', { name: t(service.name) })"
             @click="run([service.id], true)"
           >
@@ -191,7 +202,7 @@
         >
       </article>
     </div>
-    <p v-if="error" class="form-error" role="alert">{{ tx(error) }}</p>
+    <p v-if="error || checkError" class="form-error" role="alert">{{ tx(checkError || error) }}</p>
   </section>
 </template>
 

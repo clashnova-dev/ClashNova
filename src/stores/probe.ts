@@ -28,6 +28,7 @@ export const useProbeStore = defineStore(
     const { addActivity } = useLogsStore();
 
     const testing = ref(false);
+    const qualityTesting = ref(false);
     const probeSummary = ref<Text>("");
     const speedTesting = ref(false);
     const speedProgressMbps = ref(0);
@@ -138,6 +139,10 @@ export const useProbeStore = defineStore(
     }
 
     async function testLatencies(only?: string[]) {
+      if (qualityTesting.value || speedTesting.value || chainTesting.value) {
+        message.value = "nodes.testBusy";
+        return;
+      }
       const { bridge } = useConnectionStore();
       if (testing.value) {
         cancelProbes();
@@ -249,7 +254,7 @@ export const useProbeStore = defineStore(
         return;
       }
       if (ids.length < 2) return;
-      if (testing.value) {
+      if (testing.value || qualityTesting.value || speedTesting.value) {
         message.value = "nodes.testBusy";
         return;
       }
@@ -303,7 +308,7 @@ export const useProbeStore = defineStore(
         (selectedNode.value === AUTOMATIC_NODE_ID
           ? nodes.value.find(node => outboundTag(node.id, external) === automaticSelection.value?.tag)?.id
           : selectedNode.value);
-      if (testing.value) {
+      if (testing.value || qualityTesting.value || chainTesting.value) {
         speedError.value = "nodes.testBusy";
         return;
       }
@@ -387,6 +392,7 @@ export const useProbeStore = defineStore(
     }
 
     return {
+      qualityTesting,
       testing,
       probeSummary,
       speedTesting,

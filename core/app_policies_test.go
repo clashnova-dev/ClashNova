@@ -45,8 +45,31 @@ func policyRequest(handler http.Handler, body string, authorized bool) *httptest
 	handler.ServeHTTP(w, r)
 	return w
 }
-func owner(path string) adapter.InboundContext {
-	return adapter.InboundContext{ProcessInfo: &adapter.ConnectionOwner{ProcessPath: path}}
+func owner(paths ...string) adapter.InboundContext {
+	return adapter.InboundContext{ProcessInfo: &adapter.ConnectionOwner{ProcessPaths: paths}}
+}
+
+func TestMultipleProcessPathsPreservePolicyPriority(t *testing.T) {
+	policies, err := compilePolicies(map[string]string{"Allowed": "direct", "Blocked": "block"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := new(policyState)
+	state.current.Store(&policies)
+	for _, paths := range [][]string{
+		{"/usr/bin/Allowed", "/usr/bin/Blocked"},
+		{"/usr/bin/Blocked", "/usr/bin/Allowed"},
+	} {
+		metadata := owner(paths...)
+		if !(&livePolicyRule{state: state, kind: "block"}).Match(&metadata) ||
+			(&livePolicyRule{state: state, kind: "direct"}).Match(&metadata) ||
+			!(&policyGuard{state: state}).blocked(metadata) {
+			t.Fatalf("block lost priority across process paths: %v", paths)
+		}
+	}
+	if policies.policy("", "/usr/bin/Unknown") != "inherit" {
+		t.Fatal("missing process identity must not match an application policy")
+	}
 }
 
 type testOutbound struct{ adapter.Outbound }
@@ -96,7 +119,7 @@ func TestPolicyUpdateClosesOnlyAffectedStreamsAndCanBeUndone(t *testing.T) {
 	tracked := func(path string) (net.Conn, net.Conn) {
 		a, b := net.Pipe()
 		t.Cleanup(func() { a.Close(); b.Close() })
-		metadata := owner(path)
+		metadata := owner("/usr/bin/Unknown", path)
 		metadata.OutboundChain = []adapter.Outbound{out}
 		return traffic.RoutedConnection(ctx, a, metadata, nil, out), b
 	}

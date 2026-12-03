@@ -5,6 +5,12 @@ import { type MockHandlers } from "./state";
 
 export function probeMock(): MockHandlers {
   return {
+    probe_unlock: () => {
+      throw unsupported("preview.probeNeedsDesktop");
+    },
+    save_quality_report: () => {
+      throw unsupported("preview.probeNeedsDesktop");
+    },
     probe_node: () => {
       throw unsupported("preview.latencyNeedsDesktop");
     },
