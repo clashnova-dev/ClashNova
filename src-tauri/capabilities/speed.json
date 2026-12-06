@@ -1,0 +1,11 @@
+{
+  "identifier": "speed-window",
+  "description": "任务栏网速悬浮窗(Windows)",
+  "windows": ["speed"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-always-on-top",
+    "allow-connection-traffic"
+  ]
+}

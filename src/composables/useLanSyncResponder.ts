@@ -2,6 +2,7 @@ import { onMounted, onBeforeUnmount } from "vue";
 import { confirmation } from "../lib/confirmation";
 import { msg } from "../i18n";
 import { useConnectionStore } from "../stores/connection";
+import { useI18nStore } from "../stores/i18n";
 import { useSubscriptionsStore } from "../stores/subscriptions";
 import { notifications } from "../lib/notifications";
 import type { LanPairRequest } from "../lib/lan-transfer";
@@ -18,25 +19,30 @@ export function useLanSyncResponder() {
   async function onRequest(req: LanPairRequest) {
     if (disposed) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const dialog = confirmation.requestOwned({
+      title: "lan.syncReqTitle",
+      body: msg("lan.syncReqBody", { alias: req.peerAlias }),
+      confirmLabel: "common.allow",
+      details: ["lan.syncReqHint"],
+    });
     const approved = await Promise.race<boolean>([
-      confirmation.request({
-        title: "lan.syncReqTitle",
-        body: msg("lan.syncReqBody", { alias: req.peerAlias }),
-        confirmLabel: "common.allow",
-        details: ["lan.syncReqHint"],
-      }),
+      dialog.result,
       new Promise<boolean>(resolve => (timer = setTimeout(() => resolve(false), 30_000))),
     ]);
     if (timer) clearTimeout(timer);
-    // 超时胜出时确认弹窗仍开着（单弹窗模型，占位的就是本请求），关掉它。
-    if (!approved) confirmation.cancel();
+    // When the timeout wins, THIS request's dialog may still be open: close it. `dialog.cancel`
+    // settles only the dialog this request opened, never one the user is looking at for
+    // something else (port release, network settings…).
+    if (!approved) dialog.cancel();
     try {
       const b = await bridge();
       if (approved) await b.lan.respondSync(req.requestId, true, subs.buildLanSyncPayload());
       else await b.lan.respondSync(req.requestId, false, "");
     } catch (e) {
+      // Backend errors arrive as i18n keys (e.g. "native.lanError"); the toast renders its
+      // body verbatim, so translate here.
       notifications.show({
-        body: e instanceof Error ? e.message : String(e),
+        body: useI18nStore().tx(e instanceof Error ? e.message : String(e)),
         kind: "error",
         native: false,
       });

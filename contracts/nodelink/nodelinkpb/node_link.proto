@@ -145,6 +145,15 @@ message Metric {
   optional double tx_bytes_per_second = 6;
   optional int32 connections = 7;
   bool core_ready = 8;
+  // 主流探针口径的机器指标（老 agent 不报，服务端按缺省处理）。
+  optional double disk_percent = 9;        // 根分区已用百分比
+  optional double swap_percent = 10;       // SwapTotal=0 时不报
+  optional double load1 = 11;              // /proc/loadavg 1/5/15 分钟
+  optional double load5 = 12;
+  optional double load15 = 13;
+  optional int64 uptime_seconds = 14;      // 系统开机时长
+  optional uint64 rx_total_bytes = 15;     // 物理网卡自开机累计收/发字节
+  optional uint64 tx_total_bytes = 16;
 }
 
 // LogItem 是一条节点运行日志。

@@ -61,7 +61,7 @@ pub struct Controls {
 /// Menu text is copy, so it lives in the frontend dictionary (`tray.*`) and arrives with every
 /// `sync_tray`. The menu itself is built in `setup`, before the webview has loaded, and Show window
 /// and Quit must work even if it never loads, so these English fallbacks cover the time until the
-/// first sync. The last three are the connection states shown by the `status` item.
+/// first sync. The last four are the connection states shown by the `status` item.
 const FALLBACK: &[(&str, &str)] = &[
     ("open", "Show window"),
     ("system", "System proxy"),
@@ -80,6 +80,7 @@ const FALLBACK: &[(&str, &str)] = &[
     ("help", "Help…"),
     ("quit", "Quit ClashNova"),
     ("connected", "Connected"),
+    ("reconnecting", "Reconnecting…"),
     ("failed", "Connection failed"),
     ("idle", "Disconnected"),
 ];
@@ -230,11 +231,13 @@ pub struct TraySnapshot {
 }
 
 #[tauri::command]
+/// Returns false when the refresh was skipped because the core lock was contended; the
+/// frontend retries shortly, so the tray does not stay one state behind.
 pub fn sync_tray(
     app: AppHandle,
     state: State<Arc<Mutex<Core>>>,
     snapshot: TraySnapshot,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let TraySnapshot {
         show_tray_speed,
         mode,
@@ -251,22 +254,25 @@ pub fn sync_tray(
     controls
         .show_speed
         .store(show_tray_speed, Ordering::Relaxed);
+    // Windows: the live rates live in a floating taskbar widget instead of a tray title.
+    crate::speed_window::ensure(&app, show_tray_speed);
     // A connect operation holds the core lock while validating the node.
     // Skip this refresh rather than block the native menu/UI thread.
     let Ok(core) = state.try_lock() else {
-        return Ok(());
+        return Ok(false);
     };
     let phase = core.phase;
     drop(core);
     let controls = app.state::<Controls>();
-    let connected = matches!(phase, Phase::Connected | Phase::Reconnecting);
+    // Reconnecting means the tunnel is DOWN right now: the icon and status must not claim a
+    // working connection while auto-recovery cycles (possibly for half a minute).
+    let connected = phase == Phase::Connected;
     let text = |id: &str| label_text(&labels, id);
-    let label = text(if connected {
-        "connected"
-    } else if phase == Phase::Failed {
-        "failed"
-    } else {
-        "idle"
+    let label = text(match phase {
+        Phase::Connected => "connected",
+        Phase::Reconnecting => "reconnecting",
+        Phase::Failed => "failed",
+        _ => "idle",
     });
     let update = || -> tauri::Result<()> {
         if let Some(tray) = app.tray_by_id("airport") {
@@ -320,7 +326,12 @@ pub fn sync_tray(
         controls
             .connect
             .set_enabled(ready && !busy && matches!(phase, Phase::Idle | Phase::Failed))?;
-        controls.disconnect.set_enabled(connected && !busy)?;
+        // Disconnect stays available while reconnecting (it stops the retry loop) and while a
+        // connect is in flight (it cancels it); `busy` only gates it when already connected.
+        controls.disconnect.set_enabled(
+            (matches!(phase, Phase::Connected | Phase::Reconnecting) && !busy)
+                || matches!(phase, Phase::Preparing | Phase::Connecting),
+        )?;
         controls.connect.set_text(text("connect"))?;
         controls.disconnect.set_text(text("disconnect"))?;
         controls.route_title.set_text(text("route-title"))?;
@@ -341,7 +352,8 @@ pub fn sync_tray(
 
         Ok(())
     };
-    update().map_err(|e| e.to_string())
+    update().map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 impl Controls {

@@ -21,8 +21,19 @@
     privacy: { label: string; text: Text; tone: PrivacyTone }[];
   }>();
   const emit = defineEmits<{ security: []; running: [value: boolean] }>();
-  const { t, tx, isNative, connected, phase, connectionMode, routeMode, selectedNode, selectedNodeName, rawProfile } =
-    useApp();
+  const {
+    t,
+    tx,
+    locale,
+    isNative,
+    connected,
+    phase,
+    connectionMode,
+    routeMode,
+    selectedNode,
+    selectedNodeName,
+    rawProfile,
+  } = useApp();
   const quality = useNetworkQuality();
   const {
     current,
@@ -94,7 +105,7 @@
       const saved = await exportQualityReport(
         {
           title: t("quality.tab"),
-          subtitle: `${tx(selectedNodeName.value)} · ${current.value?.checkedAt ? new Date(current.value.checkedAt).toLocaleString() : t("check.notRun")}`,
+          subtitle: `${tx(selectedNodeName.value)} · ${current.value?.checkedAt ? new Date(current.value.checkedAt).toLocaleString(locale.value) : t("check.notRun")}`,
           metrics: [
             { label: t("quality.overall"), value: display(scores.value.overall) },
             { label: t("quality.connection"), value: display(scores.value.connection) },
@@ -231,7 +242,7 @@
         <p>{{ t("quality.scoreNote") }}</p>
       </details>
       <p v-if="current" class="quality__note">
-        {{ t("check.checkedAt", { time: new Date(current.checkedAt).toLocaleString() }) }}
+        {{ t("check.checkedAt", { time: new Date(current.checkedAt).toLocaleString(locale) }) }}
       </p>
       <p v-if="error || current?.error" class="form-error" role="alert">{{ tx(error || current?.error) }}</p>
       <p v-if="!isNative" class="quality__note">{{ t("check.desktopOnly") }}</p>
@@ -280,7 +291,7 @@
           </div>
         </dl>
         <p v-if="ip" class="quality__note">
-          {{ t("quality.source") }}: {{ ip.source }} · {{ new Date(ip.checkedAt).toLocaleString() }} ·
+          {{ t("quality.source") }}: {{ ip.source }} · {{ new Date(ip.checkedAt).toLocaleString(locale) }} ·
           {{ t(ip.viaProxy && routeMode !== "direct" ? "exit.proxyExit" : "exit.directExit") }}
         </p>
         <p v-if="ipError" class="form-error" role="alert">{{ tx(ipError) }}</p>
@@ -315,7 +326,7 @@
       <h3>{{ t("quality.history") }}</h3>
       <p class="quality__note">{{ t("quality.historyNote") }}</p>
       <div v-for="item in [...history[currentId]].reverse()" :key="item.checkedAt" class="quality__history-row">
-        <time>{{ new Date(item.checkedAt).toLocaleString() }}</time><span
+        <time>{{ new Date(item.checkedAt).toLocaleString(locale) }}</time><span
           >{{ display(latencyStats(item.samples).latency, " ms") }} · {{ t("quality.connection") }}
           {{ display(qualityScores(item, services.length).connection) }}</span
         >

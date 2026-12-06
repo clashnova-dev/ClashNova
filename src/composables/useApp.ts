@@ -64,6 +64,7 @@ export function create() {
     importDialog,
     profileNameInput,
     activeSub,
+    newProfileAutoUpdateHours,
     currentExternal,
     importTarget,
     profileLabel,
@@ -137,7 +138,16 @@ export function create() {
     automaticSelection,
     sortedNodes,
   } = storeToRefs(probe);
-  const { latencyTone, latencyLabel, testLatencies, testChain, clearChainTest, testSpeed, cancelSpeedTest } = probe;
+  const {
+    latencyTone,
+    latencyLabel,
+    testLatencies,
+    retestNode,
+    testChain,
+    clearChainTest,
+    testSpeed,
+    cancelSpeedTest,
+  } = probe;
 
   const account = useAccountStore();
   const { baseUrl, accountMenu, localMode, rememberMe, email, password, access, loginError } = storeToRefs(account);
@@ -183,7 +193,7 @@ export function create() {
   const { windowAction } = windowStore;
 
   const connection = useConnectionStore();
-  const { routeMode, chinaGeosite, adBlock } = storeToRefs(connection);
+  const { routeMode, chinaGeosite, adBlock, cancelRequested } = storeToRefs(connection);
   const {
     bridge,
     buildProfileConfig,
@@ -208,6 +218,7 @@ export function create() {
     message,
     busy,
     connectionAction,
+    cancelRequested,
     connectionProgress,
     guardBlocking,
     guardArmed,
@@ -246,6 +257,7 @@ export function create() {
     importDialog,
     profileNameInput,
     activeSub,
+    newProfileAutoUpdateHours,
     currentExternal,
     importTarget,
     profileLabel,
@@ -311,6 +323,7 @@ export function create() {
     latencyTone,
     latencyLabel,
     testLatencies,
+    retestNode,
     testChain,
     clearChainTest,
     testSpeed,

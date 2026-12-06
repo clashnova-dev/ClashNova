@@ -16,7 +16,8 @@
         <dl class="pnm-stats">
           <div>
             <dt>{{ t("connections.statApps") }}</dt>
-            <dd>{{ groups.filter(group => group.rows.length).length }}</dd>
+            <!-- Counts what the apps table actually lists (closed-only groups included). -->
+            <dd>{{ groups.length }}</dd>
           </div>
           <div>
             <dt>{{ t("connections.statConns") }}</dt>
@@ -191,7 +192,16 @@
               <tr
                 v-for="row in visibleRows"
                 :key="row.id"
-                v-memo="[row.download, row.upload, row.downloadSpeed, row.uploadSpeed, selection?.row.id === row.id]"
+                v-memo="[
+                  row.download,
+                  row.upload,
+                  row.downloadSpeed,
+                  row.uploadSpeed,
+                  selection?.row.id === row.id,
+                  status,
+                  chain(row),
+                  locale,
+                ]"
                 class="pnm-connection-row"
                 :class="{ selected: selection?.row.id === row.id }"
                 @click="openConnection(row, $event)"
@@ -344,6 +354,7 @@
 <script setup lang="ts">
   import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch, type Component } from "vue";
   import { useVirtualWindow } from "../../composables/useVirtualWindow";
+  import { formatBytes } from "../../lib/bytes";
   import DataTable from "../../components/ui/DataTable.vue";
   import RulesPage from "../rules/index.vue";
   import SearchField from "../../components/ui/SearchField.vue";
@@ -576,16 +587,7 @@
   );
   const policyOf = (app: string): AppPolicy => draft.value[app] ?? savedOf(app);
   const policyShort = (app: string) => t(policyShortKey[savedOf(app)]);
-  function bytes(value: number) {
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let v = Math.max(0, value || 0),
-      i = 0;
-    while (v >= 1024 && i < units.length - 1) {
-      v /= 1024;
-      i++;
-    }
-    return `${v.toFixed(i ? 1 : 0)} ${units[i]}`;
-  }
+  const bytes = formatBytes;
   const groups = computed<AppGroup[]>(() =>
     applicationGroups(snapshot.value.active, snapshot.value.closed, appPolicies.value)
   );

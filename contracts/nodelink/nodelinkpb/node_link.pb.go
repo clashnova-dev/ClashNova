@@ -734,8 +734,17 @@ type Metric struct {
 	TxBytesPerSecond *float64               `protobuf:"fixed64,6,opt,name=tx_bytes_per_second,json=txBytesPerSecond,proto3,oneof" json:"tx_bytes_per_second,omitempty"`
 	Connections      *int32                 `protobuf:"varint,7,opt,name=connections,proto3,oneof" json:"connections,omitempty"`
 	CoreReady        bool                   `protobuf:"varint,8,opt,name=core_ready,json=coreReady,proto3" json:"core_ready,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// 主流探针口径的机器指标（老 agent 不报，服务端按缺省处理）。
+	DiskPercent   *float64 `protobuf:"fixed64,9,opt,name=disk_percent,json=diskPercent,proto3,oneof" json:"disk_percent,omitempty"`  // 根分区已用百分比
+	SwapPercent   *float64 `protobuf:"fixed64,10,opt,name=swap_percent,json=swapPercent,proto3,oneof" json:"swap_percent,omitempty"` // SwapTotal=0 时不报
+	Load1         *float64 `protobuf:"fixed64,11,opt,name=load1,proto3,oneof" json:"load1,omitempty"`                                // /proc/loadavg 1/5/15 分钟
+	Load5         *float64 `protobuf:"fixed64,12,opt,name=load5,proto3,oneof" json:"load5,omitempty"`
+	Load15        *float64 `protobuf:"fixed64,13,opt,name=load15,proto3,oneof" json:"load15,omitempty"`
+	UptimeSeconds *int64   `protobuf:"varint,14,opt,name=uptime_seconds,json=uptimeSeconds,proto3,oneof" json:"uptime_seconds,omitempty"` // 系统开机时长
+	RxTotalBytes  *uint64  `protobuf:"varint,15,opt,name=rx_total_bytes,json=rxTotalBytes,proto3,oneof" json:"rx_total_bytes,omitempty"`  // 物理网卡自开机累计收/发字节
+	TxTotalBytes  *uint64  `protobuf:"varint,16,opt,name=tx_total_bytes,json=txTotalBytes,proto3,oneof" json:"tx_total_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Metric) Reset() {
@@ -822,6 +831,62 @@ func (x *Metric) GetCoreReady() bool {
 		return x.CoreReady
 	}
 	return false
+}
+
+func (x *Metric) GetDiskPercent() float64 {
+	if x != nil && x.DiskPercent != nil {
+		return *x.DiskPercent
+	}
+	return 0
+}
+
+func (x *Metric) GetSwapPercent() float64 {
+	if x != nil && x.SwapPercent != nil {
+		return *x.SwapPercent
+	}
+	return 0
+}
+
+func (x *Metric) GetLoad1() float64 {
+	if x != nil && x.Load1 != nil {
+		return *x.Load1
+	}
+	return 0
+}
+
+func (x *Metric) GetLoad5() float64 {
+	if x != nil && x.Load5 != nil {
+		return *x.Load5
+	}
+	return 0
+}
+
+func (x *Metric) GetLoad15() float64 {
+	if x != nil && x.Load15 != nil {
+		return *x.Load15
+	}
+	return 0
+}
+
+func (x *Metric) GetUptimeSeconds() int64 {
+	if x != nil && x.UptimeSeconds != nil {
+		return *x.UptimeSeconds
+	}
+	return 0
+}
+
+func (x *Metric) GetRxTotalBytes() uint64 {
+	if x != nil && x.RxTotalBytes != nil {
+		return *x.RxTotalBytes
+	}
+	return 0
+}
+
+func (x *Metric) GetTxTotalBytes() uint64 {
+	if x != nil && x.TxTotalBytes != nil {
+		return *x.TxTotalBytes
+	}
+	return 0
 }
 
 // LogItem 是一条节点运行日志。
@@ -1281,7 +1346,7 @@ const file_nodelinkpb_node_link_proto_rawDesc = "" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\")\n" +
 	"\rConfigChanged\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\x04R\aversion\"\x99\x03\n" +
+	"\aversion\x18\x01 \x01(\x04R\aversion\"\xb8\x06\n" +
 	"\x06Metric\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
 	"\n" +
@@ -1293,12 +1358,30 @@ const file_nodelinkpb_node_link_proto_rawDesc = "" +
 	"\x13tx_bytes_per_second\x18\x06 \x01(\x01H\x03R\x10txBytesPerSecond\x88\x01\x01\x12%\n" +
 	"\vconnections\x18\a \x01(\x05H\x04R\vconnections\x88\x01\x01\x12\x1d\n" +
 	"\n" +
-	"core_ready\x18\b \x01(\bR\tcoreReadyB\x0e\n" +
+	"core_ready\x18\b \x01(\bR\tcoreReady\x12&\n" +
+	"\fdisk_percent\x18\t \x01(\x01H\x05R\vdiskPercent\x88\x01\x01\x12&\n" +
+	"\fswap_percent\x18\n" +
+	" \x01(\x01H\x06R\vswapPercent\x88\x01\x01\x12\x19\n" +
+	"\x05load1\x18\v \x01(\x01H\aR\x05load1\x88\x01\x01\x12\x19\n" +
+	"\x05load5\x18\f \x01(\x01H\bR\x05load5\x88\x01\x01\x12\x1b\n" +
+	"\x06load15\x18\r \x01(\x01H\tR\x06load15\x88\x01\x01\x12*\n" +
+	"\x0euptime_seconds\x18\x0e \x01(\x03H\n" +
+	"R\ruptimeSeconds\x88\x01\x01\x12)\n" +
+	"\x0erx_total_bytes\x18\x0f \x01(\x04H\vR\frxTotalBytes\x88\x01\x01\x12)\n" +
+	"\x0etx_total_bytes\x18\x10 \x01(\x04H\fR\ftxTotalBytes\x88\x01\x01B\x0e\n" +
 	"\f_cpu_percentB\x11\n" +
 	"\x0f_memory_percentB\x16\n" +
 	"\x14_rx_bytes_per_secondB\x16\n" +
 	"\x14_tx_bytes_per_secondB\x0e\n" +
-	"\f_connections\"\x8a\x01\n" +
+	"\f_connectionsB\x0f\n" +
+	"\r_disk_percentB\x0f\n" +
+	"\r_swap_percentB\b\n" +
+	"\x06_load1B\b\n" +
+	"\x06_load5B\t\n" +
+	"\a_load15B\x11\n" +
+	"\x0f_uptime_secondsB\x11\n" +
+	"\x0f_rx_total_bytesB\x11\n" +
+	"\x0f_tx_total_bytes\"\x8a\x01\n" +
 	"\aLogItem\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1c\n" +
 	"\n" +

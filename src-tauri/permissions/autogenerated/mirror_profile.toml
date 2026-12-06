@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mirror-profile"
+description = "Enables the mirror_profile command without any pre-configured scope."
+commands.allow = ["mirror_profile"]
+
+[[permission]]
+identifier = "deny-mirror-profile"
+description = "Denies the mirror_profile command without any pre-configured scope."
+commands.deny = ["mirror_profile"]

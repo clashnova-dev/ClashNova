@@ -48,6 +48,7 @@
     chainGroups,
     chainSummary,
     commitChain,
+    cancelRequested,
   } = useApp();
   const pending = computed(
     () =>
@@ -73,12 +74,16 @@
           ? t("overview.clickToConnect")
           : t("overview.addASubscriptionFirst")
   );
+  // While a connect is in flight the toggle stays ENABLED and acts as "cancel"; it only goes
+  // inert once the cancel has been requested (or during an ordinary disconnect).
+  const cancellable = computed(() => connectionAction.value === "connect" && !cancelRequested.value);
   const toggleDisabled = computed(
     () =>
-      busy.value ||
-      ["PREPARING", "CONNECTING", "DISCONNECTING"].includes(phase.value) ||
-      !rawProfile.value ||
-      !selectedNode.value
+      !cancellable.value &&
+      (busy.value ||
+        ["PREPARING", "CONNECTING", "DISCONNECTING"].includes(phase.value) ||
+        !rawProfile.value ||
+        !selectedNode.value)
   );
   const hasProfileName = computed(
     () => profileLabel.value !== "overview.noActiveSubscription" && profileLabel.value !== "subscriptions.generic"
@@ -188,7 +193,13 @@
             @click="toggle"
           >
             <LoaderCircle v-if="pending" class="spin" :size="16" />{{
-              pending ? connectionHeading : connected ? t("overview.disconnect") : t("overview.connect")
+              cancellable
+                ? t("status.cancelConnect")
+                : pending
+                  ? connectionHeading
+                  : connected
+                    ? t("overview.disconnect")
+                    : t("overview.connect")
             }}
           </BaseButton>
           <BaseButton variant="link" @click="tab = 'nodes'">
@@ -259,9 +270,10 @@
           :options="[
             { value: 'system', label: t('common.systemProxy') },
             { value: 'tun', label: 'TUN' },
+            { value: 'manual', label: t('settings.manualProxy') },
           ]"
           :disabled="busy"
-          @update:model-value="setConnectionMode($event as 'system' | 'tun')"
+          @update:model-value="setConnectionMode($event as 'system' | 'tun' | 'manual')"
         />
       </div>
       <div class="ov-field">

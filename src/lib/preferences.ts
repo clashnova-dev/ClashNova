@@ -81,7 +81,7 @@ export function parsePreferences(raw: string | null): Preferences | null {
       nodeSort: value.nodeSort === "latency" ? "latency" : "default",
       probeConcurrency: Number.isInteger(value.probeConcurrency)
         ? Math.min(64, Math.max(1, value.probeConcurrency))
-        : 8,
+        : 16,
       chinaGeosite: value.chinaGeosite !== false,
       adBlock: value.adBlock === true,
       selectedNodes,

@@ -34,6 +34,7 @@ export interface CommandMap {
 
   // —— profile ——
   save_profile: { args: { config: string }; result: void };
+  mirror_profile: { args: { config: string }; result: void };
   clear_profile: { args: void; result: void };
 
   // —— network ——
@@ -133,6 +134,7 @@ export const COMMAND_NAMES = [
   "set_connection_mode",
   "select_node",
   "save_profile",
+  "mirror_profile",
   "clear_profile",
   "load_network_settings",
   "save_network_settings",

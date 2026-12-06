@@ -41,7 +41,7 @@ export const useProbeStore = defineStore(
     const probeErrors = ref<Record<string, Text>>({});
     const probeProgress = ref(0);
     const probeTotal = ref(0);
-    const probeConcurrency = ref(8);
+    const probeConcurrency = ref(16);
     const probeCancelling = ref(false);
 
     let activeProbeSession: string | null = null;
@@ -101,6 +101,9 @@ export const useProbeStore = defineStore(
     function latencyTone(id: string): Tone {
       if (id === AUTOMATIC_NODE_ID)
         return connected.value && automaticSelection.value?.delay ? delayTone(automaticSelection.value.delay) : "idle";
+      // An offline node's old measurement means nothing: the label says "offline", so a
+      // green/amber pill next to it would contradict it.
+      if (!nodes.value.find(node => node.id === id)?.agentOnline) return "idle";
       const state = probeStates.value[id];
       if (state === "failed") return "bad";
       const value = latencies.value[id];
@@ -113,12 +116,7 @@ export const useProbeStore = defineStore(
           : automaticSelection.value?.delay
             ? `${automaticSelection.value.delay} ms`
             : "nodes.testing";
-      if (
-        id === AUTOMATIC_NODE_ID
-          ? !nodes.value.some(node => node.agentOnline)
-          : !nodes.value.find(node => node.id === id)?.agentOnline
-      )
-        return "nodes.offline";
+      if (!nodes.value.find(node => node.id === id)?.agentOnline) return "nodes.offline";
       const state = probeStates.value[id];
       if (state === "queued") return "nodes.queued";
       if (state === "testing") return "nodes.testing";
@@ -165,12 +163,16 @@ export const useProbeStore = defineStore(
       probeCancelling.value = false;
       probeProgress.value = 0;
       probeTotal.value = candidates.length;
-      probeStates.value = Object.fromEntries(candidates.map(node => [node.id, "queued"]));
-      latencies.value = {};
-      probeErrors.value = {};
-      coldLatencies.value = {};
-      warmedLatencies.value = {};
+      // A subset run (single-node retest, filtered test) must not wipe the other nodes'
+      // settled states; a full run replaces the whole map so stale entries cannot linger.
+      const queued = Object.fromEntries(candidates.map(node => [node.id, "queued" as ProbeState]));
+      probeStates.value = only ? { ...probeStates.value, ...queued } : queued;
+      // Old measurements stay on screen until a fresh result replaces them (mainstream-client
+      // behavior); only the candidates' previous errors are cleared, each node's values are
+      // overwritten or dropped as its own result arrives.
+      for (const node of candidates) delete probeErrors.value[node.id];
       probeSummary.value = "nodes.preparingTest";
+      let succeeded = 0;
       const started = performance.now();
       let session: string | null = null;
       let client: Bridge | null = null;
@@ -184,7 +186,7 @@ export const useProbeStore = defineStore(
         activeProbeSession = session;
         if (run !== probeRun) return;
         let cursor = 0;
-        // Up to eight concurrent. A freed slot immediately picks the next queued node, so one slow node doesn't hold up the whole batch or block interaction.
+        // probeConcurrency workers. A freed slot immediately picks the next queued node, so one slow node doesn't hold up the whole batch or block interaction.
         const worker = async () => {
           while (run === probeRun && cursor < candidates.length) {
             const node = candidates[cursor++];
@@ -196,16 +198,21 @@ export const useProbeStore = defineStore(
               coldLatencies.value[node.id] = result.coldDelay;
               warmedLatencies.value[node.id] = result.warmed;
               probeStates.value[node.id] = "success";
+              succeeded++;
             } catch (error) {
               if (run !== probeRun) return;
               probeStates.value[node.id] = "failed";
               probeErrors.value[node.id] = String(error);
+              // A node that just failed must not keep showing its old measurement.
+              delete latencies.value[node.id];
+              delete coldLatencies.value[node.id];
+              delete warmedLatencies.value[node.id];
             }
             probeProgress.value++;
             probeSummary.value = msg("nodes.testProgress", {
               done: probeProgress.value,
               total: candidates.length,
-              count: Object.keys(latencies.value).length,
+              count: succeeded,
             });
           }
         };
@@ -220,7 +227,7 @@ export const useProbeStore = defineStore(
         if (run === probeRun) {
           const seconds = ((performance.now() - started) / 1000).toFixed(1);
           const summary = msg("nodes.testSummary", {
-            count: Object.keys(latencies.value).length,
+            count: succeeded,
             total: candidates.length,
             seconds,
           });
@@ -237,7 +244,17 @@ export const useProbeStore = defineStore(
         for (const [id, status] of Object.entries(probeStates.value)) {
           if (status === "queued" || status === "testing") delete probeStates.value[id];
         }
+        // A cancelled run ends here with the "stopping test" notice still up; clear it,
+        // or the nodes page claims to be stopping forever.
+        if (probeSummary.value === "nodes.stoppingTest") probeSummary.value = "";
       }
+    }
+
+    // One-node retest from the latency pill. A no-op while a batch runs: calling
+    // testLatencies then would toggle-cancel the whole run instead of retesting.
+    async function retestNode(id: string) {
+      if (testing.value || id === AUTOMATIC_NODE_ID) return;
+      await testLatencies([id]);
     }
 
     // End-to-end chain measurement: after applying the chain to the probe config, time one request through the exit outbound — the core routes it as entry → … → exit → target.
@@ -415,6 +432,7 @@ export const useProbeStore = defineStore(
       latencyLabel,
       cancelProbes,
       testLatencies,
+      retestNode,
       testChain,
       clearChainTest,
       testSpeed,

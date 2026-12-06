@@ -42,6 +42,7 @@
   import PairRequestDialog from "../../components/lan/PairRequestDialog.vue";
   import IncomingRequestDialog from "../../components/lan/IncomingRequestDialog.vue";
   import { notifications } from "../../lib/notifications";
+  import { confirmation } from "../../lib/confirmation";
   import { clampIntoViewport } from "../../lib/floating";
   import type { NoticeKind } from "../../lib/notification-center";
   import type { MessageKey } from "../../i18n";
@@ -417,7 +418,18 @@
   }
 
   async function unpairDevice(fp: string) {
-    if (!fp || !window.confirm(t("lan.unpair") + "?")) return;
+    // window.confirm is unreliable in Tauri WebViews (WKWebView may return false without
+    // showing a dialog): use the app's own confirmation modal.
+    if (!fp) return;
+    if (
+      !(await confirmation.request({
+        title: "lan.unpair",
+        body: "lan.unpairConfirm",
+        confirmLabel: "lan.unpair",
+        danger: true,
+      }))
+    )
+      return;
     try {
       await (await bridge()).lan.unpair(fp);
       if (disposed) return;
@@ -675,7 +687,15 @@
   }
   async function deleteItem(item: ChatItem) {
     closeMenu();
-    if (!window.confirm(t("lan.deleteConfirm"))) return;
+    if (
+      !(await confirmation.request({
+        title: "lan.delete",
+        body: "lan.deleteConfirm",
+        confirmLabel: "lan.delete",
+        danger: true,
+      }))
+    )
+      return;
     try {
       await (await bridge()).lan.deleteFile(item.id, item.savePath ?? null);
       if (disposed) return;

@@ -1,4 +1,5 @@
 import { defineStore, storeToRefs } from "pinia";
+import { formatBytes } from "../lib/bytes";
 import { ref, computed, watch, nextTick, onScopeDispose, type Component } from "vue";
 import { House, Layers, Rss, Network, ScrollText, Settings, Radar, Share2 } from "@lucide/vue";
 import { type MessageKey } from "../i18n";
@@ -105,12 +106,7 @@ export const useUiStore = defineStore(
         )[phase.value] || "status.unknown"
     );
 
-    function fmt(n: number) {
-      if (n < 1024) return `${n} B`;
-      if (n < 1024 ** 2) return `${(n / 1024).toFixed(1)} KiB`;
-      if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MiB`;
-      return `${(n / 1024 ** 3).toFixed(2)} GiB`;
-    }
+    const fmt = formatBytes;
     const airportUsage = computed<SubscriptionUsage | undefined>(() =>
       activeSub.value
         ? {

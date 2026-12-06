@@ -198,7 +198,7 @@ impl TrafficState {
     }
 }
 type Sample = Arc<Mutex<TrafficState>>;
-async fn consume(endpoint: Endpoint, sample: Sample) {
+async fn consume(endpoint: Endpoint, sample: Sample, logs: Arc<Mutex<Vec<String>>>) {
     let Ok(client) = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -208,21 +208,38 @@ async fn consume(endpoint: Endpoint, sample: Sample) {
     else {
         return;
     };
+    // A dead stream means no live rates anywhere (overview, tray, speed window). Report the
+    // first failure per session to the activity log instead of retrying in silence forever.
+    let mut reported = false;
     loop {
         let result = endpoint
             .request(&client, reqwest::Method::GET, "/traffic")
             .send()
             .await;
-        if let Ok(mut response) = result.and_then(reqwest::Response::error_for_status) {
-            let mut frames = Frames::default();
-            while let Ok(Some(bytes)) = response.chunk().await {
-                match frames.push(&bytes) {
-                    Ok(speeds) => {
-                        let now = Instant::now();
-                        let mut state = sample.lock().unwrap();
-                        state.accept_frames(speeds, now);
+        match result.and_then(reqwest::Response::error_for_status) {
+            Ok(mut response) => {
+                let mut frames = Frames::default();
+                while let Ok(Some(bytes)) = response.chunk().await {
+                    match frames.push(&bytes) {
+                        Ok(speeds) => {
+                            let now = Instant::now();
+                            let mut state = sample.lock().unwrap();
+                            state.accept_frames(speeds, now);
+                        }
+                        Err(()) => break,
                     }
-                    Err(()) => break,
+                }
+            }
+            Err(error) => {
+                if !reported {
+                    reported = true;
+                    crate::remember(
+                        &logs,
+                        &crate::message::msg(
+                            "log.trafficStreamFailed",
+                            &[("error", crate::message::text(error.to_string()))],
+                        ),
+                    );
                 }
             }
         }
@@ -234,6 +251,7 @@ async fn consume(endpoint: Endpoint, sample: Sample) {
 pub fn start(app: AppHandle, core: Arc<Mutex<Core>>) {
     let sample: Sample = Arc::default();
     app.manage(sample.clone());
+    let logs = core.lock().expect("fresh core lock").logs.clone();
     tauri::async_runtime::spawn(async move {
         let mut active = None;
         let mut task: Option<tauri::async_runtime::JoinHandle<()>> = None;
@@ -259,6 +277,7 @@ pub fn start(app: AppHandle, core: Arc<Mutex<Core>>) {
                     task = Some(tauri::async_runtime::spawn(consume(
                         endpoint,
                         sample.clone(),
+                        logs.clone(),
                     )));
                 }
             }

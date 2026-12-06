@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Speed</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        cursor: default;
+      }
+      #speed {
+        box-sizing: border-box;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 1px;
+        padding: 3px 10px;
+        border-radius: 8px;
+        background: rgba(28, 30, 36, 0.86);
+        font:
+          600 11px/14px "Segoe UI",
+          system-ui,
+          sans-serif;
+        color: #e8eaf0;
+        font-variant-numeric: tabular-nums;
+      }
+      #speed.idle {
+        color: #9aa1ad;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        pointer-events: none;
+      }
+      .arrow {
+        opacity: 0.75;
+      }
+      .up .arrow {
+        color: #7aa2ff;
+      }
+      .down .arrow {
+        color: #5ad08a;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="speed" data-tauri-drag-region>
+      <div class="row up"><span class="arrow">↑</span><span id="up">0 B/s</span></div>
+      <div class="row down"><span class="arrow">↓</span><span id="down">0 B/s</span></div>
+    </div>
+    <script type="module" src="/src/speed/main.ts"></script>
+  </body>
+</html>

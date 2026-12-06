@@ -51,7 +51,17 @@ export const useLogsStore = defineStore("logs", () => {
     if (logsLoading.value) return;
     logsLoading.value = true;
     try {
-      logs.value = await (await bridge()).log.read();
+      const next = await (await bridge()).log.read();
+      // Replacing the array re-runs the page's full parse/sort over thousands of lines every
+      // poll tick; keep the old identity when nothing changed, so computeds don't re-fire.
+      const previous = logs.value;
+      if (
+        next.length !== previous.length ||
+        next[next.length - 1] !== previous[previous.length - 1] ||
+        next[0] !== previous[0]
+      ) {
+        logs.value = next;
+      }
       logsError.value = "";
     } catch (error) {
       logsError.value = error instanceof Error ? error.message : String(error);

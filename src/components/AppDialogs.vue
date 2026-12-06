@@ -47,6 +47,16 @@
           {{ t("app.useAUrlInstead") }}
         </BaseButton>
       </div>
+      <!-- A file import has no URL to re-download, so the schedule only applies to URL subscriptions. -->
+      <div v-if="!selectedFile" class="setting-row">
+        <span>{{ t("subscriptions.autoUpdate") }}<HelpTip :text="t('subscriptions.autoUpdateHelp')" /></span
+        ><SelectMenu
+          v-model="newAutoUpdate"
+          :disabled="busy"
+          :label="t('subscriptions.autoUpdate')"
+          :options="autoUpdateOptions(t)"
+        />
+      </div>
       <p v-if="profileError" class="form-error" role="alert">{{ tx(profileError) }}</p>
       <div class="dialog-actions">
         <BaseButton :disabled="busy" @click="closeProfileDialog"> {{ t("common.cancel") }}</BaseButton><BaseButton
@@ -92,10 +102,14 @@
   </dialog>
 </template>
 <script setup lang="ts">
+  import { computed } from "vue";
   import { X, Plus } from "@lucide/vue";
   import { useApp } from "../composables/useApp";
+  import { autoUpdateOptions } from "../lib/auto-update-options";
   import BaseButton from "./ui/BaseButton.vue";
   import BaseInput from "./ui/BaseInput.vue";
+  import SelectMenu from "./ui/SelectMenu.vue";
+  import HelpTip from "./ui/HelpTip.vue";
 
   const {
     profileDialog,
@@ -108,6 +122,7 @@
     profileNameInput,
     newProfileName,
     newProfileUrl,
+    newProfileAutoUpdateHours,
     selectedFile,
     chooseFile,
     profileError,
@@ -117,4 +132,9 @@
     importError,
     confirmImport,
   } = useApp();
+  // SelectMenu options are strings; the store keeps the period as a number of hours (0 = off).
+  const newAutoUpdate = computed({
+    get: () => String(newProfileAutoUpdateHours.value || 0),
+    set: value => (newProfileAutoUpdateHours.value = Number(value) || 0),
+  });
 </script>

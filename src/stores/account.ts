@@ -96,12 +96,19 @@ export const useAccountStore = defineStore(
       const chainStore = useChainStore();
       const { chain, chainGroups } = storeToRefs(chainStore);
       const connection = useConnectionStore();
-      const { cachedNode, cachedChain, cachedChainGroups } = connection;
+      const { cachedNode, cachedChain, cachedChainGroups, bridge, applySnapshot } = connection;
+      const { connected } = storeToRefs(core);
       const { addActivity } = useLogsStore();
       if (!access.value) return;
       busy.value = true;
       try {
         const [subsData, available] = await Promise.all([api("/api/v1/app/subscriptions"), api("/api/v1/app/nodes")]);
+        // Switching the view to the airport account replaces the active profile; a tunnel
+        // still running an external config would contradict everything on screen, and the
+        // later profile save would be rejected ("disconnect to save"). End it first.
+        if (connected.value && profileKind.value === "external") {
+          applySnapshot(await (await bridge()).connection.disconnect());
+        }
         activeSub.value =
           subsData.find(
             (s: any) => s.status === "active" && s.expiresAt && new Date(s.expiresAt).getTime() > Date.now()
@@ -170,26 +177,31 @@ export const useAccountStore = defineStore(
         busy.value = false;
         return;
       }
-      access.value = "";
-      refreshToken.value = "";
-      password.value = "";
-      subUrl.value = "";
-      dismissNotice();
-      rawProfile.value = "";
-      activeSub.value = null;
-      nodes.value = [];
-      selectedNode.value = "";
-      chain.value = [];
-      chainGroups.value = [];
-      cancelProbes();
-      probeStates.value = {};
-      localMode.value = false;
-      activeExternalId.value = "";
-      profileKind.value = "airport";
-      phase.value = "IDLE";
-      loginError.value = "";
-      latencies.value = {};
-      activityLogs.value = [];
+      // Suspended: clearing the selection/chain on logout must not be persisted into the
+      // account's per-profile cache, or the saved chain/chain-group presets would be gone
+      // on the next login.
+      await useConnectionStore().withPersistSuspended(() => {
+        access.value = "";
+        refreshToken.value = "";
+        password.value = "";
+        subUrl.value = "";
+        dismissNotice();
+        rawProfile.value = "";
+        activeSub.value = null;
+        nodes.value = [];
+        selectedNode.value = "";
+        chain.value = [];
+        chainGroups.value = [];
+        cancelProbes();
+        probeStates.value = {};
+        localMode.value = false;
+        activeExternalId.value = "";
+        profileKind.value = "airport";
+        phase.value = "IDLE";
+        loginError.value = "";
+        latencies.value = {};
+        activityLogs.value = [];
+      });
       busy.value = false;
     }
 

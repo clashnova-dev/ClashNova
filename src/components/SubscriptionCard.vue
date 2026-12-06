@@ -41,6 +41,7 @@
   import ProgressBar from "./ui/ProgressBar.vue";
   import { computed } from "vue";
   import { Link, Send } from "@lucide/vue";
+  import { formatBytes } from "../lib/bytes";
   import { translator, type Locale } from "../i18n";
   import { usedTraffic, trafficPercent, type SubscriptionUsage } from "../lib/subscription-info";
   const props = defineProps<{
@@ -58,15 +59,7 @@
     () => [props.label, props.source].filter(Boolean).join(" · ") || t("subscriptions.localFile")
   );
   const used = computed(() => usedTraffic(props.usage));
-  function bytes(value: number) {
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let index = 0;
-    while (value >= 1024 && index < units.length - 1) {
-      value /= 1024;
-      index++;
-    }
-    return `${value.toFixed(index ? 1 : 0)} ${units[index]}`;
-  }
+  const bytes = formatBytes;
   const usageLabel = computed(
     () =>
       `${used.value === undefined ? "—" : bytes(used.value)} / ${Number.isSafeInteger(props.usage?.total) && props.usage!.total! > 0 ? bytes(props.usage!.total!) : t("common.notProvided")}`

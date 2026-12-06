@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { computed, ref, watch } from "vue";
+  import { onKeyStroke } from "@vueuse/core";
   import { useApp } from "../../composables/useApp";
   import VirtualList from "../../components/ui/VirtualList.vue";
   import SearchField from "../../components/ui/SearchField.vue";
@@ -38,6 +39,7 @@
     latencyTone,
     latencyLabel,
     testLatencies,
+    retestNode,
     testing,
     probeCancelling,
     probeProgress,
@@ -59,8 +61,12 @@
     chainError,
   } = useApp();
   const query = ref("");
+  // VirtualList is generic, so InstanceType<> does not apply; type the exposed surface directly.
+  const nodeList = ref<{ scrollToTop: () => void } | null>(null);
   const onlineCount = computed(() => nodes.value.filter(node => node.agentOnline).length);
   const keyword = computed(() => query.value.trim().toLowerCase());
+  // A new search or sort produces a different list: start it at the top.
+  watch([keyword, nodeSort], () => nodeList.value?.scrollToTop());
   // Auto-select sits in the grid like any node, so it follows the search box too.
   const showAutomatic = computed(
     () => !keyword.value || [t("nodes.automatic"), "auto"].some(text => text.toLowerCase().includes(keyword.value))
@@ -72,6 +78,10 @@
         )
       : sortedNodes.value
   );
+  // With an active search that actually narrows the list, the test button covers only the
+  // matches; clearing the search restores "test all". A running test still toggles to stop.
+  const filteredTest = computed(() => Boolean(keyword.value) && visibleNodes.value.length < nodes.value.length);
+  const runLatencyTest = () => testLatencies(filteredTest.value ? visibleNodes.value.map(node => node.id) : undefined);
 
   // Proxy chain: a fixed-height overlay edits a local draft, applied on demand.
   const chainOpen = ref(false);
@@ -157,6 +167,10 @@
   function closeChain() {
     chainOpen.value = false;
   }
+  // The chain editor is a hand-rolled overlay (not <dialog>), so Escape must be wired up here.
+  onKeyStroke("Escape", () => {
+    if (chainOpen.value) closeChain();
+  });
   function addToChain(id: string) {
     if (id) draft.value = [...draft.value, id];
   }
@@ -231,8 +245,8 @@
           { value: 'latency', label: t('nodes.lowestLatency') },
         ]"
       />
-      <BaseButton variant="primary" class="test-btn" :disabled="probeCancelling" @click="testLatencies()">
-        <Wifi :size="16" />{{ testing ? t("nodes.stop") : t("nodes.testAll") }}
+      <BaseButton variant="primary" class="test-btn" :disabled="probeCancelling" @click="runLatencyTest">
+        <Wifi :size="16" />{{ testing ? t("nodes.stop") : filteredTest ? t("nodes.testFiltered") : t("nodes.testAll") }}
       </BaseButton>
       <BaseButton
         class="chain-btn"
@@ -255,6 +269,7 @@
         /></span>
       </div>
       <VirtualList
+        ref="nodeList"
         role="radiogroup"
         v-if="showAutomatic || visibleNodes.length"
         :items="showAutomatic ? [null, ...visibleNodes] : visibleNodes"
@@ -305,19 +320,22 @@
             >
             <span
               v-if="showLatency(node.id)"
-              class="pill"
+              class="pill retest"
               :class="latencyTone(node.id)"
               :title="
-                tx(probeErrors[node.id]) ||
-                (coldLatencies[node.id]
-                  ? t(
-                      warmedLatencies[node.id]
-                        ? 'nodes.requestTimeAfterConnectionSetup'
-                        : 'nodes.firstConnectionMsSecondTest',
-                      { delay: coldLatencies[node.id] }
-                    )
-                  : t('nodes.requestLatencyThroughTheNode'))
+                (tx(probeErrors[node.id]) ||
+                  (coldLatencies[node.id]
+                    ? t(
+                        warmedLatencies[node.id]
+                          ? 'nodes.requestTimeAfterConnectionSetup'
+                          : 'nodes.firstConnectionMsSecondTest',
+                        { delay: coldLatencies[node.id] }
+                      )
+                    : t('nodes.requestLatencyThroughTheNode'))) +
+                '\n' +
+                t('nodes.clickToRetest')
               "
+              @click.stop="retestNode(node.id)"
               >{{ tx(latencyLabel(node.id)) }}</span
             >
             <Check v-if="selectedNode === node.id" class="node-check" :size="18" :stroke-width="2.4" />
@@ -331,7 +349,7 @@
     </EmptyState>
 
     <div v-if="chainOpen" class="chain-overlay" @click.self="closeChain">
-      <div class="chain-dialog" role="dialog" aria-modal="true" aria-label="Proxy chain">
+      <div class="chain-dialog" role="dialog" aria-modal="true" :aria-label="t('chain.title')">
         <div class="dialog-heading">
           <h2>{{ t("chain.title") }}</h2>
           <BaseButton variant="icon" :aria-label="t('common.close')" @click="closeChain">

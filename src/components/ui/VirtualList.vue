@@ -46,6 +46,12 @@
     const target = element.querySelector<HTMLElement>(`[data-virtual-index="${next}"]`);
     (target?.querySelector<HTMLElement>("button:not(:disabled)") ?? target)?.focus();
   }
+  // A changed search/sort shows a new list: callers reset the window to the top with this,
+  // or the viewport stays scrolled into what is now a much shorter/reordered list.
+  function scrollToTop() {
+    if (viewport.value) viewport.value.scrollTop = 0;
+  }
+  defineExpose({ scrollToTop });
 </script>
 <template>
   <div ref="viewport" class="virtual-list" role="group" :aria-label="label" tabindex="0" @keydown="navigate">

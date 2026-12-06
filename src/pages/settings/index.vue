@@ -66,7 +66,7 @@
   async function openLogs() {
     await openLogDirectory().catch(() => {});
   }
-  async function changeProxy(value: "system" | "tun") {
+  async function changeProxy(value: "system" | "tun" | "manual") {
     const previous = connectionMode.value;
     if (previous === value || busy.value) return;
     if (
@@ -141,7 +141,7 @@
         ><input
           id="probe-concurrency"
           v-model.number="probeConcurrency"
-          @change="probeConcurrency = Math.min(64, Math.max(1, Math.round(Number(probeConcurrency) || 8)))"
+          @change="probeConcurrency = Math.min(64, Math.max(1, Math.round(Number(probeConcurrency) || 16)))"
           type="number"
           min="1"
           max="64"
@@ -168,7 +168,13 @@
             :class="{ chosen: connectionMode === 'tun' }"
             @click="changeProxy('tun')"
           >
-            TUN
+            TUN </BaseButton
+          ><BaseButton
+            :aria-pressed="connectionMode === 'manual'"
+            :class="{ chosen: connectionMode === 'manual' }"
+            @click="changeProxy('manual')"
+          >
+            {{ t("settings.manualProxy") }}
           </BaseButton>
         </div>
       </div>

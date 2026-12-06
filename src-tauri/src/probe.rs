@@ -282,6 +282,43 @@ fn describe_request_error(error: &reqwest::Error) -> String {
     msg("native.probeFailed", &[("error", text(cause))])
 }
 
+/// Endpoints expected to answer a HEAD with 204, in preference order. Some providers
+/// block one 204 host (speed-test endpoints are a common target), so a failure on the
+/// primary falls back to the next within the same budget instead of marking a working
+/// node as dead.
+const DELAY_URLS: &[&str] = &[
+    "https://cp.cloudflare.com/generate_204",
+    "https://www.gstatic.com/generate_204",
+];
+
+/// Try each URL in order within one shared `budget`. The first success wins (its warm
+/// request reuses the same URL via `measure_delay`); if every URL fails, the primary
+/// URL's error is reported — it names the node's real problem, while a fallback's
+/// error only repeats it through a different host.
+fn measure_delay_any(
+    client: &reqwest::blocking::Client,
+    urls: &[&str],
+    budget: Duration,
+    warm: Duration,
+) -> Result<DelayResult, String> {
+    let started = Instant::now();
+    let mut primary_error = None;
+    for url in urls {
+        let left = budget.saturating_sub(started.elapsed());
+        // Too little budget left for a meaningful attempt; report what we have.
+        if primary_error.is_some() && left < Duration::from_millis(500) {
+            break;
+        }
+        match measure_delay(client, url, left.max(Duration::from_millis(1)), warm) {
+            Ok(result) => return Ok(result),
+            Err(error) => {
+                primary_error.get_or_insert(error);
+            }
+        }
+    }
+    Err(primary_error.unwrap_or_else(|| "native.probeTimedOut".into()))
+}
+
 fn measure_delay(
     client: &reqwest::blocking::Client,
     url: &str,
@@ -377,12 +414,7 @@ pub fn delay(id: String, tag: String) -> Result<DelayResult, String> {
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| e.to_string())?;
-    measure_delay(
-        &client,
-        "https://cp.cloudflare.com/generate_204",
-        budget,
-        warm,
-    )
+    measure_delay_any(&client, DELAY_URLS, budget, warm)
 }
 
 #[derive(serde::Serialize, Debug, Clone)]
@@ -813,6 +845,67 @@ mod tests {
             }
             server.join().unwrap();
         }
+    }
+
+    // When the primary 204 endpoint is unreachable, the fallback's answer still counts;
+    // when every endpoint fails, the primary's error is the one reported.
+    #[test]
+    fn a_blocked_primary_endpoint_falls_back_to_the_next() {
+        use std::io::{Read, Write};
+        let refused = {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            drop(listener); // nothing listens here any more
+            format!("http://{address}/generate_204")
+        };
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let fallback = format!("http://{}/generate_204", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            for _ in 0..2 {
+                let mut request = Vec::new();
+                while !request.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    request.push(byte[0]);
+                }
+                assert!(request.starts_with(b"HEAD "));
+                write!(
+                    stream,
+                    "HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n"
+                )
+                .unwrap();
+            }
+        });
+        let client = reqwest::blocking::Client::builder()
+            .no_proxy()
+            .build()
+            .unwrap();
+        let result = measure_delay_any(
+            &client,
+            &[&refused, &fallback],
+            Duration::from_secs(10),
+            Duration::from_secs(3),
+        )
+        .unwrap();
+        assert!(result.warmed);
+        assert!(result.delay > 0 && result.cold_delay > 0);
+        server.join().unwrap();
+
+        let error = measure_delay_any(
+            &client,
+            &[&refused, &refused],
+            Duration::from_secs(10),
+            Duration::from_secs(3),
+        )
+        .unwrap_err();
+        assert!(
+            error.starts_with(r#"{"key":"native.probeFailed""#),
+            "unexpected error: {error}"
+        );
     }
 
     // A node that accepts but never answers is the one failure that is honestly a timeout.

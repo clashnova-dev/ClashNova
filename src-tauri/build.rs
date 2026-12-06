@@ -53,6 +53,7 @@ fn main() {
             "load_subscriptions",
             "save_subscriptions",
             "save_profile",
+            "mirror_profile",
             "clear_profile",
             "set_connection_mode",
             "connect",

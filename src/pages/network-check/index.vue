@@ -38,6 +38,7 @@
   const {
     t,
     tx,
+    locale,
     isNative,
     setTunProtection,
     repairNetwork,
@@ -287,7 +288,7 @@
     const rtc: Rtc = rtcResult.status === "fulfilled" ? rtcResult.value : { kind: "off" };
     ran.value = true;
     status.value = "done";
-    checkedAt.value = new Date().toLocaleString();
+    checkedAt.value = new Date().toLocaleString(locale.value);
     if (nativeResult.status === "fulfilled") {
       applyNative(nativeResult.value, rtc);
       return;
@@ -424,7 +425,7 @@
           </ul>
           <p v-if="repairError" class="form-error" role="alert">{{ tx(repairError) }}</p>
           <p v-for="key in REPAIR_KEYS.filter(key => repairDetails[key])" :key="key" class="form-error" role="alert">
-            {{ t(REPAIR_LABEL[key]) }}：{{ tx(repairDetails[key]) }}
+            {{ t(REPAIR_LABEL[key]) }}: {{ tx(repairDetails[key]) }}
           </p>
           <p
             v-if="!detecting && REPAIR_KEYS.every(key => ['ok', 'fixed', 'off'].includes(repairChecks[key]))"

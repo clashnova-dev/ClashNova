@@ -20,6 +20,7 @@ mod network_settings;
 mod notifications;
 mod recovery;
 mod shortcuts;
+mod speed_window;
 mod tun;
 mod tun_service;
 mod unlock;
@@ -51,7 +52,10 @@ use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::WindowEvent;
@@ -92,6 +96,10 @@ struct Core {
     guard_checked: Option<Instant>,
     /// Boot-time kill-switch release. TUN connect waits so that release cannot disarm a new session.
     startup_gate: Option<tun_service::StartupGate>,
+    /// Cancels the connect in flight. Shared with `ConnectInterrupt` (managed state) so a
+    /// disconnect can set it WITHOUT the Core lock — the whole point: the connect holds that
+    /// lock through waits of up to ~30 s, and this flag is how those waits are cut short.
+    interrupt: Arc<AtomicBool>,
 }
 
 #[cfg(windows)]
@@ -124,7 +132,10 @@ struct Snapshot {
 
 pub(crate) fn remember(logs: &Mutex<Vec<String>>, line: &str) {
     log::info!("{line}");
-    let mut logs = logs.lock().expect("log buffer");
+    // A poisoned buffer must not cascade into panics from every later log call
+    // (relay threads, watch_child under the Core lock): log lines are append-only
+    // strings, safe to keep using after a writer panicked.
+    let mut logs = logs.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     logs.push(format!(
         "{}  {}",
         chrono::Local::now().format("%Y-%m-%d %H:%M:%S"),
@@ -169,6 +180,7 @@ impl Core {
             service_core: false,
             guard_checked: None,
             startup_gate: None,
+            interrupt: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -191,7 +203,11 @@ impl Core {
             mode: self.mode.clone(),
             phase: self.phase,
             message: self.message.clone(),
-            logs: self.logs.lock().expect("log buffer").clone(),
+            logs: self
+                .logs
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone(),
             blocked: self.switch_guard || (self.tun_guard && self.child.is_none()),
             guarded: self.tun_guard,
         }
@@ -829,6 +845,27 @@ fn save_profile(
     Ok(())
 }
 
+/// Mirrors the live selection to the on-disk profile WHILE CONNECTED, so a core restart
+/// (crash recovery, watchdog respawn) keeps the node the user hot-switched to. Unlike
+/// `save_profile` it is allowed while running: the running core never re-reads the file,
+/// so the write cannot disturb the active tunnel.
+#[tauri::command]
+fn mirror_profile(
+    app: AppHandle,
+    state: State<Arc<Mutex<Core>>>,
+    config: String,
+) -> Result<(), String> {
+    let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
+    fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
+    let path = dir.join("config.json");
+    let mut core = state.try_lock().map_err(|_| "native.connectionBusy")?;
+    let config = core.network.apply_to_config(&config)?;
+    storage::write_private(&path, config.as_bytes())?;
+    core.config_path = Some(path);
+    core.push_log("log.profileSaved");
+    Ok(())
+}
+
 #[tauri::command]
 fn clear_profile(state: State<Arc<Mutex<Core>>>) -> Result<(), String> {
     let mut core = state.lock().map_err(|err| err.to_string())?;
@@ -939,6 +976,7 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                 .ok_or("native.tunServiceNotInitialized")?,
             config,
             core.logs.clone(),
+            &core.interrupt,
         )
         .map(CoreProcess::Service)
     } else {
@@ -972,6 +1010,10 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                 emit_state(app, core);
             }
             if let Err(error) = startup::wait_for_listener(addr, startup::LISTENER_TIMEOUT, || {
+                // A disconnect racing this connect aborts the wait within one poll interval.
+                if core.interrupt.load(Ordering::SeqCst) {
+                    return Err("native.connectCancelled".into());
+                }
                 core.child.as_mut().unwrap().try_wait()
             }) {
                 if let Some(mut child) = core.child.take() {
@@ -985,8 +1027,9 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                 core.push_log(core.message.clone());
                 return Err(core.message.clone());
             }
+            let interrupt = core.interrupt.clone();
             if let Some(CoreProcess::Service(service)) = core.child.as_mut() {
-                if let Err(error) = service.wait_ready() {
+                if let Err(error) = service.wait_ready(&interrupt) {
                     let _ = core.apply(ConnEvent::Fail);
                     return Err(error);
                 }
@@ -1037,8 +1080,13 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                         if let Err(recovery_error) = restore_saved_proxy(core) {
                             core.push_log(recovery_error);
                         }
+                        // A failed stop keeps the handle: a prior failed stop cannot be
+                        // treated as a free port (see stop_child below).
                         if let Some(mut child) = core.child.take() {
-                            let _ = terminate_child(&mut child);
+                            if let Err(stop_error) = terminate_child(&mut child) {
+                                core.push_log(stop_error);
+                                core.child = Some(child);
+                            }
                         }
                         core.apply(ConnEvent::Fail)?;
                         core.message =
@@ -1064,8 +1112,13 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                     // After a drop the service may still be blocking, and arming is what lifts
                     // that: reporting a working connection over a closed network would be a lie.
                     Err(error) if core.tun_guard => {
+                        // A failed stop keeps the handle: a prior failed stop cannot be
+                        // treated as a free port (see stop_child below).
                         if let Some(mut child) = core.child.take() {
-                            let _ = terminate_child(&mut child);
+                            if let Err(stop_error) = terminate_child(&mut child) {
+                                core.push_log(stop_error);
+                                core.child = Some(child);
+                            }
                         }
                         core.apply(ConnEvent::Fail)?;
                         core.message = error;
@@ -1118,6 +1171,10 @@ async fn connect(
         if !matches!(core.phase, Phase::Idle | Phase::Failed) {
             return Err("native.cannotConnectNow".into());
         }
+        // Only an explicit user connect clears a pending cancellation; auto-reconnect retries
+        // never do, so one disconnect stops the whole retry loop.
+        core.interrupt.store(false, Ordering::SeqCst);
+        let previous_mode = core.mode.clone();
         core.mode = mode;
         if let Err(error) = start_core(&mut core, Some(&app)) {
             if core.phase == Phase::Connected && core.switch_guard {
@@ -1127,7 +1184,12 @@ async fn connect(
                 emit_state(&app, &core);
                 return Err(core.message.clone());
             }
-            if let Err(cleanup) = failed_recovery_cleanup(&mut core) {
+            // The attempt never connected: later reconnect paths that trust `core.mode`
+            // (crash recovery, tray toggles) must not respawn in a mode that never worked.
+            // Reverted only after the cleanup, which must see the mode the attempt used.
+            let cleanup = failed_recovery_cleanup(&mut core);
+            core.mode = previous_mode;
+            if let Err(cleanup) = cleanup {
                 stop_unsafe_recovery(&mut core, cleanup);
                 return Err(core.message.clone());
             }
@@ -1190,9 +1252,15 @@ fn verify_proxy_egress(core: &mut Core, port: u16) -> Result<Option<String>, Str
         rx,
         SocketAddr::from(([127, 0, 0, 1], port)),
         startup::EGRESS_TIMEOUT + Duration::from_secs(1),
-        || match core.child.as_mut() {
-            Some(child) => child.try_wait(),
-            None => Ok(Some("process missing".into())),
+        || {
+            // A disconnect racing this connect aborts the wait within one poll interval.
+            if core.interrupt.load(Ordering::SeqCst) {
+                return Err("native.connectCancelled".into());
+            }
+            match core.child.as_mut() {
+                Some(child) => child.try_wait(),
+                None => Ok(Some("process missing".into())),
+            }
         },
     )
 }
@@ -1228,7 +1296,13 @@ fn start_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn disconnect(state: State<'_, Arc<Mutex<Core>>>) -> Result<Snapshot, String> {
+async fn disconnect(
+    state: State<'_, Arc<Mutex<Core>>>,
+    interrupt: State<'_, ConnectInterrupt>,
+) -> Result<Snapshot, String> {
+    // Before waiting for the Core lock: an in-flight connect (or auto-reconnect attempt) holds
+    // it through long waits, and this is what cuts those short so the disconnect can proceed.
+    interrupt.0.store(true, Ordering::SeqCst);
     let state = state.inner().clone();
     blocking(move || {
         let mut core = state.lock().map_err(|error| error.to_string())?;
@@ -1353,16 +1427,29 @@ fn stop_core(core: &mut Core) -> Result<(), String> {
     core.recovery.reset();
     core.traffic_endpoint = None;
     core.auto_reconnect = false;
-    // 明确断开才允许退出交接保护；释放失败保留标记供用户重试。
-    if core.switch_guard {
-        tun_service::release_guard(core.tun_credentials.as_deref().ok_or("native.tunServiceNotInitialized")?)?;
-        core.switch_guard = false;
-    }
+    // Only a deliberate disconnect may lift the handover protection; on failure the flag stays
+    // set for a retry. A failed release must NOT abort the stop: the core would keep running
+    // and on quit the system proxy would stay pointed at a dead port. The service lifts its
+    // block by itself once the app stops answering (lease expiry), so the stop proceeds and
+    // the release error is reported afterwards.
+    let guard_release = if core.switch_guard {
+        let released = core
+            .tun_credentials
+            .as_deref()
+            .ok_or_else(|| String::from("native.tunServiceNotInitialized"))
+            .and_then(tun_service::release_guard);
+        if released.is_ok() {
+            core.switch_guard = false;
+        }
+        released
+    } else {
+        Ok(())
+    };
     release_tun_guard(core);
     core.service_core = false;
     let recovery = restore_active_proxy(core);
     if core.phase == Phase::Idle && core.child.is_none() {
-        return recovery;
+        return guard_release.and(recovery);
     }
     let _ = core.apply(ConnEvent::Stop);
     let stopped = stop_child(core);
@@ -1375,6 +1462,13 @@ fn stop_core(core: &mut Core) -> Result<(), String> {
     if core.phase == Phase::Disconnecting {
         core.apply(ConnEvent::Stopped)?;
     }
+    if let Err(error) = guard_release {
+        core.message = error.clone();
+        core.push_log(error.clone());
+        return Err(error);
+    }
+    // The stop is complete: no connect is left in flight for the flag to cancel.
+    core.interrupt.store(false, Ordering::SeqCst);
     core.message = "status.disconnected".into();
     core.push_log("log.disconnectedManually");
     Ok(())
@@ -1510,6 +1604,9 @@ fn watch_child(app: AppHandle, state: Arc<Mutex<Core>>) {
         }
         if core.child.is_none()
             && core.auto_reconnect
+            // A pending cancellation (the user clicked disconnect) must not be raced by one
+            // more retry; the disconnect waiting on this lock ends the loop for good.
+            && !core.interrupt.load(Ordering::SeqCst)
             && core.phase == Phase::Reconnecting
             && core.recovery.due(Instant::now())
         {
@@ -1548,14 +1645,20 @@ async fn take_crash_recovery(
         }
         core.tun_credentials.clone()
     };
-    blocking(move || {
+    let waited = blocking(move || {
         // A previous TUN lease must expire before conflict detection or starting another core.
         if let Some(path) = credentials.filter(|p| p.exists()) {
             tun_service::await_previous_session(&path)?;
         }
         Ok(true)
     })
-    .await
+    .await;
+    // The intent was consumed above; a failure here (lease still held, service hiccup) must
+    // not permanently cancel the post-crash reconnect, or the user silently ends up offline.
+    if waited.is_err() {
+        watchdog.restore_reconnect();
+    }
+    waited
 }
 
 fn show_main(app: &AppHandle) {
@@ -1566,9 +1669,15 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// The in-flight connect's cancel flag, reachable without the Core lock. `disconnect` sets it
+/// first thing; the waits inside `spawn_core` poll it and abort within one poll interval, so
+/// the lock is released and the disconnect proceeds instead of waiting out a 30 s timeout.
+pub(crate) struct ConnectInterrupt(Arc<AtomicBool>);
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let core = Arc::new(Mutex::new(Core::new()));
+    let interrupt = ConnectInterrupt(core.lock().expect("fresh core lock").interrupt.clone());
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             show_main(app);
@@ -1610,6 +1719,7 @@ pub fn run() {
                 .build(),
         )
         .manage(core.clone())
+        .manage(interrupt)
         .manage(Arc::new(port_reclaim::Reclaimer::default()))
         .invoke_handler(tauri::generate_handler![
             notifications::send_desktop_notification,
@@ -1660,6 +1770,7 @@ pub fn run() {
             load_subscriptions,
             save_subscriptions,
             save_profile,
+            mirror_profile,
             clear_profile,
             set_connection_mode,
             connect,
@@ -1789,6 +1900,8 @@ pub fn run() {
                     log::error!("Could not mark normal client exit: {error}");
                 }
                 probe::stop_all();
+                // A quit during an in-flight connect must not wait out its 30 s listener timeout.
+                app.state::<ConnectInterrupt>().0.store(true, Ordering::SeqCst);
                 let state = app.state::<Arc<Mutex<Core>>>();
                 // Run cleanup even if the Core lock was poisoned by an earlier panic — skipping it
                 // would strand the system proxy / TUN device and leave the user with no network after
@@ -1854,6 +1967,18 @@ mod runtime_tests {
         stop_core(&mut core).unwrap();
         assert!(core.child.is_none());
         assert!(!core.auto_reconnect);
+    }
+
+    // A disconnect sets the interrupt before taking the lock; once the stop has completed the
+    // flag has served its purpose and must not cancel the NEXT connect.
+    #[test]
+    fn stop_core_resets_a_pending_connect_interrupt() {
+        let mut core = Core::new();
+        core.interrupt.store(true, Ordering::SeqCst);
+        core.phase = Phase::Reconnecting;
+        stop_core(&mut core).unwrap();
+        assert_eq!(core.phase, Phase::Idle);
+        assert!(!core.interrupt.load(Ordering::SeqCst));
     }
 
     #[test]

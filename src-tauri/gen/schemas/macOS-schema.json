@@ -2511,6 +2511,12 @@
           "markdownDescription": "Enables the log_directory command without any pre-configured scope."
         },
         {
+          "description": "Enables the mirror_profile command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-mirror-profile",
+          "markdownDescription": "Enables the mirror_profile command without any pre-configured scope."
+        },
+        {
           "description": "Enables the network_check command without any pre-configured scope.",
           "type": "string",
           "const": "allow-network-check",
@@ -3031,6 +3037,12 @@
           "type": "string",
           "const": "deny-log-directory",
           "markdownDescription": "Denies the log_directory command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the mirror_profile command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-mirror-profile",
+          "markdownDescription": "Denies the mirror_profile command without any pre-configured scope."
         },
         {
           "description": "Denies the network_check command without any pre-configured scope.",

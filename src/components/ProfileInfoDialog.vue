@@ -1,10 +1,13 @@
 <script setup lang="ts">
-  // "Edit info" dialog: changes a local subscription's name and source URL. Renaming takes effect immediately; changing the source URL re-fetches the subscription.
+  // "Edit info" dialog: changes a local subscription's name, source URL and auto-update period. Renaming or re-timing takes effect immediately; changing the source URL re-fetches the subscription.
   import { nextTick, ref } from "vue";
   import { useApp } from "../composables/useApp";
+  import { autoUpdateOptions } from "../lib/auto-update-options";
   import BaseDialog from "./BaseDialog.vue";
   import BaseInput from "./ui/BaseInput.vue";
   import BaseButton from "./ui/BaseButton.vue";
+  import SelectMenu from "./ui/SelectMenu.vue";
+  import HelpTip from "./ui/HelpTip.vue";
 
   const { t, tx, saveExternalInfo } = useApp();
   const base = ref<InstanceType<typeof BaseDialog> | null>(null);
@@ -12,13 +15,16 @@
   const id = ref("");
   const name = ref("");
   const url = ref("");
+  // SelectMenu options are strings; the profile keeps the period as a number of hours (0 = off).
+  const autoUpdate = ref("0");
   const error = ref("");
   const busy = ref(false);
 
-  function open(profile: { id: string; name: string; url: string }) {
+  function open(profile: { id: string; name: string; url: string; autoUpdateHours?: number }) {
     id.value = profile.id;
     name.value = profile.name;
     url.value = profile.url;
+    autoUpdate.value = String(profile.autoUpdateHours || 0);
     error.value = "";
     base.value?.open();
     nextTick(() => nameInput.value?.focus());
@@ -32,7 +38,7 @@
     error.value = "";
     busy.value = true;
     try {
-      await saveExternalInfo(id.value, name.value, url.value);
+      await saveExternalInfo(id.value, name.value, url.value, Number(autoUpdate.value) || 0);
       base.value?.close();
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e);
@@ -63,7 +69,16 @@
         type="url"
         placeholder="https://example.com/subscribe"
       />
-      <p class="hint">{{ t("subscriptions.editInfoHint") }}</p>
+      <!-- Without a URL there is nothing to re-download on a schedule. -->
+      <div v-if="url" class="setting-row">
+        <span>{{ t("subscriptions.autoUpdate") }}<HelpTip :text="t('subscriptions.autoUpdateHelp')" /></span
+        ><SelectMenu
+          v-model="autoUpdate"
+          :disabled="busy"
+          :label="t('subscriptions.autoUpdate')"
+          :options="autoUpdateOptions(t)"
+        />
+      </div>
       <p v-if="error" class="form-error" role="alert">{{ tx(error) }}</p>
       <div class="dialog-actions">
         <BaseButton :disabled="busy" @click="close">{{ t("common.cancel") }}</BaseButton>

@@ -1,6 +1,6 @@
 import { openDialog } from "../lib/dialog-focus";
 import { defineStore, storeToRefs } from "pinia";
-import { ref, computed, watch, nextTick, onScopeDispose } from "vue";
+import { ref, computed, watch, nextTick, onScopeDispose, type Ref } from "vue";
 import { type SubscriptionDownload, parseSubscriptionUsage } from "../lib/subscription-info";
 import { type ExternalProfile, type ActiveSubscription } from "../types";
 import { msg, type Text } from "../i18n";
@@ -35,6 +35,8 @@ export const useSubscriptionsStore = defineStore(
     const activeExternalId = ref("");
     const newProfileName = ref("");
     const newProfileUrl = ref("");
+    // Auto-update period (hours) chosen in the add dialog; 0 = off.
+    const newProfileAutoUpdateHours = ref(0);
     const selectedFile = ref<File | null>(null);
     const subUrl = ref("");
     const rawProfile = ref("");
@@ -113,28 +115,127 @@ export const useSubscriptionsStore = defineStore(
         scheduleProviders();
         return;
       }
-      core.busy = true;
       try {
+        // The download/convert runs WITHOUT the global busy lock: it takes as long as the
+        // subscription server needs, and holding `busy` would silently freeze the connect
+        // button and tray for that whole time.
         const raw = await normalizeExternalRaw(profile.sourceRaw, false);
-        // 下载期间的退出、订阅删除或切换不能被迟到结果覆盖。
+        // A quit, subscription removal or switch during the download must not be overridden
+        // by this late result.
         if (providerStopped || currentExternal.value !== profile || raw === profile.raw) return;
-        const updated = { ...profile, raw, updatedAt: new Date().toISOString() };
-        const profiles = externalProfiles.value.map(item => (item.id === profile.id ? updated : item));
-        await persistExternal(profiles);
-        externalProfiles.value = profiles;
-        // 只在集合内容变化时重载；未变化的周期检查不会重启代理。
-        await activateExternal(updated, true);
+        // Re-check after the download: a user action may be in flight now; skip this round
+        // rather than restarting the tunnel under it.
+        if (core.busy) return;
+        core.busy = true;
+        try {
+          const updated = { ...profile, raw, updatedAt: new Date().toISOString() };
+          const profiles = externalProfiles.value.map(item => (item.id === profile.id ? updated : item));
+          await persistExternal(profiles);
+          externalProfiles.value = profiles;
+          // Only reload when the content actually changed; an unchanged periodic check never
+          // restarts the proxy (the `raw === profile.raw` return above).
+          await activateExternal(updated, true);
+        } finally {
+          core.busy = false;
+        }
       } catch (error) {
         useLogsStore().addActivity(error instanceof Error ? error.message : String(error));
       } finally {
-        core.busy = false;
         scheduleProviders();
       }
     }
     watch(() => currentExternal.value, scheduleProviders);
+
+    // ——— Scheduled subscription updates ———
+    // Auto-refresh each URL subscription on its own period (`autoUpdateHours`; 0/absent = off),
+    // chosen in the add/edit dialog. Profiles whose nodes/rules were hand-edited
+    // (providerAutoUpdate === false) are left alone until the next manual refresh restores the
+    // flag: an automatic re-download would silently destroy those edits.
+    let autoUpdateTimer: ReturnType<typeof setTimeout> | undefined;
+    let autoUpdating = false;
+    const autoUpdateInterval = (profile: ExternalProfile) =>
+      Number.isFinite(profile.autoUpdateHours) && profile.autoUpdateHours! > 0
+        ? profile.autoUpdateHours! * 3_600_000
+        : 0;
+    const autoUpdatable = (profile: ExternalProfile) =>
+      Boolean(profile.url) && profile.providerAutoUpdate !== false && autoUpdateInterval(profile) > 0;
+    const dueAt = (profile: ExternalProfile) => {
+      const at = Date.parse(profile.updatedAt ?? "");
+      return Number.isFinite(at) ? at + autoUpdateInterval(profile) : 0;
+    };
+    function scheduleAutoUpdate() {
+      clearTimeout(autoUpdateTimer);
+      if (providerStopped) return;
+      const next = Math.min(...externalProfiles.value.filter(autoUpdatable).map(dueAt));
+      if (!Number.isFinite(next)) return;
+      // At least a minute out: overdue profiles on startup wait until the app has settled,
+      // and a skipped round (busy, fetch failure) retries without spinning a hot loop.
+      autoUpdateTimer = setTimeout(runAutoUpdate, Math.max(60_000, next - Date.now()));
+    }
+    async function runAutoUpdate() {
+      if (autoUpdating) return;
+      autoUpdating = true;
+      const core = useCoreStore();
+      const { addActivity } = useLogsStore();
+      try {
+        const due = externalProfiles.value.filter(profile => autoUpdatable(profile) && dueAt(profile) <= Date.now());
+        for (const profile of due) {
+          if (providerStopped) return;
+          try {
+            const { bridge } = useConnectionStore();
+            // Download and convert WITHOUT the global busy lock (same as the provider
+            // refresh above): holding `busy` for a slow subscription server would freeze
+            // the connect button and tray for the whole download.
+            const downloaded = await (await bridge()).subscription.fetchDetails(profile.url);
+            const raw = await normalizeExternalRaw(downloaded.raw, false);
+            const current = externalProfiles.value.find(item => item.id === profile.id);
+            // Removed, edited or refreshed while the download ran: this result is stale.
+            if (providerStopped || !current || current.updatedAt !== profile.updatedAt) continue;
+            const updated = {
+              ...current,
+              raw,
+              sourceRaw: downloaded.raw,
+              providerAutoUpdate: true,
+              usage: parseSubscriptionUsage(downloaded.userinfo),
+              updatedAt: new Date().toISOString(),
+            };
+            const needsReload =
+              raw !== current.raw && profileKind.value === "external" && activeExternalId.value === current.id;
+            if (needsReload) {
+              // A user action may be in flight now; leave the profile due and retry next round
+              // rather than restarting the tunnel under it.
+              if (core.busy) continue;
+              core.busy = true;
+              try {
+                await replaceExternal(updated);
+                await activateExternal(updated, true);
+              } finally {
+                core.busy = false;
+              }
+            } else {
+              await replaceExternal(updated);
+            }
+            addActivity(msg("log.subscriptionAutoUpdated", { name: updated.name }));
+          } catch (error) {
+            addActivity(msg("log.subscriptionAutoUpdateFailed", { name: profile.name, error: String(error) }));
+          }
+        }
+      } finally {
+        autoUpdating = false;
+        scheduleAutoUpdate();
+      }
+    }
+    async function replaceExternal(updated: ExternalProfile) {
+      const profiles = externalProfiles.value.map(item => (item.id === updated.id ? updated : item));
+      await persistExternal(profiles);
+      externalProfiles.value = profiles;
+    }
+    watch(externalProfiles, scheduleAutoUpdate, { immediate: true });
+
     onScopeDispose(() => {
       providerStopped = true;
       clearTimeout(providerTimer);
+      clearTimeout(autoUpdateTimer);
     });
 
     async function persistExternal(profiles = externalProfiles.value) {
@@ -152,10 +253,10 @@ export const useSubscriptionsStore = defineStore(
       const core = useCoreStore();
       const { connected, message } = storeToRefs(core);
       const { localMode } = storeToRefs(useAccountStore());
-      const { nodes, selectedNode, latencies } = storeToRefs(useNodesStore());
+      const { nodes, selectedNode, latencies, coldLatencies, warmedLatencies } = storeToRefs(useNodesStore());
       const { chain, chainGroups } = storeToRefs(useChainStore());
       const probe = useProbeStore();
-      const { probeStates, probeSummary } = storeToRefs(probe);
+      const { probeStates, probeSummary, probeErrors } = storeToRefs(probe);
       const { cancelProbes } = probe;
       const { addActivity } = useLogsStore();
       const parsed = parseSingBoxProfile(profile.raw);
@@ -174,6 +275,11 @@ export const useSubscriptionsStore = defineStore(
       chain.value = cachedChain(parsed.nodes);
       chainGroups.value = cachedChainGroups();
       latencies.value = {};
+      // Node ids can collide across subscriptions: stale cold-latency/error tooltips from the
+      // previous profile must not survive the switch.
+      coldLatencies.value = {};
+      warmedLatencies.value = {};
+      probeErrors.value = {};
       probeStates.value = {};
       probeSummary.value = "";
       cancelProbes();
@@ -212,6 +318,7 @@ export const useSubscriptionsStore = defineStore(
     function resetProfileDialog() {
       newProfileName.value = "";
       newProfileUrl.value = "";
+      newProfileAutoUpdateHours.value = 0;
       selectedFile.value = null;
       profileError.value = "";
       profileDialog.value?.querySelector("form")?.reset();
@@ -352,6 +459,7 @@ export const useSubscriptionsStore = defineStore(
           raw,
           sourceRaw: downloaded.raw,
           providerAutoUpdate: true,
+          autoUpdateHours: selectedFile.value ? 0 : newProfileAutoUpdateHours.value,
           updatedAt: new Date().toISOString(),
           usage: parseSubscriptionUsage(downloaded.userinfo),
         };
@@ -360,6 +468,7 @@ export const useSubscriptionsStore = defineStore(
         externalProfiles.value = profiles;
         newProfileName.value = "";
         newProfileUrl.value = "";
+        newProfileAutoUpdateHours.value = 0;
         selectedFile.value = null;
         await activateExternal(profile);
         profileDialog.value?.close();
@@ -421,7 +530,7 @@ export const useSubscriptionsStore = defineStore(
 
     async function removeExternal(profile: ExternalProfile) {
       const connection = useConnectionStore();
-      const { bridge, applySnapshot, persistPreferences, dropSelectedNode } = connection;
+      const { bridge, applySnapshot, dropSelectedNode } = connection;
       const core = useCoreStore();
       const { busy, connected, message } = storeToRefs(core);
       const { t } = useI18nStore();
@@ -444,25 +553,29 @@ export const useSubscriptionsStore = defineStore(
         )
           return;
         const client = await bridge();
-        if (activeExternalId.value === profile.id) {
-          if (connected.value) applySnapshot(await client.connection.disconnect());
-          await client.profile.clear();
-          cancelProbes();
-          probeStates.value = {};
-          await persistActiveProfile("");
-          activeExternalId.value = "";
-          rawProfile.value = "";
-          nodes.value = [];
-          selectedNode.value = "";
-          chain.value = [];
-          chainGroups.value = [];
-          profileKind.value = "airport";
-        }
-        const remaining = externalProfiles.value.filter(item => item.id !== profile.id);
-        await client.subscription.save(JSON.stringify(remaining));
-        externalProfiles.value = remaining;
-        dropSelectedNode(profile.id);
-        persistPreferences();
+        // Suspended: clearing selection/chain here happens under the NEXT profile's cache key
+        // (profileKind flips to "airport"), and persisting it would wipe that profile's saved
+        // chain and chain-group presets.
+        await connection.withPersistSuspended(async () => {
+          if (activeExternalId.value === profile.id) {
+            if (connected.value) applySnapshot(await client.connection.disconnect());
+            await client.profile.clear();
+            cancelProbes();
+            probeStates.value = {};
+            await persistActiveProfile("");
+            activeExternalId.value = "";
+            rawProfile.value = "";
+            nodes.value = [];
+            selectedNode.value = "";
+            chain.value = [];
+            chainGroups.value = [];
+            profileKind.value = "airport";
+          }
+          const remaining = externalProfiles.value.filter(item => item.id !== profile.id);
+          await client.subscription.save(JSON.stringify(remaining));
+          externalProfiles.value = remaining;
+          dropSelectedNode(profile.id);
+        });
       } catch (error) {
         message.value = t("error.subscriptionRemoveFailed", {
           error: String(error),
@@ -497,8 +610,8 @@ export const useSubscriptionsStore = defineStore(
       }
     }
 
-    // Edit subscription info: rename and change source. When the source URL changes and is non-empty, re-fetch the subscription and validate/replace the nodes; renaming alone only updates metadata.
-    async function saveExternalInfo(id: string, name: string, url: string) {
+    // Edit subscription info: rename, change source and set the auto-update period. When the source URL changes and is non-empty, re-fetch the subscription and validate/replace the nodes; renaming or re-timing alone only updates metadata.
+    async function saveExternalInfo(id: string, name: string, url: string, autoUpdateHours?: number) {
       const { bridge } = useConnectionStore();
       const { busy } = storeToRefs(useCoreStore());
       if (busy.value) throw new Error("native.connectionBusy");
@@ -524,6 +637,8 @@ export const useSubscriptionsStore = defineStore(
           raw,
           sourceRaw,
           providerAutoUpdate: nextUrl !== profile.url ? true : profile.providerAutoUpdate,
+          autoUpdateHours:
+            Number.isFinite(autoUpdateHours) && autoUpdateHours! >= 0 ? autoUpdateHours : profile.autoUpdateHours,
           usage,
           updatedAt,
         };
@@ -669,12 +784,26 @@ export const useSubscriptionsStore = defineStore(
       });
     }
 
-    // 应用收到的 payload：按 url(无 url 则 name) 合并订阅，再 best-effort 应用选择。返回合并条数。
+    // Apply a received payload: merge subscriptions by url (name when there is no url), then
+    // apply the sender's selection best-effort. Returns the number of merged entries.
+    // Serialized through `busy` so the multi-step fetch/convert/activate sequence cannot race a
+    // concurrent connect or profile switch.
     async function applyLanSyncPayload(payload: string): Promise<number> {
       const data = JSON.parse(payload);
       if (!data || data.v !== 1 || !Array.isArray(data.subs)) {
         throw new Error("lan.syncBadPayload");
       }
+      const core = useCoreStore();
+      const { busy, connected } = storeToRefs(core);
+      if (busy.value) throw new Error("native.connectionBusy");
+      busy.value = true;
+      try {
+        return await applyLanSyncPayloadLocked(data, connected);
+      } finally {
+        busy.value = false;
+      }
+    }
+    async function applyLanSyncPayloadLocked(data: any, connected: Ref<boolean>): Promise<number> {
       const keyOf = (s: { url?: string; name?: string }) =>
         s.url && s.url.length ? `u:${s.url}` : `n:${s.name ?? ""}`;
       const byKey = new Map(externalProfiles.value.map(p => [keyOf(p), { ...p }]));
@@ -716,6 +845,9 @@ export const useSubscriptionsStore = defineStore(
         (sel.activeName && merged.find(p => p.name === sel.activeName)) ||
         null;
       if (active) {
+        // activateExternal disconnects a running tunnel to swap the profile; remember that so
+        // the sync can bring the connection back up instead of silently leaving the user offline.
+        const wasConnected = connected.value;
         await activateExternal(active);
         try {
           const { nodes, selectedNode } = storeToRefs(useNodesStore());
@@ -730,7 +862,12 @@ export const useSubscriptionsStore = defineStore(
           const connection = useConnectionStore();
           await (await connection.bridge()).profile.save(connection.buildProfileConfig());
         } catch {
-          /* 覆盖选择失败：订阅已同步，忽略 */
+          /* Selection override failed: the subscriptions are already synced, ignore. */
+        }
+        if (wasConnected) {
+          const connection = useConnectionStore();
+          const client = await connection.bridge();
+          connection.applySnapshot(await client.connection.connect(useCoreStore().connectionMode));
         }
       }
       return count;
@@ -741,6 +878,7 @@ export const useSubscriptionsStore = defineStore(
       activeExternalId,
       newProfileName,
       newProfileUrl,
+      newProfileAutoUpdateHours,
       selectedFile,
       subUrl,
       rawProfile,

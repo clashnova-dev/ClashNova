@@ -249,6 +249,12 @@ impl Guard {
     pub fn take_reconnect(&self) -> bool {
         self.reconnect.swap(false, Ordering::SeqCst)
     }
+    /// Puts a taken reconnect intent back, so a failure AFTER the take (for example a previous
+    /// TUN session whose lease has not expired yet) does not permanently cancel the recovery:
+    /// the frontend's retry sees the intent again.
+    pub fn restore_reconnect(&self) {
+        self.reconnect.store(true, Ordering::SeqCst);
+    }
 }
 fn install_panic_log(config: PathBuf) {
     let previous = std::panic::take_hook();

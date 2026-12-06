@@ -16,7 +16,39 @@
   const active = ref(0);
   const root = ref<HTMLElement | null>(null);
   const trigger = ref<HTMLButtonElement | null>(null);
+  const list = ref<HTMLElement | null>(null);
   const current = computed(() => props.options.find(option => option.value === props.modelValue));
+
+  // The list is fixed-positioned from the trigger's viewport rect, so an ancestor with
+  // overflow (a dialog body, a scrolling card) cannot clip it; when the space below is
+  // too small it opens upward instead. Requires no transformed ancestor, which would turn
+  // itself into the containing block for fixed descendants — dialogs here have none.
+  const listStyle = ref<Record<string, string>>({});
+  function placeList() {
+    const rect = trigger.value?.getBoundingClientRect();
+    if (!rect) return;
+    const gap = 6;
+    const margin = 12;
+    const below = window.innerHeight - rect.bottom - gap - margin;
+    const above = rect.top - gap - margin;
+    const openUp = below < 160 && above > below;
+    listStyle.value = {
+      position: "fixed",
+      left: "auto",
+      right: `${Math.max(margin, window.innerWidth - rect.right)}px`,
+      minWidth: `${rect.width}px`,
+      maxHeight: `${Math.max(120, Math.min(240, openUp ? above : below))}px`,
+      ...(openUp
+        ? { top: "auto", bottom: `${window.innerHeight - rect.top + gap}px` }
+        : { top: `${rect.bottom + gap}px`, bottom: "auto" }),
+    };
+  }
+  // The fixed list does not follow the page: when anything else scrolls or the window
+  // resizes, close it rather than leave it floating detached from its trigger.
+  function onViewportChange(event?: Event) {
+    if (event && list.value && event.target instanceof Node && list.value.contains(event.target)) return;
+    close();
+  }
 
   function show() {
     if (props.disabled) return;
@@ -24,6 +56,7 @@
       0,
       props.options.findIndex(option => option.value === props.modelValue)
     );
+    placeList();
     open.value = true;
   }
   function close(refocus = false) {
@@ -69,16 +102,23 @@
   function onOutside(event: PointerEvent) {
     if (!root.value?.contains(event.target as Node)) close();
   }
-  watch(open, value =>
-    document[value ? "addEventListener" : "removeEventListener"]("pointerdown", onOutside as EventListener, true)
-  );
+  watch(open, value => {
+    const op = value ? "addEventListener" : "removeEventListener";
+    document[op]("pointerdown", onOutside as EventListener, true);
+    window[op]("scroll", onViewportChange as EventListener, true);
+    window[op]("resize", onViewportChange as EventListener);
+  });
   watch(
     () => props.disabled,
     value => {
       if (value) close();
     }
   );
-  onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutside as EventListener, true));
+  onBeforeUnmount(() => {
+    document.removeEventListener("pointerdown", onOutside as EventListener, true);
+    window.removeEventListener("scroll", onViewportChange as EventListener, true);
+    window.removeEventListener("resize", onViewportChange as EventListener);
+  });
 </script>
 <template>
   <div ref="root" class="select-menu" :class="{ open }">
@@ -100,7 +140,7 @@
       <span class="select-value">{{ current?.label }}</span>
       <ChevronDown class="select-chevron" :size="15" />
     </button>
-    <ul v-if="open" :id="id" class="select-list" role="listbox" :aria-label="label">
+    <ul v-if="open" :id="id" ref="list" class="select-list" role="listbox" :aria-label="label" :style="listStyle">
       <li
         v-for="(option, index) in options"
         :id="`${id}-${index}`"

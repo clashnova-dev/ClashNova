@@ -3,7 +3,7 @@
     <h1 data-tauri-drag-region>{{ t(title) }}</h1>
     <div class="app-head-right">
       <StatusIndicator :label="statusChipText" :tone="phaseTone" />
-      <div v-if="enableLogin" class="account-wrap">
+      <div v-if="enableLogin" ref="accountWrap" class="account-wrap">
         <BaseButton class="account" @click="accountMenu = !accountMenu">
           <CircleUserRound :size="23" :stroke-width="1.6" /><span>{{ email || t("subscriptions.generic") }}</span
           ><ChevronDown :size="15" />
@@ -38,6 +38,8 @@
   </header>
 </template>
 <script setup lang="ts">
+  import { ref } from "vue";
+  import { onClickOutside, onKeyStroke } from "@vueuse/core";
   import { Minus, X, Square, CircleUserRound, ChevronDown } from "@lucide/vue";
   import StatusIndicator from "../../components/ui/StatusIndicator.vue";
   import { useApp } from "../../composables/useApp";
@@ -58,4 +60,9 @@
     windowAction,
     tab,
   } = useApp();
+
+  // The account menu closes like any menu should: on a click elsewhere or Escape.
+  const accountWrap = ref<HTMLElement | null>(null);
+  onClickOutside(accountWrap, () => (accountMenu.value = false));
+  onKeyStroke("Escape", () => (accountMenu.value = false));
 </script>

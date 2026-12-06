@@ -8,7 +8,10 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Arc, Condvar, Mutex, OnceLock},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Condvar, Mutex, OnceLock,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -274,6 +277,7 @@ impl ServiceProcess {
         path: &Path,
         config: serde_json::Value,
         logs: Arc<Mutex<Vec<String>>>,
+        cancel: &AtomicBool,
     ) -> Result<Self> {
         let credentials = credentials(path)?;
         require_current(&credentials.call(Action::Status)?)?;
@@ -298,7 +302,7 @@ impl ServiceProcess {
             // back before the service gave the old session up. Nobody renews that lease any more,
             // so it ends by itself within the lease time; wait for that instead of failing.
             Err(error) if error == "native.tunSessionExists" => {
-                process.await_idle()?;
+                process.await_idle(cancel)?;
                 start(&process, config)?
             }
             other => other?,
@@ -311,9 +315,13 @@ impl ServiceProcess {
         Ok(process)
     }
     /// Waits for the service to drop a session left behind by a previous run of the app.
-    fn await_idle(&self) -> Result<()> {
+    fn await_idle(&self, cancel: &AtomicBool) -> Result<()> {
         let deadline = Instant::now() + Duration::from_secs(LEASE_SECONDS + 3);
         loop {
+            // A disconnect racing this connect aborts the wait within one poll interval.
+            if cancel.load(Ordering::SeqCst) {
+                return Err("native.connectCancelled".into());
+            }
             if !self.credentials.call(Action::Status)?.running {
                 return Ok(());
             }
@@ -368,7 +376,7 @@ impl ServiceProcess {
     /// a service — so here waiting the full timeout would turn a working tunnel into a false
     /// native.tunCoreNotStarted. For that case the marker gets a short grace and then the egress check
     /// that runs next (which actually drives traffic through the proxy) becomes the gate.
-    pub fn wait_ready(&mut self) -> Result<()> {
+    pub fn wait_ready(&mut self, cancel: &AtomicBool) -> Result<()> {
         let grace = if self.outdated {
             Duration::from_secs(3)
         } else {
@@ -376,6 +384,10 @@ impl ServiceProcess {
         };
         let deadline = Instant::now() + grace;
         loop {
+            // A disconnect racing this connect aborts the wait within one poll interval.
+            if cancel.load(Ordering::SeqCst) {
+                return Err("native.connectCancelled".into());
+            }
             if let Some(error) = self.poll()? {
                 return Err(error);
             }
@@ -529,6 +541,29 @@ mod tests {
         assert!(!same_binaries(&response, "new-core", "old-helper"));
         response.helper_sha256 = None;
         assert!(!same_binaries(&response, "new-core", "new-helper"));
+    }
+    // Cancellation is checked before any service round trip: a disconnect racing a TUN connect
+    // must not wait out the ready/lease timeouts (up to ~30 s) while holding the core lock.
+    #[test]
+    fn a_pending_cancel_aborts_ready_and_idle_waits_before_any_service_call() {
+        let mut process = ServiceProcess {
+            logs: Arc::new(Mutex::new(Vec::new())),
+            credentials: Credentials { key: [0u8; 32] },
+            session: "a".repeat(32),
+            polled: None,
+            answered: Instant::now(),
+            ready: false,
+            outdated: false,
+        };
+        let cancel = AtomicBool::new(true);
+        assert_eq!(
+            process.wait_ready(&cancel).unwrap_err(),
+            "native.connectCancelled"
+        );
+        assert_eq!(
+            process.await_idle(&cancel).unwrap_err(),
+            "native.connectCancelled"
+        );
     }
     #[test]
     fn installer_quotes_paths() {

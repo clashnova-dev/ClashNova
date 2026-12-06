@@ -1,5 +1,5 @@
 import { defineStore, storeToRefs } from "pinia";
-import { ref, watch } from "vue";
+import { nextTick, ref, watch } from "vue";
 import { prepareConnection } from "../lib/connection-startup";
 import { resolveProxyPort } from "../lib/port-conflict";
 import { confirmation } from "../lib/confirmation";
@@ -205,20 +205,38 @@ export const useConnectionStore = defineStore(
         nodes: [...group.nodes],
       }));
     }
+    // Forget everything cached for a removed profile, not just its node selection.
     function dropSelectedNode(id: string) {
       delete selectedNodes.value[id];
+      delete chains.value[id];
+      delete chainGroupsByProfile.value[id];
     }
     // Write the current profile's selection / chain / chain groups into the per-profile cache maps;
     // the other scalar preferences (theme/locale/routeMode…) are cached directly by each store's persist, so there's no need to aggregate them here.
     // The actual persistence is done automatically by the persistedstate plugin deep-watching these refs.
     function persistPreferences() {
-      if (!cacheReady) return;
+      if (!cacheReady || persistSuspended) return;
       const key = profileCacheKey();
       if (selectedNode.value) selectedNodes.value[key] = selectedNode.value;
       chains.value[key] = chain.value;
       chainGroupsByProfile.value[key] = chainGroups.value;
     }
     watch([selectedNode, chain, chainGroups], persistPreferences, { deep: true });
+    // Profile teardown (deleting the active subscription, logging out) clears selection/chain
+    // while the cache key has already moved to the next profile; without suspension the watcher
+    // above would write those empty values into the NEXT profile's cache, wiping its saved
+    // chain and chain-group presets.
+    let persistSuspended = false;
+    async function withPersistSuspended<T>(fn: () => Promise<T> | T): Promise<T> {
+      persistSuspended = true;
+      try {
+        return await fn();
+      } finally {
+        // The preference watcher flushes before the next tick; only then may persisting resume.
+        await nextTick();
+        persistSuspended = false;
+      }
+    }
 
     // Native menu items cannot look copy up themselves, so their text is sent from the dictionary.
     const trayLabels = {
@@ -239,14 +257,23 @@ export const useConnectionStore = defineStore(
       help: "tray.help",
       quit: "tray.quit",
       connected: "tray.connected",
+      reconnecting: "status.reconnecting",
       failed: "tray.failed",
       idle: "tray.idle",
     } as const;
-    async function syncTray() {
+    // Tray updates are serialized: the 10-source watcher below fires this concurrently, and two
+    // overlapping `sync_tray` invokes could land out of order, leaving stale tray state.
+    let trayQueue: Promise<void> = Promise.resolve();
+    function syncTray(): Promise<void> {
+      trayQueue = trayQueue.then(pushTrayState);
+      return trayQueue;
+    }
+    let trayRetry: ReturnType<typeof setTimeout> | undefined;
+    async function pushTrayState() {
       if (!isNative) return;
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("sync_tray", {
+        const applied = await invoke<boolean>("sync_tray", {
           snapshot: {
             showTraySpeed: showTraySpeed.value,
             labels: Object.fromEntries(Object.entries(trayLabels).map(([id, key]) => [id, t(key)])),
@@ -275,6 +302,14 @@ export const useConnectionStore = defineStore(
             busy: busy.value,
           },
         });
+        // The backend skips the refresh (false) when an in-flight connect holds the core
+        // lock; retry shortly so the tray does not stay one state behind.
+        if (!applied && !trayRetry) {
+          trayRetry = setTimeout(() => {
+            trayRetry = undefined;
+            void syncTray();
+          }, 200);
+        }
       } catch (error) {
         addActivity(msg("log.trayUpdateFailed", { error: String(error) }));
       }
@@ -295,7 +330,12 @@ export const useConnectionStore = defineStore(
       syncTray
     );
     async function trayAction(action: string) {
-      if (busy.value) return;
+      if (busy.value) {
+        // The tray's disconnect doubles as "cancel the connect in flight".
+        if ((action === "disconnect" || action === "toggle-connection") && connectionAction.value === "connect")
+          await toggle();
+        return;
+      }
       if (action === "toggle-connection" && rawProfile.value && selectedNode.value) await toggle();
       else if (action === "toggle-route") await setRouteMode(routeMode.value === "rule" ? "global" : "rule");
       else if (action === "connect" && !connected.value && rawProfile.value) await toggle();
@@ -378,8 +418,19 @@ export const useConnectionStore = defineStore(
       try {
         await client.connection.setMode(connectionMode.value, next);
       } catch (error) {
-        // Preflight failures keep the old connection and config, so a restart is safe.
-        if (String(error).includes("tunServiceNotInitialized")) return false;
+        // Preflight failures keep the old connection and config, so a restart is safe. The
+        // privileged service being absent or unusable is the NORMAL state for plain
+        // system-proxy setups (it is only installed for TUN); those must fall back to the
+        // disconnect-save-reconnect path instead of surfacing an error.
+        const detail = String(error);
+        if (detail.includes("tunServiceNotInitialized")) return false;
+        if (
+          connectionMode.value === "system" &&
+          ["native.tunServiceNotInstalled", "native.tunCredentialsCorrupt", "native.tunServiceOutdated"].some(key =>
+            detail.includes(key)
+          )
+        )
+          return false;
         throw error;
       }
       applySnapshot(await client.connection.state());
@@ -412,22 +463,26 @@ export const useConnectionStore = defineStore(
       for (const change of selectionPlan(config, outboundTag(selectedNode.value, external), external)) {
         await client.connection.selectNode(change.tag, change.selector);
       }
-      // Mirror the choice to the on-disk config so a core restart (crash recovery) keeps this node.
-      // Fire-and-forget: the live switch already took effect, so this must not block the UI.
-      void client.profile.save(buildProfileConfig()).catch(() => {});
+      // Mirror the choice to the on-disk config so a core restart (crash recovery) keeps this
+      // node. `mirror` is allowed while connected (plain `save` is rejected then). Failures are
+      // logged, not surfaced: the live switch already took effect, so this must not block the UI.
+      void client.profile
+        .mirror(buildProfileConfig())
+        .catch(error => addActivity(msg("log.profileMirrorFailed", { error: String(error) })));
       return true;
     }
 
-    async function applySelectedNode() {
+    // Returns false when the switch failed and the old config is still the one running.
+    async function applySelectedNode(): Promise<boolean> {
       if (!rawProfile.value || !selectedNode.value) {
         message.value = "subscriptions.importFirst";
-        return;
+        return false;
       }
       const node =
         selectedNode.value === AUTOMATIC_NODE_ID
           ? { name: t("nodes.automatic") }
           : nodes.value.find(n => n.id === selectedNode.value);
-      if (!node) return;
+      if (!node) return false;
       try {
         let hotSwitched = false;
         try {
@@ -439,23 +494,38 @@ export const useConnectionStore = defineStore(
         if (!hotSwitched) await reapplyProfile();
         message.value = msg("nodes.switchedTo", { name: node.name });
         addActivity(msg("log.nodeSwitched", { name: node.name }));
+        return true;
       } catch (error) {
         await reconcileConnectionError(error);
+        return false;
       }
     }
 
-    // Replace the proxy chain (ordered entry → exit) and apply it live.
+    // Replace the proxy chain (ordered entry → exit) and apply it live. Serialized through
+    // `busy` like every other mutating action, so applying a chain cannot interleave with a
+    // concurrent connect/disconnect/node switch.
     async function commitChain(ids: string[]) {
-      if (ids.length >= 2) selectedNode.value = ids[ids.length - 1];
-      chain.value = [...ids];
-      if (!rawProfile.value) return;
-      if (!chainActive.value && !selectedNode.value) return;
+      if (busy.value) return;
+      busy.value = true;
+      const previousNode = selectedNode.value;
+      const previousChain = [...chain.value];
       try {
-        await reapplyProfile();
-        message.value = chainActive.value ? "nodes.chainApplied" : "nodes.chainCleared";
-        addActivity(chainActive.value ? msg("log.chainApplied", { chain: chainSummary.value }) : "log.chainCleared");
-      } catch (error) {
-        await reconcileConnectionError(error);
+        if (ids.length >= 2) selectedNode.value = ids[ids.length - 1];
+        chain.value = [...ids];
+        if (!rawProfile.value) return;
+        if (!chainActive.value && !selectedNode.value) return;
+        try {
+          await reapplyProfile();
+          message.value = chainActive.value ? "nodes.chainApplied" : "nodes.chainCleared";
+          addActivity(chainActive.value ? msg("log.chainApplied", { chain: chainSummary.value }) : "log.chainCleared");
+        } catch (error) {
+          // A failed reapply keeps the old config running; the selection must follow it back.
+          selectedNode.value = previousNode;
+          chain.value = previousChain;
+          await reconcileConnectionError(error);
+        }
+      } finally {
+        busy.value = false;
       }
     }
 
@@ -477,9 +547,9 @@ export const useConnectionStore = defineStore(
       busy.value = true;
       const previous = connectionMode.value;
       const reconnect = connected.value;
+      // 系统代理与 TUN 的在线切换交给后端事务；前端不能先断开、恢复直连。
+      const protectedSwitch = reconnect && previous !== "manual" && value !== "manual";
       try {
-        // 系统代理与 TUN 的在线切换交给后端事务；前端不能先断开、恢复直连。
-        const protectedSwitch = reconnect && previous !== "manual" && value !== "manual";
         if (value === "tun") await ensureTunService(locale.value);
         if (protectedSwitch) {
           const client = await bridge();
@@ -497,6 +567,17 @@ export const useConnectionStore = defineStore(
         );
       } catch (error) {
         connectionMode.value = previous;
+        // The non-protected path told the backend the new mode before connecting could fail;
+        // push the old mode back so the two sides agree (applySnapshot only syncs mode while
+        // CONNECTED). The protected path keeps the old mode on failure by itself, and a
+        // same-mode setMode there could kick off a second switch.
+        if (!protectedSwitch) {
+          try {
+            await (await bridge()).connection.setMode(previous);
+          } catch {
+            /* The reconcile below reads the authoritative state anyway. */
+          }
+        }
         await reconcileConnectionError(error);
       } finally {
         busy.value = false;
@@ -534,6 +615,8 @@ export const useConnectionStore = defineStore(
       try {
         if (connected.value) await reapplyProfile();
       } catch (error) {
+        // A failed reapply keeps the old rules running; the switch must follow them back.
+        flag.value = !value;
         await reconcileConnectionError(error);
       } finally {
         busy.value = false;
@@ -551,10 +634,16 @@ export const useConnectionStore = defineStore(
         return;
       }
       busy.value = true;
+      const previousNode = selectedNode.value;
+      const previousChain = [...chain.value];
       try {
         selectedNode.value = id;
         if (chain.value.length) chain.value = [];
-        await applySelectedNode();
+        if (!(await applySelectedNode())) {
+          // The old config is still the one running; the selection must follow it back.
+          selectedNode.value = previousNode;
+          chain.value = previousChain;
+        }
       } finally {
         busy.value = false;
       }
@@ -574,8 +663,28 @@ export const useConnectionStore = defineStore(
       }
     }
 
+    // A second toggle while a connect is in flight. The backend disconnect sets its interrupt
+    // flag BEFORE waiting for the core lock, which aborts the connect's slow waits (listener,
+    // egress, TUN lease) within one poll interval — this is what makes connecting cancellable.
+    const cancelRequested = ref(false);
+    async function cancelConnect() {
+      if (cancelRequested.value) return;
+      cancelRequested.value = true;
+      connectionProgress.value = "status.disconnecting";
+      try {
+        applySnapshot(await (await bridge()).connection.disconnect());
+      } catch {
+        /* The cancelled connect's own error path reconciles the state. */
+      }
+    }
+
     async function toggle() {
-      if (busy.value || tunServiceBusy.value) return;
+      if (busy.value) {
+        if (connectionAction.value === "connect") await cancelConnect();
+        return;
+      }
+      if (tunServiceBusy.value) return;
+      cancelRequested.value = false;
       const disconnecting = connected.value;
       busy.value = true;
       connectionAction.value = disconnecting ? "disconnect" : "connect";
@@ -608,6 +717,9 @@ export const useConnectionStore = defineStore(
           )
             return;
         }
+        // Cancelled during the frontend preparation stages (before the backend connect): the
+        // cancel's disconnect already ran against an idle core, so just stop here.
+        if (!disconnecting && cancelRequested.value) return;
         const snapshot = disconnecting
           ? await apiBridge.connection.disconnect()
           : await apiBridge.connection.connect(connectionMode.value);
@@ -621,10 +733,13 @@ export const useConnectionStore = defineStore(
         } catch {
           /* Keep the original connection error visible. */
         }
-        showError(detail);
+        // A cancelled connect is the user's own doing, not an error to toast about; the
+        // cancel's disconnect snapshot already reported the final IDLE state.
+        if (!detail.includes("connectCancelled")) showError(detail);
       } finally {
         connectionAction.value = null;
         connectionProgress.value = "";
+        cancelRequested.value = false;
         busy.value = false;
         void refreshProxyDiagnostics();
       }
@@ -847,7 +962,9 @@ export const useConnectionStore = defineStore(
             const { invoke } = await import("@tauri-apps/api/core");
             await restoreCrashConnection({
               requested: () => invoke<boolean>("take_crash_recovery"),
-              canConnect: () => Boolean(rawProfile.value && selectedNode.value && !connected.value && !busy.value),
+              // The lease above already set `busy`, so it must not count against eligibility here;
+              // it only keeps tray/UI actions from starting a second tunnel beside recovery.
+              canConnect: () => Boolean(rawProfile.value && selectedNode.value && !connected.value),
               tun: connectionMode.value === "tun",
               tunReady: async () => (await refreshTunService()).ready,
               connect: async () => {
@@ -917,6 +1034,7 @@ export const useConnectionStore = defineStore(
       cachedChainGroups,
       dropSelectedNode,
       persistPreferences,
+      withPersistSuspended,
       applyChain,
       buildProfileConfig,
       reconcileConnectionError,
@@ -927,6 +1045,7 @@ export const useConnectionStore = defineStore(
       selectNode,
       releaseGuard,
       toggle,
+      cancelRequested,
       bootstrap,
       teardown,
     };

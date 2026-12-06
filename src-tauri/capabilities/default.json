@@ -75,6 +75,7 @@
     "allow-load-subscriptions",
     "allow-save-subscriptions",
     "allow-save-profile",
+    "allow-mirror-profile",
     "allow-clear-profile",
     "allow-set-connection-mode",
     "allow-connect",

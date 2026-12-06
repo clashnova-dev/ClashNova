@@ -50,6 +50,8 @@ vi.mock("./connection", () => ({
     cachedNode: (nodes: any[]) => nodes[0].id,
     cachedChain: () => [],
     cachedChainGroups: () => [],
+    dropSelectedNode: () => {},
+    withPersistSuspended: async (fn: () => unknown) => fn(),
   }),
 }));
 vi.mock("./account", async () => {
@@ -64,7 +66,7 @@ vi.mock("./probe", async () => {
   const { defineStore } = await import("pinia");
   return {
     useProbeStore: defineStore("test-probe", {
-      state: () => ({ probeStates: {}, probeSummary: "" }),
+      state: () => ({ probeStates: {}, probeSummary: "", probeErrors: {} }),
       actions: { cancelProbes() {} },
     }),
   };

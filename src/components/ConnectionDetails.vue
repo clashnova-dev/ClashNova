@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { computed } from "vue";
   import { X } from "@lucide/vue";
+  import { formatBytes } from "../lib/bytes";
   import BaseButton from "./ui/BaseButton.vue";
   import { translator, type Locale, type MessageKey } from "../i18n";
   import { connectionEndpoint, type ConnectionRow } from "../lib/connection-details";
@@ -10,16 +11,7 @@
   const host = computed(() =>
     connectionEndpoint(props.row.metadata.host || props.row.metadata.destinationIP, props.row.metadata.destinationPort)
   );
-  function bytes(value: number) {
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let v = Math.max(0, value || 0),
-      i = 0;
-    while (v >= 1024 && i < units.length - 1) {
-      v /= 1024;
-      i++;
-    }
-    return `${v.toFixed(i ? 1 : 0)} ${units[i]}`;
-  }
+  const bytes = formatBytes;
   const started = computed(() => {
     const value = new Date(props.row.start);
     return Number.isNaN(value.getTime())

@@ -8,6 +8,9 @@ export function profileMock(state: MockState, deps: MockDeps): MockHandlers {
       state.note = "preview.profileSaved";
       state.logs.push(deps.logLine(state.note));
     },
+    mirror_profile: () => {
+      state.logs.push(deps.logLine("preview.profileSaved"));
+    },
     clear_profile: () => {
       state.phase = "IDLE";
       state.note = "preview.profileCleared";
