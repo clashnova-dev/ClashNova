@@ -36,7 +36,7 @@ import {
 import { defaultNetworkSecurity, parseNetworkSecurity } from "../lib/network-security";
 import { liveAppPolicyRules, parseAppPolicies, type AppPolicy } from "../lib/app-policies";
 import { parseProfileConfig, parseSingBoxProfile } from "../lib/profiles";
-import { msg } from "../i18n";
+import { msg, type Text } from "../i18n";
 import { builtinRouteRules, usesBuiltinRouting } from "../lib/routing-rules";
 import { mergeProfileRuleSets } from "../lib/profile-routing";
 import { ruleSetConfig } from "../lib/rule-sets";
@@ -56,6 +56,8 @@ import { useUpdateStore } from "./update";
 
 // connection: app runtime core — connection bridge, connection control, profile building, preference caching, tray, notifications, and startup/teardown orchestration.
 // This is the convergence point that all feature stores depend on (the sink of the DAG), so the required state is bound once at the top of setup and the method bodies are left as-is.
+let failureNoticeId = 0;
+
 export const useConnectionStore = defineStore(
   "connection",
   () => {
@@ -126,7 +128,25 @@ export const useConnectionStore = defineStore(
       logLine,
     });
 
+    let failureReported = false;
+    function reportConnectionFailure(detail: Text) {
+      if (cancelRequested.value || (typeof detail === "string" && detail.includes("connectCancelled"))) {
+        failureReported = true;
+        return;
+      }
+      // 同一次失败只提示一次；每次新失败使用独立通知键，避免快速重试被全局去重吞掉。
+      if (failureReported) return;
+      failureReported = true;
+      void notifications.show({
+        body: tx(detail || "connectionError.unknown"),
+        kind: "error",
+        native: false,
+        key: `connection-failure:${++failureNoticeId}`,
+      });
+    }
+
     function applySnapshot(snapshot: Snapshot) {
+      if (snapshot.phase !== "FAILED") failureReported = false;
       if (snapshot.phase === "CONNECTED" && snapshot.mode) connectionMode.value = snapshot.mode;
       phase.value = snapshot.phase;
       guardBlocking.value = snapshot.blocked === true;
@@ -134,6 +154,7 @@ export const useConnectionStore = defineStore(
       if (["CONNECTED", "IDLE", "FAILED"].includes(snapshot.phase)) connectionProgress.value = "";
       message.value = snapshot.phase === "CONNECTED" ? "status.ready" : snapshot.message;
       if (snapshot.logs) logs.value = snapshot.logs;
+      if (snapshot.phase === "FAILED") reportConnectionFailure(snapshot.message);
     }
 
     let stopListen: (() => void) | undefined;
@@ -147,7 +168,11 @@ export const useConnectionStore = defineStore(
       value => {
         if (value) addActivity(value);
         if (!cacheReady) return;
-        if (value && !["PREPARING", "CONNECTING", "RECONNECTING"].includes(phase.value))
+        if (
+          value &&
+          (connectionAction.value !== "connect" || phase.value === "CONNECTED") &&
+          !["PREPARING", "CONNECTING", "RECONNECTING", "FAILED"].includes(phase.value)
+        )
           void notifications.show({
             body: tx(value),
             kind: phase.value === "FAILED" ? "error" : "info",
@@ -739,6 +764,9 @@ export const useConnectionStore = defineStore(
       if (tunServiceBusy.value) return;
       cancelRequested.value = false;
       const disconnecting = connected.value;
+      if (!disconnecting) {
+        failureReported = false;
+      }
       busy.value = true;
       connectionAction.value = disconnecting ? "disconnect" : "connect";
       connectionProgress.value = disconnecting ? "status.disconnecting" : "startup.preparing";
@@ -788,7 +816,12 @@ export const useConnectionStore = defineStore(
         }
         // A cancelled connect is the user's own doing, not an error to toast about; the
         // cancel's disconnect snapshot already reported the final IDLE state.
-        if (!detail.includes("connectCancelled")) showError(detail);
+        if (!cancelRequested.value && !detail.includes("connectCancelled")) {
+          if (!disconnecting && !connected.value) {
+            reportConnectionFailure(detail);
+            message.value = detail;
+          } else showError(detail);
+        }
       } finally {
         connectionAction.value = null;
         connectionProgress.value = "";

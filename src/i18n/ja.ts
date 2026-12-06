@@ -21,7 +21,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "quality.withSpeed": "ダウンロード / アップロード測定を含む（通信量を消費）",
   "quality.method": "採点基準と検査範囲",
   "quality.scoreNote":
-    "接続点 = 遅延点 × 50% + リクエスト成功率 × 30% + ジッター点 × 20%。遅延点 = max(0, 100 − ms/10)、ジッター点 = max(0, 100 − ms/2)。利用可能は 1、部分的は 0.5、不明は除外して件数を表示。3 回の検査と全サービスの判定が揃った場合のみ総合点（接続 60% + サービス 40%）を表示。プライバシーと IP 評判は含まず、未検査を満点にしません。",
+    "ネットワーク品質 = リクエスト成功率 ×（遅延点 × 50% + 30 + ジッター点 × 20%）。遅延点 = max(0, 100 − ms/10)、ジッター点 = max(0, 100 − ms/2)。今回の HTTP 検査 3 回完了後に採点し、有効な応答がなければ 0 点、ジッター不明時は加点しません。短時間の観測であり、長期安定性の評価ではありません。サービス、速度、プライバシー、IP 評判は別表示で、点数に影響しません。",
   "quality.ipTitle": "IP 情報と品質",
   "quality.ipType": "住宅 / ホスティング属性",
   "quality.blacklist": "ブラックリスト検査",
@@ -276,6 +276,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "status.disconnecting": "切断中",
   "native.connectCancelled": "接続をキャンセルしました",
   "status.cancelConnect": "接続をキャンセル",
+  "connectionError.unknown": "エラーの詳細がありません。ログを確認してください。",
   "status.failed": "失敗",
   "status.ready": "接続準備完了",
   "status.disconnected": "切断済み",

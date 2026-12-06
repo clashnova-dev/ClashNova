@@ -197,3 +197,14 @@ it("cancelling services ignores late results and releases the probe lock", async
   expect(quality.running.value).toBe(false);
   expect(mocks.store.qualityTesting).toBe(false);
 });
+
+it("preserves the reason for failed latency samples and clears it on a successful retest", async () => {
+  mocks.api.delay.mockRejectedValue(new Error("native.probeTimedOut"));
+  await quality.run(["a"]);
+  expect(quality.current.value?.samples).toEqual([null, null, null]);
+  expect(quality.current.value?.error).toBe("native.probeTimedOut");
+  mocks.api.delay.mockResolvedValue({ delay: 42 });
+  await quality.run(["a"]);
+  expect(quality.current.value?.error).toBeUndefined();
+  expect(quality.current.value?.samples).toEqual([42, 42, 42]);
+});

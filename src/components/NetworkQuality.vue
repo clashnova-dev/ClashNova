@@ -50,7 +50,7 @@
     includeSpeed,
   } = quality;
   const stats = computed(() => latencyStats(current.value?.samples || []));
-  const scores = computed(() => qualityScores(current.value, services.length));
+  const scores = computed(() => qualityScores(current.value));
   const showIp = ref(false),
     ipLoading = ref(false),
     ipError = ref(""),
@@ -108,7 +108,6 @@
           subtitle: `${tx(selectedNodeName.value)} · ${current.value?.checkedAt ? new Date(current.value.checkedAt).toLocaleString(locale.value) : t("check.notRun")}`,
           metrics: [
             { label: t("quality.overall"), value: display(scores.value.overall) },
-            { label: t("quality.connection"), value: display(scores.value.connection) },
             {
               label: `${t("quality.availability")} (${scores.value.observed}/${services.length})`,
               value: display(scores.value.availability),
@@ -210,9 +209,6 @@
       <div class="quality__scores">
         <div>
           <span>{{ t("quality.overall") }}</span><strong>{{ display(scores.overall) }}<small>/100</small></strong>
-        </div>
-        <div>
-          <span>{{ t("quality.connection") }}</span><strong>{{ display(scores.connection) }}<small>/100</small></strong>
         </div>
         <div>
           <span>{{ t("quality.reputation") }}</span><strong class="quality__unknown">{{
@@ -328,7 +324,7 @@
       <div v-for="item in [...history[currentId]].reverse()" :key="item.checkedAt" class="quality__history-row">
         <time>{{ new Date(item.checkedAt).toLocaleString(locale) }}</time><span
           >{{ display(latencyStats(item.samples).latency, " ms") }} · {{ t("quality.connection") }}
-          {{ display(qualityScores(item, services.length).connection) }}</span
+          {{ display(qualityScores(item).connection) }}</span
         >
       </div>
     </section>

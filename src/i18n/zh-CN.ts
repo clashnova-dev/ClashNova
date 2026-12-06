@@ -21,7 +21,7 @@ export default {
   "quality.withSpeed": "包含下载 / 上传测速（会消耗订阅流量）",
   "quality.method": "评分依据与检测范围",
   "quality.scoreNote":
-    "连接分 = 延迟分 × 50% + 请求成功率 × 30% + 抖动分 × 20%；延迟分 = max(0, 100 − 毫秒/10)，抖动分 = max(0, 100 − 毫秒/2)。服务可用记 1、部分可用记 0.5，不确定不参与且单列覆盖数。仅 3 次探测及全部服务有明确结果时给出综合分（连接 60% + 服务 40%）。隐私与 IP 信誉不计入；未检测不补满分。",
+    "网络质量分 = 请求成功率 ×（延迟分 × 50% + 30 + 抖动分 × 20%）。延迟分 = max(0, 100 − 毫秒/10)，抖动分 = max(0, 100 − 毫秒/2)。完成本轮 3 次 HTTP 探测后出分；无有效响应为 0 分，抖动未知不补分。仅代表本轮短时观测，不是长期稳定性结论。服务解锁、测速、隐私和 IP 信誉独立展示，不参与此评分。",
   "quality.ipTitle": "IP 信息与质量",
   "quality.ipType": "住宅 / 机房属性",
   "quality.blacklist": "黑名单检测",
@@ -264,6 +264,7 @@ export default {
   "status.disconnecting": "断开中",
   "native.connectCancelled": "已取消连接",
   "status.cancelConnect": "取消连接",
+  "connectionError.unknown": "未收到具体错误原因，请查看日志。",
   "status.failed": "失败",
   "status.ready": "连接已就绪",
   "status.disconnected": "已断开",

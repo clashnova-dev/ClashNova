@@ -21,7 +21,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "quality.withSpeed": "Include download / upload test (uses subscription data)",
   "quality.method": "Scoring and test scope",
   "quality.scoreNote":
-    "Connection = 50% latency + 30% request success + 20% jitter. Latency points = max(0, 100 − ms/10); jitter points = max(0, 100 − ms/2). Available services count as 1, partial as 0.5; unknown results are excluded with coverage shown. Overall = 60% connection + 40% services, only after 3 probes and conclusive results for every service. Privacy and IP reputation are excluded; untested items never get full marks.",
+    "Network quality = request success rate × (50% latency points + 30 + 20% jitter points). Latency points = max(0, 100 − ms/10); jitter points = max(0, 100 − ms/2). Scored after 3 HTTP probes in this run; no valid responses score 0, and unknown jitter earns no points. This is a short observation, not a long-term stability assessment. Service availability, speed, privacy and IP reputation are separate and do not affect this score.",
   "quality.ipTitle": "IP information & quality",
   "quality.ipType": "Residential / hosting",
   "quality.blacklist": "Blacklist check",
@@ -280,6 +280,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "status.disconnecting": "Disconnecting",
   "native.connectCancelled": "Connection cancelled",
   "status.cancelConnect": "Cancel connection",
+  "connectionError.unknown": "No error details were received. Check the logs for more information.",
   "status.failed": "Failed",
   "status.ready": "Connection ready",
   "status.disconnected": "Disconnected",

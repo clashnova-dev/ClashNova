@@ -131,8 +131,10 @@ export function useNetworkQuality() {
                   for (let sample = 0; sample < 3 && ticket === generation; sample++) {
                     try {
                       result.samples.push((await api.delay(session, tag)).delay);
-                    } catch {
+                    } catch (reason) {
                       result.samples.push(null);
+                      // 失败样本参与评分，同时保留原因，避免只有低分却无法判断问题。
+                      result.error ??= reason instanceof Error ? reason.message : String(reason);
                     }
                     // 延迟和速率逐步展示，不让后续慢请求挡住已完成的结果。
                     publish();

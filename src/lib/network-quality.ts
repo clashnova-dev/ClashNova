@@ -29,7 +29,7 @@ export function latencyStats(samples: readonly (number | null)[]) {
   };
 }
 
-export function qualityScores(result: QualityResult | undefined, serviceCount: number) {
+export function qualityScores(result: QualityResult | undefined) {
   if (!result) return { connection: null, availability: null, overall: null, observed: 0 };
   const stats = latencyStats(result.samples);
   const items = new Map(result.services.map(item => [item.serviceId, item]));
@@ -46,15 +46,14 @@ export function qualityScores(result: QualityResult | undefined, serviceCount: n
       : stats.latency === null
         ? 0
         : Math.round(
-            0.5 * Math.max(0, 100 - stats.latency / 10) +
-              0.3 * (100 - (stats.failure ?? 100)) +
-              0.2 * (stats.jitter === null ? 0 : Math.max(0, 100 - stats.jitter / 2))
+            ((100 - (stats.failure ?? 100)) / 100) *
+              (0.5 * Math.max(0, 100 - stats.latency / 10) +
+                30 +
+                0.2 * (stats.jitter === null ? 0 : Math.max(0, 100 - stats.jitter / 2)))
           );
-  // 综合分必须具有完整服务证据；隐私/信誉不在此分数中，避免未知数据抬高总分。
-  const overall =
-    connection !== null && availability !== null && observed.length === serviceCount
-      ? Math.round(connection * 0.6 + availability * 0.4)
-      : null;
+  // 网络质量只使用本轮连接观测；单独运行的解锁检测不能改变分数或阻止出分。
+  // 成功率缩放整个分数，避免少数快速响应掩盖大量失败；缺少抖动证据时不补分。
+  const overall = connection;
   return { connection, availability, overall, observed: observed.length };
 }
 

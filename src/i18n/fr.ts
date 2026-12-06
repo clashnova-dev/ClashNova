@@ -21,7 +21,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "quality.withSpeed": "Inclure le débit descendant / montant (consomme des données)",
   "quality.method": "Méthode de notation et portée",
   "quality.scoreNote":
-    "Connexion = 50% latence + 30% succès des requêtes + 20% gigue. Points de latence = max(0, 100 − ms/10) ; gigue = max(0, 100 − ms/2). Un service disponible vaut 1, partiel 0,5 ; les résultats inconnus sont exclus et leur couverture est indiquée. Score global = 60% connexion + 40% services, après 3 mesures et un résultat concluant pour chaque service. Confidentialité et réputation IP sont exclues ; un élément non testé ne reçoit jamais la note maximale.",
+    "Qualité réseau = taux de réussite × (50% des points de latence + 30 + 20% des points de gigue). Latence = max(0, 100 − ms/10) ; gigue = max(0, 100 − ms/2). Score après 3 sondes HTTP de cette session ; aucune réponse valide donne 0, une gigue inconnue ne rapporte aucun point. Observation ponctuelle, pas une évaluation à long terme. Services, débit, confidentialité et réputation IP restent séparés.",
   "quality.ipTitle": "Informations et qualité IP",
   "quality.ipType": "Résidentiel / hébergement",
   "quality.blacklist": "Liste noire",
@@ -286,6 +286,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "status.disconnecting": "Déconnexion…",
   "native.connectCancelled": "Connexion annulée",
   "status.cancelConnect": "Annuler la connexion",
+  "connectionError.unknown": "Aucun détail reçu. Consultez les journaux pour en savoir plus.",
   "status.failed": "Échec",
   "status.ready": "Connexion prête",
   "status.disconnected": "Déconnecté",

@@ -21,7 +21,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "quality.withSpeed": "다운로드 / 업로드 측정 포함 (구독 데이터 사용)",
   "quality.method": "평가 기준 및 검사 범위",
   "quality.scoreNote":
-    "연결 점수 = 지연 점수 × 50% + 요청 성공률 × 30% + 지터 점수 × 20%. 지연 점수 = max(0, 100 − ms/10), 지터 점수 = max(0, 100 − ms/2). 사용 가능은 1, 일부 가능은 0.5이며 미확인은 제외하고 확인 수를 표시합니다. 3회 측정과 모든 서비스의 확정 결과가 있을 때만 종합 점수(연결 60% + 서비스 40%)를 제공합니다. 개인정보 보호 및 IP 평판은 제외되며 미검사 항목에 만점을 주지 않습니다.",
+    "네트워크 품질 = 요청 성공률 × (지연 점수 × 50% + 30 + 지터 점수 × 20%). 지연 점수 = max(0, 100 − ms/10), 지터 점수 = max(0, 100 − ms/2). 이번 HTTP 검사 3회 완료 후 계산하며 유효한 응답이 없으면 0점, 지터를 알 수 없으면 해당 점수를 부여하지 않습니다. 단기 관측이며 장기 안정성 평가가 아닙니다. 서비스, 속도, 개인정보 보호 및 IP 평판은 별도로 표시됩니다.",
   "quality.ipTitle": "IP 정보 및 품질",
   "quality.ipType": "주거용 / 호스팅 속성",
   "quality.blacklist": "블랙리스트 검사",
@@ -273,6 +273,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "status.disconnecting": "연결 끊는 중",
   "native.connectCancelled": "연결을 취소했습니다",
   "status.cancelConnect": "연결 취소",
+  "connectionError.unknown": "오류 세부 정보를 받지 못했습니다. 로그를 확인하세요.",
   "status.failed": "실패",
   "status.ready": "연결 준비됨",
   "status.disconnected": "연결 끊김",

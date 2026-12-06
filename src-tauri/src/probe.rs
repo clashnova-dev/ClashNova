@@ -303,13 +303,20 @@ fn measure_delay_any(
 ) -> Result<DelayResult, String> {
     let started = Instant::now();
     let mut primary_error = None;
-    for url in urls {
+    for (index, url) in urls.iter().enumerate() {
         let left = budget.saturating_sub(started.elapsed());
         // Too little budget left for a meaningful attempt; report what we have.
         if primary_error.is_some() && left < Duration::from_millis(500) {
             break;
         }
-        match measure_delay(client, url, left.max(Duration::from_millis(1)), warm) {
+        // 为尚未尝试的地址预留预算；主地址静默超时不能吃掉备用地址的全部时间。
+        let attempt_budget = left / (urls.len() - index) as u32;
+        match measure_delay(
+            client,
+            url,
+            attempt_budget.max(Duration::from_millis(1)),
+            warm,
+        ) {
             Ok(result) => return Ok(result),
             Err(error) => {
                 primary_error.get_or_insert(error);
@@ -339,8 +346,17 @@ fn measure_delay(
     }
     drop(first);
     let cold_delay = started.elapsed().as_millis().clamp(1, u32::MAX as u128) as u32;
+    // 热请求也计入同一个预算，不能在首个请求结束后再额外等待完整 warm 时长。
+    let remaining = budget.saturating_sub(started.elapsed());
+    if remaining.is_zero() {
+        return Ok(DelayResult {
+            delay: cold_delay,
+            cold_delay,
+            warmed: false,
+        });
+    }
     let started = Instant::now();
-    let second = client.head(url).timeout(warm).send();
+    let second = client.head(url).timeout(warm.min(remaining)).send();
     match second {
         Ok(response) if response.status() == reqwest::StatusCode::NO_CONTENT => Ok(DelayResult {
             delay: started.elapsed().as_millis().clamp(1, u32::MAX as u128) as u32,
@@ -906,6 +922,73 @@ mod tests {
             error.starts_with(r#"{"key":"native.probeFailed""#),
             "unexpected error: {error}"
         );
+    }
+
+    #[test]
+    fn a_silent_primary_reserves_time_for_the_healthy_fallback() {
+        // 不 accept 的监听器仍会完成 TCP 握手，但不会返回 HTTP 响应。
+        let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+        let primary = format!("http://{}/generate_204", silent.local_addr().unwrap());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let fallback = format!("http://{}/generate_204", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            for _ in 0..2 {
+                let mut header = Vec::new();
+                while !header.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    header.push(byte[0]);
+                }
+                stream.write_all(b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n").unwrap();
+            }
+        });
+        let result = measure_delay_any(
+            &local_client(),
+            &[&primary, &fallback],
+            Duration::from_millis(1500),
+            Duration::from_millis(200),
+        )
+        .unwrap();
+        assert!(result.warmed);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn warm_request_cannot_extend_the_shared_measurement_budget() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/generate_204", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            for pause in [150, 500] {
+                let mut header = Vec::new();
+                while !header.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    stream.read_exact(&mut byte).unwrap();
+                    header.push(byte[0]);
+                }
+                std::thread::sleep(Duration::from_millis(pause));
+                let _ = stream.write_all(b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n");
+            }
+        });
+        let started = Instant::now();
+        let result = measure_delay(
+            &local_client(),
+            &url,
+            Duration::from_millis(300),
+            Duration::from_secs(1),
+        )
+        .unwrap();
+        assert!(started.elapsed() < Duration::from_millis(550));
+        assert!(!result.warmed);
+        assert_eq!(result.delay, result.cold_delay);
+        server.join().unwrap();
     }
 
     // A node that accepts but never answers is the one failure that is honestly a timeout.

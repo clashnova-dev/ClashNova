@@ -21,7 +21,7 @@ const de: Record<keyof typeof zhCN, string> = {
   "quality.withSpeed": "Download / Upload testen (verbraucht Datenvolumen)",
   "quality.method": "Bewertung und Testumfang",
   "quality.scoreNote":
-    "Verbindung = 50% Latenzpunkte + 30% Anfragenerfolg + 20% Jitterpunkte. Latenz = max(0, 100 − ms/10), Jitter = max(0, 100 − ms/2). Verfügbar zählt 1, teilweise 0,5; unbekannte Ergebnisse werden ausgeschlossen und separat gezählt. Gesamt = 60% Verbindung + 40% Dienste, nur nach 3 Proben und eindeutigen Ergebnissen für alle Dienste. Datenschutz und IP-Reputation zählen nicht mit; ungetestete Werte erhalten keine volle Punktzahl.",
+    "Netzwerkqualität = Erfolgsquote × (50% Latenzpunkte + 30 + 20% Jitterpunkte). Latenzpunkte = max(0, 100 − ms/10), Jitterpunkte = max(0, 100 − ms/2). Bewertung nach 3 HTTP-Proben dieses Durchlaufs; ohne gültige Antwort 0 Punkte, unbekannter Jitter erhält keine Punkte. Kurzzeitbeobachtung, keine Langzeitbewertung. Dienste, Geschwindigkeit, Datenschutz und IP-Reputation werden separat bewertet.",
   "quality.ipTitle": "IP-Informationen und Qualität",
   "quality.ipType": "Privatanschluss / Hosting",
   "quality.blacklist": "Blacklist-Prüfung",
@@ -289,6 +289,7 @@ const de: Record<keyof typeof zhCN, string> = {
   "status.disconnecting": "Verbindung wird getrennt",
   "native.connectCancelled": "Verbindungsaufbau abgebrochen",
   "status.cancelConnect": "Verbindung abbrechen",
+  "connectionError.unknown": "Keine Fehlerdetails erhalten. Weitere Informationen finden Sie in den Protokollen.",
   "status.failed": "Fehlgeschlagen",
   "status.ready": "Verbindung bereit",
   "status.disconnected": "Getrennt",
