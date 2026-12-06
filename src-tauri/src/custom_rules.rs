@@ -211,6 +211,20 @@ pub async fn import_custom_rules(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Release tests run from `target/`, not beside the prepared sidecar.
+    fn bundled_core() -> std::path::PathBuf {
+        let suffix = if cfg!(windows) { ".exe" } else { "" };
+        let binary = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("binaries")
+            .join(format!("airport-core-{}{suffix}", env!("AIRPORT_TARGET")));
+        assert!(
+            binary.is_file(),
+            "prepare the airport-core sidecar before custom rule tests"
+        );
+        binary
+    }
+
     #[test]
     fn urls_reject_credentials_files_and_insecure_update_endpoints() {
         assert!(http_url("https://example.com/rules.json", true).is_ok());
@@ -226,7 +240,7 @@ mod tests {
     }
     #[test]
     fn source_detection_keeps_clash_payloads_and_normalizes_bom() {
-        let binary = crate::resolve_binary().unwrap();
+        let binary = bundled_core();
         for raw in [
             "payload: [example.test]",
             "{\"payload\":[\"+.example.test\"]}",
@@ -246,7 +260,7 @@ mod tests {
     }
     #[test]
     fn mrs_source_decodes_both_ip_families() {
-        let binary = crate::resolve_binary().unwrap();
+        let binary = bundled_core();
         let result = read_source(
             &binary,
             include_bytes!("../../testdata/custom-rule-ipv4-ipv6.mrs"),
@@ -258,7 +272,7 @@ mod tests {
     }
     #[test]
     fn rules_validated_by_bundled_core() {
-        let binary = crate::resolve_binary().unwrap();
+        let binary = bundled_core();
         assert!(decode(
             &binary,
             br#"{"version":3,"rules":[{"domain_suffix":["example.com"]}]}"#
