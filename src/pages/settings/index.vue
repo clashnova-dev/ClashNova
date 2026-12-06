@@ -434,10 +434,12 @@
         </template>
         <div class="network-save-bar">
           <div class="network-settings-actions">
-            <span v-if="connected || !networkSettings.allowLan" class="muted">{{
+            <span class="muted">{{
               connected
                 ? t("settings.disconnectToChangeNetworkSettings")
-                : t("settings.onlyThisComputerCanAccess")
+                : networkSettings.allowLan
+                  ? t("settings.lanDevicesUseThisComputers")
+                  : t("settings.onlyThisComputerCanAccess")
             }}</span><BaseButton type="submit" :disabled="busy || connected || !networkLoaded || !networkDirty">
               {{ t("settings.saveNetworkSettings") }}
             </BaseButton>
