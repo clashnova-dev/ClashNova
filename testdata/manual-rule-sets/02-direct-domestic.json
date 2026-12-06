@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "rules": [
+    {
+      "domain_suffix": [
+        "baidu.com",
+        "qq.com",
+        "taobao.com",
+        "jd.com",
+        "bilibili.com"
+      ]
+    }
+  ]
+}

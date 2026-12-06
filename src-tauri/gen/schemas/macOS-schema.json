@@ -2181,6 +2181,12 @@
           "markdownDescription": "Enables the begin_probe command without any pre-configured scope."
         },
         {
+          "description": "Enables the check_app_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-check-app-update",
+          "markdownDescription": "Enables the check_app_update command without any pre-configured scope."
+        },
+        {
           "description": "Enables the clear_profile command without any pre-configured scope.",
           "type": "string",
           "const": "allow-clear-profile",
@@ -2281,6 +2287,12 @@
           "type": "string",
           "const": "allow-get-lan-addresses",
           "markdownDescription": "Enables the get_lan_addresses command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the import_custom_rules command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-import-custom-rules",
+          "markdownDescription": "Enables the import_custom_rules command without any pre-configured scope."
         },
         {
           "description": "Enables the inspect_proxy_port command without any pre-configured scope.",
@@ -2709,6 +2721,12 @@
           "markdownDescription": "Denies the begin_probe command without any pre-configured scope."
         },
         {
+          "description": "Denies the check_app_update command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-check-app-update",
+          "markdownDescription": "Denies the check_app_update command without any pre-configured scope."
+        },
+        {
           "description": "Denies the clear_profile command without any pre-configured scope.",
           "type": "string",
           "const": "deny-clear-profile",
@@ -2809,6 +2827,12 @@
           "type": "string",
           "const": "deny-get-lan-addresses",
           "markdownDescription": "Denies the get_lan_addresses command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the import_custom_rules command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-import-custom-rules",
+          "markdownDescription": "Denies the import_custom_rules command without any pre-configured scope."
         },
         {
           "description": "Denies the inspect_proxy_port command without any pre-configured scope.",

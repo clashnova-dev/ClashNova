@@ -1,14 +1,32 @@
 .settings-page {
   width: 100%;
-  max-width: 1000px;
-  margin-inline: auto;
-  gap: var(--space-28);
-  padding-bottom: var(--space-10);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  gap: 0;
+}
+.settings-page__navigation {
+  flex: none;
+  padding: var(--space-12) var(--space-16);
+  border-bottom: 1px solid var(--line);
+}
+.settings-page__navigation :deep(.segmented-control) {
+  flex-wrap: wrap;
+}
+.settings-page__panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: var(--space-16);
+}
+.settings-page__panel > * + * {
+  margin-top: var(--space-24);
 }
 .network-settings-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-28);
+  gap: var(--space-24);
   min-width: 0;
 }
 // Open groups: a title, then hairline-separated rows; spacing alone separates groups.
@@ -16,25 +34,23 @@
   min-width: 0;
   padding: 0;
 }
-.settings-card h2,
-.settings-card :deep(h2) {
+:deep(.settings-card h2) {
   margin: 0 0 var(--space-4);
-  font-size: var(--font-heading);
-  line-height: 24px;
+  font-size: var(--font-title);
+  line-height: 22px;
   font-weight: 650;
   color: var(--text);
 }
-.settings-card .setting-row,
-.settings-card :deep(.shortcut-settings .setting-row) {
-  min-height: 48px;
+:deep(.settings-card .setting-row) {
+  min-height: 52px;
   gap: var(--space-20);
-  padding: var(--space-12) 0;
+  padding: var(--space-10) 0;
   border-top: 1px solid var(--line);
   font-size: var(--font-body);
   line-height: 1.5;
 }
-.settings-card h2 + .setting-row,
-.settings-card :deep(.shortcut-settings h2 + .setting-row) {
+:deep(.settings-card h2 + .setting-row),
+:deep(.settings-head + fieldset > .setting-row:first-child) {
   border-top: 0;
 }
 .settings-card .setting-row > span:first-child,
@@ -189,14 +205,14 @@
 }
 .network-save-bar {
   position: sticky;
-  bottom: -10px;
+  bottom: calc(-1 * var(--space-16));
   z-index: 4;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   margin-top: -2px;
   padding: var(--space-12) 0 var(--space-10);
-  background: var(--surface);
+  background: var(--bg);
   border-top: 1px solid var(--line);
 }
 .network-settings-actions {
@@ -209,6 +225,7 @@
   line-height: 1.6;
 }
 .network-settings-actions button {
+  margin-inline-start: auto;
   height: var(--control-height);
   min-height: var(--control-height);
   padding: 0 var(--space-14);
@@ -248,7 +265,7 @@
   overflow-wrap: anywhere;
 }
 .about-card {
-  padding: var(--space-22);
+  padding: 0;
 }
 .about-head {
   display: flex;
@@ -322,9 +339,6 @@
   margin-inline-start: auto;
 }
 @media (max-width: 900px) {
-  .settings-card {
-    padding-inline: var(--space-18);
-  }
   .settings-card .setting-row,
   .settings-card :deep(.shortcut-settings .setting-row) {
     gap: var(--space-14);
@@ -334,8 +348,5 @@
   }
   .settings-card .seg svg {
     display: none;
-  }
-  .network-save-bar {
-    bottom: -16px;
   }
 }

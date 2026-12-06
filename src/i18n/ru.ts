@@ -1,6 +1,8 @@
+import { featureEn } from "./desktop-features.ts";
 import type zhCN from "./zh-CN.ts";
 
 const ru: Record<keyof typeof zhCN, string> = {
+  ...featureEn,
   "quality.tab": "Качество сети",
   "quality.security": "Безопасность сети",
   "quality.start": "Проверить качество сети",
@@ -602,9 +604,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "settings.portInvalid": "Порт прокси должен быть целым числом от 1024 до 65535",
   "settings.tunStack": "Стек TUN",
   "settings.tunStackHelp":
-    "Mixed использует системный TCP-стек вместе с UDP-стеком в пространстве пользователя и подходит почти всем. Переключайтесь на System или gVisor только если брандмауэр или драйвер мешает работе TUN.",
-  "settings.tunStackMixed": "Mixed",
-  "settings.tunStackSystem": "System",
+    "Обычный выбор — sing-tun. Переключайтесь на Mixed, System или gVisor только если брандмауэр или драйвер не даёт sing-tun запуститься.",
   "settings.tunMtu": "TUN MTU",
   "settings.tunMtuHelp":
     "Максимальный размер передаваемого блока виртуального адаптера, от 1280 до 9000; по умолчанию 1500. Большее значение повышает пропускную способность, но некоторые UDP-приложения могут работать нестабильно.",
@@ -635,6 +635,9 @@ const ru: Record<keyof typeof zhCN, string> = {
   "settings.tunKillSwitchHelp":
     "При неожиданном разрыве туннеля блокирует весь сетевой доступ, пока он не восстановится или вы не снимете блокировку, чтобы трафик не ушёл напрямую. Адреса в обход не затрагиваются. Экспериментально, по умолчанию выключено.",
   "settings.manualProxy": "Ручной прокси",
+  "settings.categoryGeneral": "Общие",
+  "settings.categoryShortcuts": "Клавиши",
+  "settings.categoryUpdates": "Обновления",
   "settings.appearanceLanguage": "Оформление и язык",
   "settings.localAccess": "Локальный доступ",
   "settings.tunOptions": "Параметры TUN",

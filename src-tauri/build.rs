@@ -5,6 +5,8 @@ fn main() {
     );
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
+            "import_custom_rules",
+            "check_app_update",
             "send_desktop_notification",
             "tun_service_status",
             "install_tun_service",

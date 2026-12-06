@@ -3,6 +3,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { Copy, RefreshCw } from "@lucide/vue";
   import BaseButton from "../ui/BaseButton.vue";
+  import HelpTip from "../ui/HelpTip.vue";
   import { useApp } from "../../composables/useApp";
   import { validateProxyPort } from "../../lib/network-settings";
   const props = defineProps<{ port: string; pending: boolean }>();
@@ -68,12 +69,12 @@
   <div class="setting-row lan-address-row">
     <span
       >{{ t("settings.lanAddress")
-      }}<small class="setting-description">{{ t(pending ? "settings.lanPending" : "settings.lanHint") }}</small></span
-    >
+      }}<HelpTip :text="t(pending ? 'settings.lanPending' : 'settings.lanHint')"
+    /></span>
     <div class="lan-addresses" :class="{ empty: !addresses.length }">
       <div v-for="address in addresses" :key="`${address.interface}:${address.ip}`" class="lan-address">
         <div>
-          <code>{{ endpoint(address.ip) }}</code><small>{{ address.interface }}</small>
+          <code>{{ endpoint(address.ip) }}</code>
         </div>
         <BaseButton
           :disabled="loading || !port"
@@ -104,20 +105,9 @@
   </div>
 </template>
 <style scoped>
-  .lan-address-row {
-    align-items: flex-start;
-  }
   .lan-address-row > span {
-    flex: 1;
     min-width: 0;
     font-weight: 500;
-  }
-  .lan-address-row .setting-description {
-    max-width: 380px;
-    font-size: var(--font-caption);
-    font-weight: 400;
-    line-height: 1.6;
-    color: var(--muted);
   }
   .lan-addresses {
     display: grid;
@@ -154,15 +144,6 @@
     white-space: nowrap;
     -webkit-user-select: text;
     user-select: text;
-  }
-  .lan-address small {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--muted);
-    font-size: var(--font-caption);
   }
   .lan-addresses button {
     width: 26px;

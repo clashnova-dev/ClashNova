@@ -1,3 +1,5 @@
+import { applyCustomRuleSets, type CustomRuleSet } from "../lib/custom-rule-sets";
+import { useCustomRulesStore } from "./custom-rules";
 import { defineStore, storeToRefs } from "pinia";
 import { nextTick, ref, watch } from "vue";
 import { prepareConnection } from "../lib/connection-startup";
@@ -358,7 +360,8 @@ export const useConnectionStore = defineStore(
       return chain.value[chain.value.length - 1];
     }
 
-    function buildProfileConfig() {
+    function buildProfileConfig(customRules = useCustomRulesStore().entries) {
+      if (isNative && !useCustomRulesStore().ready) throw new Error("error.preferencesNotSaved");
       const cfg: any = parseProfileConfig(rawProfile.value, profileKind.value === "external");
       // External profiles may expose a local Clash API or other experimental listener.
       delete cfg.experimental;
@@ -385,6 +388,7 @@ export const useConnectionStore = defineStore(
             ]
           : [];
       configureSelection(cfg, chainExit ?? selectedNode.value, nodes.value, external);
+      applyCustomRuleSets(cfg, customRules, routeMode.value === "rule");
       // Process-level policy: inject per-app process rules at the very front, taking priority over the default and China-direct rules.
       cfg.route.rules = [...liveAppPolicyRules(appPolicies.value), ...cfg.route.rules];
       cfg.inbounds = [
@@ -440,7 +444,10 @@ export const useConnectionStore = defineStore(
 
     // Rebuild the profile from the current selection/chain and push it to the core.
     async function reapplyProfile() {
-      const next = buildProfileConfig();
+      await applyProfileConfig(buildProfileConfig());
+    }
+
+    async function applyProfileConfig(next: string) {
       if (await protectedReapply(next)) return;
       const client = await bridge();
       const wasConnected = connected.value;
@@ -448,6 +455,52 @@ export const useConnectionStore = defineStore(
       await client.profile.save(next);
       if (wasConnected) applySnapshot(await client.connection.connect(connectionMode.value));
       logs.value = await client.log.read();
+    }
+
+    async function commitCustomRuleSets(next: CustomRuleSet[]) {
+      if (busy.value) throw new Error("native.connectionBusy");
+      const rules = useCustomRulesStore(),
+        previous = rules.entries;
+      const previousConfig = rawProfile.value ? buildProfileConfig(previous) : "";
+      const wasConnected = connected.value;
+      busy.value = true;
+      let committed = false;
+      try {
+        const config = rawProfile.value ? buildProfileConfig(next) : "";
+        if (isNative && config) {
+          const { invoke } = await import("@tauri-apps/api/core");
+          await invoke("validate_subscription", { config });
+        }
+        await rules.persist(next);
+        committed = true;
+        if (config) await applyProfileConfig(config);
+      } catch (error) {
+        if (committed) {
+          // 落盘和运行时恢复分别尝试，磁盘故障不能阻止恢复旧连接。
+          const failures: unknown[] = [error];
+          try {
+            await rules.persist(previous);
+          } catch (restoreError) {
+            failures.push(restoreError);
+          }
+          if (previousConfig) {
+            try {
+              const client = await bridge();
+              applySnapshot(await client.connection.state());
+              await applyProfileConfig(previousConfig);
+              if (wasConnected && !connected.value)
+                applySnapshot(await client.connection.connect(connectionMode.value));
+            } catch (restoreError) {
+              failures.push(restoreError);
+            }
+          }
+          if (failures.length > 1)
+            throw new Error(failures.map(e => (e instanceof Error ? e.message : String(e))).join("; "));
+        }
+        throw error;
+      } finally {
+        busy.value = false;
+      }
     }
 
     // Flip the exit node on the already-running core via the Clash API selector, keeping the
@@ -795,6 +848,11 @@ export const useConnectionStore = defineStore(
     }
 
     const bootstrap = async () => {
+      try {
+        await useCustomRulesStore().load();
+      } catch (error) {
+        showError(String(error));
+      }
       startContextGuard();
       const apiBridge = await bridge();
       // Register the core's state/progress push channels first, each guarded, so a failure in any
@@ -1003,10 +1061,14 @@ export const useConnectionStore = defineStore(
           await syncTray();
         })();
         await Promise.all([recovery, shell]);
+        await useUpdateStore().start();
+        useCustomRulesStore().start();
       }
     };
 
     const teardown = () => {
+      useUpdateStore().stop();
+      useCustomRulesStore().stop();
       windowStore.teardown();
       logsStore.teardown();
       dismissNotice();
@@ -1037,6 +1099,7 @@ export const useConnectionStore = defineStore(
       withPersistSuspended,
       applyChain,
       buildProfileConfig,
+      commitCustomRuleSets,
       reconcileConnectionError,
       commitChain,
       setConnectionMode,

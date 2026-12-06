@@ -1,6 +1,8 @@
+import { featureEn } from "./desktop-features.ts";
 import type zhCN from "./zh-CN.ts";
 
 const en: Record<keyof typeof zhCN, string> = {
+  ...featureEn,
   "quality.tab": "Network quality",
   "quality.security": "Network security",
   "quality.start": "Check network quality",
@@ -600,9 +602,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "settings.portInvalid": "Proxy port must be an integer from 1024 to 65535",
   "settings.tunStack": "TUN stack",
   "settings.tunStackHelp":
-    "Mixed uses the system TCP stack with a userspace UDP stack and suits nearly everyone. Switch to System or gVisor only if a firewall or driver keeps TUN from working.",
-  "settings.tunStackMixed": "Mixed",
-  "settings.tunStackSystem": "System",
+    "sing-tun is the normal choice. Switch to Mixed, System or gVisor only if a firewall or driver keeps sing-tun from starting.",
   "settings.tunMtu": "TUN MTU",
   "settings.tunMtuHelp":
     "Maximum transmission unit of the virtual adapter, from 1280 to 9000; 1500 by default. A larger value raises throughput but some UDP applications may become unstable.",
@@ -633,6 +633,9 @@ const en: Record<keyof typeof zhCN, string> = {
   "settings.tunKillSwitchHelp":
     "When the tunnel drops unexpectedly, blocks all network access until it is back or you release it, so traffic cannot go out directly. Bypass addresses are not affected. Experimental and off by default.",
   "settings.manualProxy": "Manual proxy",
+  "settings.categoryGeneral": "General",
+  "settings.categoryShortcuts": "Shortcuts",
+  "settings.categoryUpdates": "Updates",
   "settings.appearanceLanguage": "Appearance & language",
   "settings.localAccess": "Local access",
   "settings.tunOptions": "TUN options",

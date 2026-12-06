@@ -45,8 +45,9 @@ pub const MAX_TUN_EXCLUSIONS: usize = 64;
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TunSettings {
-    /// `mixed`: system TCP with a userspace UDP stack. `system` and `gvisor` are fallbacks
-    /// for machines where a firewall or driver interferes with one of the two.
+    /// `sing-tun` is sing-box 1.15's own stack and is selected by omitting `stack` in the
+    /// core config. `mixed`, `system` and `gvisor` are the older stacks, kept for machines
+    /// where that stack does not start.
     pub stack: String,
     pub mtu: u32,
     /// Keeps traffic and DNS from leaving beside the tunnel. Some virtual machine and
@@ -94,7 +95,7 @@ fn default_dns_domestic() -> String {
 impl Default for TunSettings {
     fn default() -> Self {
         Self {
-            stack: "mixed".into(),
+            stack: "sing-tun".into(),
             mtu: DEFAULT_TUN_MTU,
             strict_route: true,
             ipv6: false,
@@ -111,7 +112,9 @@ impl Default for TunSettings {
 
 impl TunSettings {
     pub fn validate(&self) -> Result<(), String> {
-        if !airport_tun_service::TUN_STACKS.contains(&self.stack.as_str()) {
+        if self.stack != "sing-tun"
+            && !airport_tun_service::TUN_STACKS.contains(&self.stack.as_str())
+        {
             return Err("settings.tunStackInvalid".into());
         }
         if u64::from(self.mtu) < airport_tun_service::MIN_TUN_MTU || self.mtu > MAX_TUN_MTU {

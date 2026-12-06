@@ -1,6 +1,8 @@
+import { featureEn } from "./desktop-features.ts";
 import type zhCN from "./zh-CN.ts";
 
 const fr: Record<keyof typeof zhCN, string> = {
+  ...featureEn,
   "quality.tab": "Qualité du réseau",
   "quality.security": "Sécurité du réseau",
   "quality.start": "Tester la qualité réseau",
@@ -618,9 +620,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "settings.portInvalid": "Le port du proxy doit être un entier compris entre 1024 et 65535",
   "settings.tunStack": "Pile TUN",
   "settings.tunStackHelp":
-    "Le mode Mixte utilise la pile TCP du système avec une pile UDP en espace utilisateur et convient à presque tout le monde. Ne passez à Système ou gVisor que si un pare-feu ou un pilote empêche TUN de fonctionner.",
-  "settings.tunStackMixed": "Mixte",
-  "settings.tunStackSystem": "Système",
+    "sing-tun est le choix habituel. Ne passez à Mixed, System ou gVisor que si un pare-feu ou un pilote empêche sing-tun de démarrer.",
   "settings.tunMtu": "MTU TUN",
   "settings.tunMtuHelp":
     "Unité de transmission maximale de l'adaptateur virtuel, de 1280 à 9000 ; 1500 par défaut. Une valeur plus élevée augmente le débit, mais certaines applications UDP peuvent devenir instables.",
@@ -652,6 +652,9 @@ const fr: Record<keyof typeof zhCN, string> = {
   "settings.tunKillSwitchHelp":
     "Lorsque le tunnel tombe de façon inattendue, bloque tout accès réseau jusqu'à son rétablissement ou sa libération, afin que le trafic ne puisse pas sortir directement. Les adresses à exclure ne sont pas concernées. Expérimental et désactivé par défaut.",
   "settings.manualProxy": "Proxy manuel",
+  "settings.categoryGeneral": "Général",
+  "settings.categoryShortcuts": "Raccourcis",
+  "settings.categoryUpdates": "Mises à jour",
   "settings.appearanceLanguage": "Apparence et langue",
   "settings.localAccess": "Accès local",
   "settings.tunOptions": "Options TUN",

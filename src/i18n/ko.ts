@@ -1,6 +1,8 @@
+import { featureEn } from "./desktop-features.ts";
 import type zhCN from "./zh-CN.ts";
 
 const ko: Record<keyof typeof zhCN, string> = {
+  ...featureEn,
   "quality.tab": "네트워크 품질",
   "quality.security": "네트워크 보안",
   "quality.start": "네트워크 품질 검사",
@@ -590,9 +592,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "settings.portInvalid": "프록시 포트는 1024부터 65535까지의 정수여야 합니다",
   "settings.tunStack": "TUN 스택",
   "settings.tunStackHelp":
-    "Mixed는 시스템 TCP 스택과 사용자 공간 UDP 스택을 함께 사용하며 대부분의 사용자에게 적합합니다. 방화벽이나 드라이버 때문에 TUN이 작동하지 않을 때만 System이나 gVisor로 전환하세요.",
-  "settings.tunStackMixed": "Mixed",
-  "settings.tunStackSystem": "System",
+    "보통은 sing-tun을 사용합니다. 방화벽이나 드라이버 때문에 sing-tun이 시작되지 않을 때만 Mixed, System, gVisor로 바꾸세요.",
   "settings.tunMtu": "TUN MTU",
   "settings.tunMtuHelp":
     "가상 어댑터의 최대 전송 단위이며, 1280부터 9000까지, 기본값은 1500입니다. 값이 클수록 처리량이 높아지지만 일부 UDP 애플리케이션이 불안정해질 수 있습니다.",
@@ -624,6 +624,9 @@ const ko: Record<keyof typeof zhCN, string> = {
   "settings.tunKillSwitchHelp":
     "터널이 예기치 않게 끊기면 다시 연결되거나 해제할 때까지 모든 네트워크 접근을 차단하여 트래픽이 직접 나가지 못하게 합니다. 우회 주소는 영향을 받지 않습니다. 실험적 기능이며 기본적으로 꺼져 있습니다.",
   "settings.manualProxy": "수동 프록시",
+  "settings.categoryGeneral": "일반",
+  "settings.categoryShortcuts": "단축키",
+  "settings.categoryUpdates": "업데이트",
   "settings.appearanceLanguage": "모양 및 언어",
   "settings.localAccess": "로컬 접근",
   "settings.tunOptions": "TUN 옵션",

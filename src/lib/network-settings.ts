@@ -2,7 +2,8 @@ export const DEFAULT_PROXY_PORT = 2080;
 export const MIN_PROXY_PORT = 1024;
 export const MAX_PROXY_PORT = 65535;
 
-export const TUN_STACKS = ["mixed", "system", "gvisor"] as const;
+/** `sing-tun` is sing-box 1.15's own stack. The core config omits `stack` to select it. */
+export const TUN_STACKS = ["sing-tun", "mixed", "system", "gvisor"] as const;
 export type TunStack = (typeof TUN_STACKS)[number];
 export const DEFAULT_TUN_MTU = 1500;
 export const MIN_TUN_MTU = 1280;
@@ -36,7 +37,7 @@ export type TunSettings = {
 };
 
 export const defaultTunSettings = (): TunSettings => ({
-  stack: "mixed",
+  stack: "sing-tun",
   mtu: DEFAULT_TUN_MTU,
   strictRoute: true,
   ipv6: false,

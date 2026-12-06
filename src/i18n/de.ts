@@ -1,6 +1,8 @@
+import { featureEn } from "./desktop-features.ts";
 import type zhCN from "./zh-CN.ts";
 
 const de: Record<keyof typeof zhCN, string> = {
+  ...featureEn,
   "quality.tab": "Netzwerkqualität",
   "quality.security": "Netzwerksicherheit",
   "quality.start": "Netzwerkqualität prüfen",
@@ -613,9 +615,7 @@ const de: Record<keyof typeof zhCN, string> = {
   "settings.portInvalid": "Der Proxy-Port muss eine ganze Zahl von 1024 bis 65535 sein",
   "settings.tunStack": "TUN-Stack",
   "settings.tunStackHelp":
-    "Mixed verwendet den System-TCP-Stack mit einem UDP-Stack im Userspace und passt für nahezu jeden. Wechsle nur zu System oder gVisor, wenn eine Firewall oder ein Treiber TUN am Funktionieren hindert.",
-  "settings.tunStackMixed": "Mixed",
-  "settings.tunStackSystem": "System",
+    "sing-tun ist die normale Wahl. Wechsle nur zu Mixed, System oder gVisor, wenn eine Firewall oder ein Treiber sing-tun am Starten hindert.",
   "settings.tunMtu": "TUN-MTU",
   "settings.tunMtuHelp":
     "Maximale Übertragungseinheit des virtuellen Adapters, von 1280 bis 9000; standardmäßig 1500. Ein höherer Wert steigert den Durchsatz, aber einige UDP-Anwendungen können instabil werden.",
@@ -646,6 +646,9 @@ const de: Record<keyof typeof zhCN, string> = {
   "settings.tunKillSwitchHelp":
     "Wenn der Tunnel unerwartet abbricht, wird jeglicher Netzwerkzugriff blockiert, bis er wieder besteht oder du ihn freigibst, damit kein Datenverkehr direkt nach außen gelangt. Bypass-Adressen sind nicht betroffen. Experimentell und standardmäßig deaktiviert.",
   "settings.manualProxy": "Manueller Proxy",
+  "settings.categoryGeneral": "Allgemein",
+  "settings.categoryShortcuts": "Tastenkürzel",
+  "settings.categoryUpdates": "Updates",
   "settings.appearanceLanguage": "Darstellung & Sprache",
   "settings.localAccess": "Lokaler Zugriff",
   "settings.tunOptions": "TUN-Optionen",

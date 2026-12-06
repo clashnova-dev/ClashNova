@@ -1,3 +1,5 @@
+mod custom_rules;
+mod app_update;
 mod app_icons;
 mod app_policies;
 mod conversion;
@@ -1722,6 +1724,8 @@ pub fn run() {
         .manage(interrupt)
         .manage(Arc::new(port_reclaim::Reclaimer::default()))
         .invoke_handler(tauri::generate_handler![
+            custom_rules::import_custom_rules,
+            app_update::check_app_update,
             notifications::send_desktop_notification,
             tun_service::tun_service_status,
             tun_service::install_tun_service,

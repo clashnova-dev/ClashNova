@@ -6,6 +6,9 @@
   import SelectMenu from "../../components/ui/SelectMenu.vue";
   import ToggleSwitch from "../../components/ui/ToggleSwitch.vue";
   import BaseButton from "../../components/ui/BaseButton.vue";
+  import CustomRuleSets from "../../components/CustomRuleSets.vue";
+  import { useCustomRulesStore } from "../../stores/custom-rules";
+  import { applyCustomRuleSets } from "../../lib/custom-rule-sets";
   import ProfileRulesDialog from "../../components/ProfileRulesDialog.vue";
   import { connectionSearch, type SearchOptions } from "../../lib/connection-search";
   import { liveAppPolicyRules } from "../../lib/app-policies";
@@ -28,6 +31,8 @@
     profileKind,
     currentExternal,
   } = useApp();
+  const customEditor = ref<InstanceType<typeof CustomRuleSets> | null>(null);
+  const customRules = useCustomRulesStore();
   const rulesEditor = ref<InstanceType<typeof ProfileRulesDialog> | null>(null);
   function openRulesEditor() {
     if (currentExternal.value) rulesEditor.value?.open(currentExternal.value);
@@ -57,6 +62,8 @@
     if (!rawProfile.value) return { groups: [], error: "", builtinRouting: false };
     try {
       const config = JSON.parse(buildProfileConfig());
+      const base = JSON.parse(buildProfileConfig([]));
+      const custom = applyCustomRuleSets(base, customRules.entries, routeMode.value === "rule");
       const builtinRouting = usesBuiltinRouting(profileKind.value === "external", JSON.parse(rawProfile.value).route);
       return {
         builtinRouting,
@@ -67,7 +74,9 @@
           builtinRouteRules(routeMode.value === "rule" && builtinRouting, {
             chinaGeosite: chinaGeosite.value,
             adBlock: adBlock.value,
-          }).length
+          }).length,
+          custom.count,
+          custom.tags
         ),
         error: "",
       };
@@ -76,6 +85,7 @@
     }
   });
   const sourceNames = computed(() => ({
+    user: t("customRules.title"),
     application: t("rules.application"),
     builtin: t("rules.builtin"),
     subscription: t("rules.subscription"),
@@ -83,7 +93,7 @@
   }));
   const sourceOptions = computed(() => [
     { value: "all" as const, label: t("rules.allSources") },
-    ...(["application", "builtin", "subscription", "fallback"] as const).map(value => ({
+    ...(["user", "application", "builtin", "subscription", "fallback"] as const).map(value => ({
       value,
       label: sourceNames.value[value],
     })),
@@ -125,6 +135,7 @@
   }
 </script>
 <template>
+  <CustomRuleSets ref="customEditor" />
   <section class="rules-page" :aria-label="t('nav.rules')">
     <p v-if="data.error" class="form-error" role="alert">{{ tx(data.error) }}</p>
     <div class="rules-panel">
@@ -138,6 +149,7 @@
           :invalid="search.error"
         />
         <SelectMenu v-model="source" class="source-select" :label="t('rules.source')" :options="sourceOptions" />
+        <BaseButton @click="customEditor?.open()">{{ t("customRules.title") }}</BaseButton>
         <BaseButton
           v-if="profileKind === 'external' && currentExternal"
           class="rules-edit-btn"

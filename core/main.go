@@ -32,7 +32,7 @@ import (
 	"github.com/sagernet/sing/service"
 )
 
-const usage = "usage: airport-core run -c <config> | check -c <config> | decode-mrs -c <file> | version"
+const usage = "usage: airport-core run -c <config> | check -c <config> | decode-mrs -c <file> | import-rule-set -c <file> | version"
 
 func main() {
 	if err := execute(os.Args[1:], os.Stdout); err != nil {
@@ -46,6 +46,9 @@ func execute(args []string, stdout io.Writer) error {
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "import-rule-set":
+		path, err := configPath(args[0], args[1:])
+		if err != nil { return err }; return importRuleSet(path, stdout)
 	case "decode-mrs":
 		path, err := configPath(args[0], args[1:])
 		if err != nil {

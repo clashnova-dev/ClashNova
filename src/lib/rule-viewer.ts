@@ -1,4 +1,4 @@
-export type RuleSource = "application" | "builtin" | "subscription" | "fallback";
+export type RuleSource = "user" | "application" | "builtin" | "subscription" | "fallback";
 export type RuleGroup = {
   order: number;
   kind: string;
@@ -33,7 +33,21 @@ const kinds: Record<string, string> = {
   protocol: "PROTOCOL",
   inbound: "INBOUND",
 };
-export function ruleGroups(rules: unknown, final: string, appCount: number, builtinCount: number): RuleGroup[] {
+function referencesUserSet(rule: any, tags: string[]): boolean {
+  const sets = Array.isArray(rule?.rule_set) ? rule.rule_set : [rule?.rule_set];
+  return (
+    sets.some((tag: unknown) => typeof tag === "string" && tags.includes(tag)) ||
+    (Array.isArray(rule?.rules) && rule.rules.some((child: unknown) => referencesUserSet(child, tags)))
+  );
+}
+export function ruleGroups(
+  rules: unknown,
+  final: string,
+  appCount: number,
+  builtinCount: number,
+  userCount = 0,
+  userTags: string[] = []
+): RuleGroup[] {
   const list = Array.isArray(rules) ? rules : [];
   const groups: RuleGroup[] = [];
   for (let index = 0; index < list.length; index++) {
@@ -57,7 +71,13 @@ export function ruleGroups(rules: unknown, final: string, appCount: number, buil
       rule = fields;
     }
     const source: RuleSource =
-      index < appCount ? "application" : index < appCount + builtinCount ? "builtin" : "subscription";
+      index < appCount
+        ? "application"
+        : index < appCount + userCount || referencesUserSet(rule, userTags)
+          ? "user"
+          : index < appCount + userCount + builtinCount
+            ? "builtin"
+            : "subscription";
     const target =
       typeof rule.outbound === "string" ? rule.outbound : typeof rule.action === "string" ? rule.action : "route";
     const fields = Object.keys(rule).filter(key => !["outbound", "action"].includes(key));

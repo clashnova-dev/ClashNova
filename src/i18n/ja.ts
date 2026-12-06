@@ -1,6 +1,8 @@
+import { featureEn } from "./desktop-features.ts";
 import type zhCN from "./zh-CN.ts";
 
 const ja: Record<keyof typeof zhCN, string> = {
+  ...featureEn,
   "quality.tab": "ネットワーク品質",
   "quality.security": "ネットワークセキュリティ",
   "quality.start": "ネットワーク品質を検査",
@@ -598,9 +600,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "settings.portInvalid": "プロキシポートは 1024〜65535 の整数で指定してください",
   "settings.tunStack": "TUN スタック",
   "settings.tunStackHelp":
-    "Mixed はシステムの TCP スタックとユーザー空間の UDP スタックを組み合わせ、ほとんどの環境に適しています。ファイアウォールやドライバーが原因で TUN が動作しない場合のみ、System または gVisor に切り替えてください。",
-  "settings.tunStackMixed": "Mixed",
-  "settings.tunStackSystem": "System",
+    "通常は sing-tun を使います。ファイアウォールやドライバーが原因で sing-tun が起動しないときだけ、Mixed、System、gVisor に切り替えてください。",
   "settings.tunMtu": "TUN MTU",
   "settings.tunMtuHelp":
     "仮想アダプターの最大転送単位（1280〜9000、既定は 1500）。値を大きくするとスループットは向上しますが、一部の UDP アプリケーションが不安定になることがあります。",
@@ -631,6 +631,9 @@ const ja: Record<keyof typeof zhCN, string> = {
   "settings.tunKillSwitchHelp":
     "トンネルが予期せず切断された際、復旧するか解除するまですべてのネットワークアクセスをブロックし、通信が直接外部に出ないようにします。バイパスするアドレスには影響しません。実験的機能で、既定はオフです。",
   "settings.manualProxy": "手動プロキシ",
+  "settings.categoryGeneral": "一般",
+  "settings.categoryShortcuts": "ショートカット",
+  "settings.categoryUpdates": "更新",
   "settings.appearanceLanguage": "外観と言語",
   "settings.localAccess": "ローカルアクセス",
   "settings.tunOptions": "TUN オプション",

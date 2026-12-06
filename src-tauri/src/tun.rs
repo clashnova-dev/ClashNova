@@ -35,9 +35,14 @@ pub fn configure(config: &mut Value, enabled: bool, settings: &TunSettings) -> R
         "type":"tun", "tag":"tun-in",
         // Fixed: the service's kill switch recognises tunnelled traffic by these addresses.
         "address":[airport_tun_service::TUN_PREFIX_V4, airport_tun_service::TUN_PREFIX_V6],
-        "mtu":settings.mtu, "stack":settings.stack, "auto_route":true,
+        "mtu":settings.mtu, "auto_route":true,
         "strict_route":settings.strict_route, "dns_mode":"hijack"
     });
+    // 1.15 uses its own stack only when `stack` is absent. Any value, including "go",
+    // is the deprecated option and selects an older stack when that stack is compiled in.
+    if settings.stack != "sing-tun" {
+        device["stack"] = json!(settings.stack);
+    }
     if !settings.route_exclude.is_empty() {
         device["route_exclude_address"] = json!(settings.route_exclude);
     }
@@ -283,7 +288,7 @@ mod tests {
         configure(&mut config, true, &TunSettings::default()).unwrap();
         let device = &config["inbounds"][1];
         assert_eq!(device["mtu"], 1500);
-        assert_eq!(device["stack"], "mixed");
+        assert!(device.get("stack").is_none());
         assert_eq!(device["strict_route"], true);
         assert_eq!(device["auto_route"], true);
         assert!(device.get("auto_redirect").is_none());

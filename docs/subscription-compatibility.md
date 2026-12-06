@@ -71,3 +71,26 @@ Surge `policy-path`、`policy-regex-filter`、远程 `RULE-SET`/`DOMAIN-SET` 和
 - `cargo test --manifest-path src-tauri/Cargo.toml --lib`：二进制缓存、下载和 IPC 相关回归。
 
 格式依据：[Mihomo proxy provider](https://wiki.metacubex.one/config/proxy-providers/content/)、[规则集合](https://wiki.metacubex.one/config/rule-providers/)、[逻辑规则](https://wiki.metacubex.one/config/rules/)、[Surge](https://manual.nssurge.com/policies/overview.html)、[Quantumult X 官方样例](https://github.com/crossutility/Quantumult-X/blob/master/server-complete.snippet)、[Loon](https://nsloon.com.cn/node)。
+
+## 桌面端独立用户规则集
+
+入口：连接 → 规则 → 用户规则集。支持本地文件及 HTTP(S) URL，按文件内容识别格式：
+
+| 格式 | 支持范围 |
+| --- | --- |
+| sing-box SRS、JSON/JSONC | 由打包内核解码及校验；支持 UTF-8 BOM |
+| Clash/Mihomo YAML、JSON payload | domain、ipcidr、可无损转换为 headless 的 classical 条目 |
+| 文本、list | 域名、通配符、IPv4/IPv6 CIDR、classical；忽略独立的 `#`、`;`、`//` 注释行 |
+| Mihomo MRS | domain、ipcidr；复用现有受限二进制解码器 |
+
+域名/IP/classical 的纯文本列表应使用同一种行为，避免隐式猜测混合内容。classical 中主动 DNS 解析动作、Geo 数据库引用、入站条件、嵌套 RULE-SET 和最终动作不能无损嵌入独立 headless 集合，会整份拒绝；目的 IP 条件需显式 `no-resolve`。这不影响完整订阅转换器原有的 DNS/Geo 转换能力。旧 `.dat`/`.mmdb` 及无法无损反编译的 SRS 条目仍未支持。
+
+规则集不改写订阅原文件；原始导入字节存于私有缓存，转换结果须通过实际内核 `check` 才能保存、应用。格式错误、无效正则、未知条件不会静默丢弃。上限为 32 项、原文件 8 MiB（MRS 2 MiB）、转换后存储合计 1.5 MiB，以 UTF-8 字节计数。
+
+自动刷新内容未变时只更新检查时间，避免重复重载内核；退出后返回的请求不会再写入设置。规则集更新、替换和删除失败时尝试恢复原设置及运行配置，磁盘恢复失败不阻止运行配置恢复。
+
+## 桌面端应用更新兼容性
+
+更新清单及安装包镜像使用 HTTPS，镜像保留原文件名及 URL 编码，仍由 Tauri 内置官方公钥校验签名。代理检查/下载不会在断连时静默改为直连。下载完成并通过校验后才暂停连接、安装；失败尝试恢复原连接。Windows 安装器直接退出前设置正常退出标记，避免看门狗误重启。应用停止后晚到的更新句柄会释放，正在刷新更新信息时不能同时安装旧句柄。
+
+`tests/custom-rule-source.test.ts` 覆盖格式边界及真实内核检查；`src/stores/custom-rules.spec.ts` 与 `src/stores/update.spec.ts` 覆盖刷新、回滚和请求收尾。更新安装失败/恢复使用模拟安装器测试，不等同于 Windows/Linux/macOS 实机完整升级验证。

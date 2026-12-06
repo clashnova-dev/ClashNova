@@ -1,7 +1,9 @@
 {
   "identifier": "default",
   "description": "桌面主窗口",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:event:default",
@@ -114,6 +116,8 @@
     "allow-lan-stop",
     "allow-lan-pick-files",
     "allow-lan-pick-save-directory",
-    "dialog:allow-open"
+    "dialog:allow-open",
+    "allow-import-custom-rules",
+    "allow-check-app-update"
   ]
 }

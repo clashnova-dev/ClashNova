@@ -9,6 +9,9 @@ use std::{
 use tauri::State;
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
 const KEYS: &[&str] = &[
+    "customRuleSets",
+    "appUpdateSettings",
+    "appUpdateResume",
     "preferences",
     "subscriptions",
     "activeSubscriptionId",
@@ -108,6 +111,68 @@ pub async fn set_client_setting(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn custom_rule_sets_survive_reopening_and_disabled_state_is_preserved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("airport-settings.json");
+        let sources = [
+            (
+                "proxy",
+                "select",
+                include_str!("../../testdata/manual-rule-sets/01-proxy-services.json"),
+            ),
+            (
+                "direct",
+                "direct",
+                include_str!("../../testdata/manual-rule-sets/02-direct-domestic.json"),
+            ),
+            (
+                "block",
+                "reject",
+                include_str!("../../testdata/manual-rule-sets/03-block-test.json"),
+            ),
+        ];
+        let mut entries: Vec<Value> = sources
+            .iter()
+            .map(|(id, target, source)| {
+                let config: Value = serde_json::from_str(source).unwrap();
+                serde_json::json!({
+                    "id": id, "name": id, "enabled": true, "source": format!("{id}.json"),
+                    "remote": false, "size": source.len(), "digest": "a".repeat(64),
+                    "updatedAt": 1, "intervalHours": 0, "viaProxy": false,
+                    "mode": "route", "target": target, "rules": config["rules"]
+                })
+            })
+            .collect();
+        {
+            let store = SettingsStore::open(path.clone());
+            store
+                .set("customRuleSets", serde_json::json!(entries))
+                .unwrap();
+            store.set("notifications", Value::Bool(false)).unwrap();
+        }
+        // 丢弃原实例后从磁盘重新打开，规则正文及去向必须完整保留。
+        {
+            let restored = SettingsStore::open(path.clone());
+            assert_eq!(
+                restored.get("customRuleSets").unwrap(),
+                Some(serde_json::json!(entries))
+            );
+            assert_eq!(
+                restored.get("notifications").unwrap(),
+                Some(Value::Bool(false))
+            );
+            entries[2]["enabled"] = Value::Bool(false);
+            restored
+                .set("customRuleSets", serde_json::json!(entries))
+                .unwrap();
+        }
+        assert_eq!(
+            SettingsStore::open(path).get("customRuleSets").unwrap(),
+            Some(serde_json::json!(entries))
+        );
+    }
+
     #[test]
     fn active_subscription_and_migration_marker_survive_reopening() {
         let dir = tempfile::tempdir().unwrap();

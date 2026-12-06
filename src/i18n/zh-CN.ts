@@ -1,6 +1,8 @@
+import { featureZh } from "./desktop-features.ts";
 // Chinese copy. Keys are namespaced by the screen or concern that owns the text;
 // en.ts must define exactly the same keys (the compiler enforces it).
 export default {
+  ...featureZh,
   "quality.tab": "网络质量检测",
   "quality.security": "网络安全",
   "quality.start": "检测网络质量",
@@ -573,9 +575,7 @@ export default {
   "settings.portInvalid": "代理端口必须为 1024–65535 的整数",
   "settings.tunStack": "TUN 协议栈",
   "settings.tunStackHelp":
-    "混合：系统 TCP 加用户态 UDP，适合绝大多数情况。防火墙或驱动冲突导致 TUN 不通时，再换成系统或 gVisor。",
-  "settings.tunStackMixed": "混合",
-  "settings.tunStackSystem": "系统",
+    "默认使用 sing-tun。防火墙或驱动导致 TUN 无法启动时，再改用 Mixed、System 或 gVisor。",
   "settings.tunMtu": "TUN MTU",
   "settings.tunMtuHelp":
     "虚拟网卡的最大传输单元，范围 1280–9000，默认 1500。调大可提高吞吐，但部分 UDP 应用可能不稳定。",
@@ -604,6 +604,9 @@ export default {
   "settings.tunKillSwitchHelp":
     "隧道意外中断时阻断全部联网，直到重新连上或手动解除，避免流量绕过代理直连。绕过地址不受影响。实验性功能，默认关闭。",
   "settings.manualProxy": "手动代理",
+  "settings.categoryGeneral": "通用",
+  "settings.categoryShortcuts": "快捷键",
+  "settings.categoryUpdates": "更新",
   "settings.appearanceLanguage": "外观与语言",
   "settings.localAccess": "本地访问",
   "settings.tunOptions": "TUN 选项",
