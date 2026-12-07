@@ -7,7 +7,8 @@ export type QualityReport = {
   sections: { title: string; lines: string[]; columns?: 2; note?: boolean }[];
 };
 
-// 仅绘制传入的脱敏展示数据；不读取配置、订阅地址或凭据。
+// It draws the redacted display data it is given and nothing else: no config, no subscription
+// address and no credential is read.
 export async function exportQualityReport(report: QualityReport, native: boolean): Promise<boolean> {
   await document.fonts.ready;
   const canvas = document.createElement("canvas");

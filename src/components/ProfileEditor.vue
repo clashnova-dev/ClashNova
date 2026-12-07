@@ -1,6 +1,8 @@
 <script setup lang="ts">
-  // 编辑本地源文件；打开时不格式化，避免无操作保存改变原始文本。
-  // 保存时由订阅 store 校验并生成运行配置，源文件与运行配置分别持久化。
+  // Edits the local source file. Nothing is formatted on open, or saving without touching
+  // anything would change the original text.
+  // On save the subscription store validates it and generates the running config; the source file
+  // and the running config are persisted apart.
   import { nextTick, ref } from "vue";
   import { Braces, ClipboardPaste, Maximize2, Minimize2 } from "@lucide/vue";
   import { useApp } from "../composables/useApp";

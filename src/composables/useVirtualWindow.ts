@@ -1,7 +1,8 @@
 import { computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from "vue";
 import { virtualWindow } from "../lib/virtual-window";
 
-/** 滚动事件每帧合并一次；监听器和尺寸观察器随页面卸载释放。 */
+/** Scroll events are coalesced once per frame, and the listener and the resize observer are
+ * released when the page unmounts. */
 export function useVirtualWindow(
   viewport: Ref<HTMLElement | undefined>,
   count: MaybeRefOrGetter<number>,

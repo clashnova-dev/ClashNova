@@ -59,7 +59,8 @@ export function parseCustomRuleSets(value: unknown): CustomRuleSet[] {
   }
   return JSON.parse(JSON.stringify(value));
 }
-// 优先级：应用策略 > 用户新增规则 > 内置/订阅规则。替换仅影响明确指定的标签。
+// The precedence: app policies, then the user's own rules, then the built-in and subscription
+// rules. A replacement affects only the tags named explicitly.
 export function applyCustomRuleSets(
   config: any,
   entries: CustomRuleSet[],
@@ -71,7 +72,8 @@ export function applyCustomRuleSets(
     tags: string[] = [];
   const targets = new Set((config.outbounds ?? []).map((x: any) => x.tag));
   for (const entry of entries.filter(x => x.enabled)) {
-    // 外部订阅的主策略组未必叫 select；“当前代理”必须跟随实际主选择器。
+    // An external subscription's main proxy group is not necessarily called select, so "the
+    // current proxy" has to follow whichever selector actually is the main one.
     const target = entry.target === "select" ? (primarySelector(config)?.tag ?? "select") : entry.target;
     if (entry.mode === "replace") {
       const index = defs.findIndex(x => x.tag === entry.target);

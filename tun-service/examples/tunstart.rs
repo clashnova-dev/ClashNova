@@ -1,4 +1,4 @@
-// 复现 app 的 TUN 启动，打印服务端拒绝原因原文
+// Reproduces the app's TUN start and prints the service's rejection reason verbatim.
 use airport_tun_service::{random_id, Action, Credentials, Timeouts, TUN_PREFIX_V4, TUN_PREFIX_V6};
 use serde_json::json;
 

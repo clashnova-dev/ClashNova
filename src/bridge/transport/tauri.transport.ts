@@ -1,19 +1,21 @@
-// Tauri 传输实现：通过 @tauri-apps/api 的 invoke / listen 直达 Rust 核心。
-// 仅负责通道转发，不含任何业务逻辑；后端错误原样向上抛出（见 contracts/errors.ts 的透传约定）。
+// The Tauri transport: it reaches the Rust core directly through @tauri-apps/api's invoke and
+// listen. It forwards on the channel and holds no business logic; a backend error is rethrown
+// untouched (the pass-through convention in contracts/errors.ts).
 
 import type { Transport, Unlisten } from "./transport";
 import type { CommandName, CommandResult, InvokeArgs } from "../contracts/commands";
 import type { EventName, EventPayload } from "../contracts/events";
 
 export async function createTauriTransport(): Promise<Transport> {
-  // 一次性加载 Tauri API，后续调用复用，避免每次 invoke/listen 都重新 import。
+  // Load the Tauri API once and reuse it, instead of importing again on every invoke and listen.
   const [{ invoke }, { listen }] = await Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]);
 
   return {
     kind: "tauri",
     invoke<C extends CommandName>(command: C, ...args: InvokeArgs<C>): Promise<CommandResult<C>> {
-      // 命令名与参数已由 CommandMap 在调用点静态校验；此处仅在传输边界做一次受控类型桥接，
-      // 以适配 Tauri invoke 的通用签名（Record<string, unknown>）。
+      // CommandMap already checks the name and the arguments statically at the call site, so this
+      // is one controlled type bridge at the transport boundary, to fit Tauri invoke's generic
+      // signature of Record<string, unknown>.
       return invoke(command, args[0] as Record<string, unknown> | undefined) as Promise<CommandResult<C>>;
     },
     async listen<E extends EventName>(event: E, handler: (payload: EventPayload<E>) => void): Promise<Unlisten> {

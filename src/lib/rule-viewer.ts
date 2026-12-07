@@ -65,7 +65,8 @@ export function ruleGroups(
       const { inbound: _marker, ...fields } = rule;
       rule = { ...fields, process_path_regex: expressions };
     }
-    // 保留匹配顺序，但把内核兼容标记显示为解析步骤而非入站条件。
+    // The match order is kept, but the core's compatibility marker is shown as a resolve step
+    // rather than as an inbound condition.
     if (rule.action === "resolve" && rule.inbound?.length === 1 && rule.inbound[0] === "clashnova-clash-resolve") {
       const { inbound: _marker, ...fields } = rule;
       rule = fields;

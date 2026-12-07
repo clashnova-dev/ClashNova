@@ -14,9 +14,12 @@
 
   function fitLabels() {
     const labels = Array.from(nav.value?.querySelectorAll<HTMLElement>(".nav-label") ?? []);
-    // 先恢复设计字号再测量，切回短文案时可以放大；按真实字宽适配不同语言与选中态字重。
+    // Restore the design font size before measuring, so switching back to shorter text can grow
+    // again. The fit goes by the real glyph widths, which differ by language and by the selected
+    // state's weight.
     for (const label of labels) label.style.removeProperty("font-size");
-    // 系统字体的字宽并非严格按字号缩放，批量测量后再做有界校正，避免仍露出省略号。
+    // A system font's glyph widths do not scale strictly with the font size, so a bounded
+    // correction follows the batch measurement; otherwise an ellipsis still shows.
     for (let pass = 0; pass < 3; pass++) {
       const sizes = labels.map(label => {
         const style = getComputedStyle(label);
@@ -46,7 +49,8 @@
     let width = -1;
     observer = new ResizeObserver(entries => {
       const next = entries[0].contentRect.width;
-      // 只观察可用宽度，避免字号变化引起重复布局与观察器循环。
+      // Observe the available width only: watching the font size would relayout repeatedly and
+      // loop the observer.
       if (next !== width) {
         width = next;
         scheduleFit();

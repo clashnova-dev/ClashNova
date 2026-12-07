@@ -2,7 +2,8 @@ import { parseSingBoxProfile } from "./profiles.ts";
 import type { ProviderLoader } from "./clash-providers.ts";
 import { selectSubscriptionStrategy } from "./subscription-strategies/index.ts";
 
-// 入口只编排策略选择、统一校验和成功通知；存储与 IPC 接口保持不变。
+// The entry point only orchestrates picking a strategy, validating in one place and notifying on
+// success; the storage and IPC interfaces are unchanged.
 export async function normalizeSubscription(
   raw: string,
   convertNodes: (raw: string) => Promise<string>,

@@ -1,4 +1,5 @@
-/** 弹窗初始焦点落在容器上，避免首个按钮自动出现蓝框；后续 Tab 仍使用正常焦点提示。 */
+/** A dialog's initial focus lands on the container, so the first button does not come up ringed.
+ * Tabbing on from there shows the usual focus indicator. */
 export function openDialog(dialog: HTMLDialogElement | null | undefined): void {
   if (!dialog || dialog.open) return;
   dialog.tabIndex = -1;

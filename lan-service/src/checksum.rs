@@ -1,11 +1,11 @@
-//! 流式 SHA-256（LAN-006）。内存占用有界，不随文件大小线性增长。
+//! Streaming SHA-256 (LAN-006). Memory use is bounded: it does not grow with the file size.
 
 use crate::error::Result;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use tokio::io::AsyncReadExt;
 
-/// 字节转小写 hex。
+/// Bytes as lowercase hex.
 pub fn hex_lower(bytes: &[u8]) -> String {
     let mut s = String::with_capacity(bytes.len() * 2);
     for b in bytes {
@@ -14,7 +14,7 @@ pub fn hex_lower(bytes: &[u8]) -> String {
     s
 }
 
-/// 流式计算文件的 SHA-256（小写 hex）。
+/// A file's SHA-256 as lowercase hex, computed in a stream.
 pub async fn sha256_file(path: &Path) -> Result<String> {
     let mut file = tokio::fs::File::open(path).await?;
     let mut hasher = Sha256::new();

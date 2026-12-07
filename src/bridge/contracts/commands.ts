@@ -1,9 +1,12 @@
 import type { ServiceResult } from "../../lib/quality-services";
-// 命令契约：集中声明每个 Tauri command 的「入参键名 + 返回类型」。
+// The command contract: every Tauri command's argument keys and return type, declared in one
+// place.
 //
-// 这是前端调用 IPC 命令的唯一事实来源：命令名、参数形状、返回类型都在此登记并强类型约束，
-// 业务代码不得再散落 invoke 的字符串命令名或裸对象参数。参数键名与 src-tauri 侧 #[tauri::command]
-// 的函数签名严格一致（例如 respond_incoming 的 task/accept/dir）。
+// This is the single source of truth for calling an IPC command from the frontend: the name, the
+// argument shape and the return type are all registered here and type-checked, and business code
+// must not scatter invoke's string command names or bare object arguments around. The argument
+// keys match the #[tauri::command] function signatures on the src-tauri side exactly -
+// respond_incoming's task/accept/dir, for instance.
 
 import type {
   Snapshot,
@@ -23,7 +26,7 @@ import type {
   LanTrustedDevice,
 } from "../generated/bindings";
 
-/** 命令 → { 入参, 返回 } 映射。入参为 void 表示该命令不接收参数。 */
+/** Command to { arguments, return }. Arguments of void mean the command takes none. */
 export interface CommandMap {
   // —— connection ——
   connection_state: { args: void; result: Snapshot };
@@ -120,12 +123,15 @@ export type CommandName = keyof CommandMap;
 export type CommandArgs<C extends CommandName> = CommandMap[C]["args"];
 export type CommandResult<C extends CommandName> = CommandMap[C]["result"];
 
-/** 把「入参为 void」的命令在调用点变为可省略参数，非 void 的命令则强制必传。 */
+/** Makes the argument optional at the call site for a command whose arguments are void, and
+ * required for every other. */
 export type InvokeArgs<C extends CommandName> = CommandArgs<C> extends void ? [] : [CommandArgs<C>];
 
 /**
- * 命令名的运行时清单，用于 CI 的「契约一致性」校验（断言每个命令都在 src-tauri 真实注册）。
- * 这是唯一的运行时命令名来源；类型事实来源仍是上面的 CommandMap。
+ * The runtime list of command names, which CI's contract-consistency check runs on: it asserts
+ * every command really is registered in src-tauri.
+ * This is the only runtime source of command names; the type-level source of truth is still the
+ * CommandMap above.
  */
 export const COMMAND_NAMES = [
   "connection_state",
@@ -192,7 +198,8 @@ export const COMMAND_NAMES = [
   "lan_pick_save_directory",
 ] as const satisfies readonly CommandName[];
 
-// 编译期守卫：若 CommandMap 新增了命令却忘记登记到 COMMAND_NAMES，这里会报错，强制两者同步。
+// A compile-time guard: a command added to CommandMap but not registered in COMMAND_NAMES fails
+// here, which is what keeps the two in step.
 type MissingFromRuntimeList = Exclude<CommandName, (typeof COMMAND_NAMES)[number]>;
 const _commandListIsComplete: MissingFromRuntimeList extends never ? true : MissingFromRuntimeList = true;
 void _commandListIsComplete;

@@ -1,22 +1,26 @@
-// 连接领域 API：核心连接状态的读取、连接/断开、模式切换、节点热切换，以及状态/进度事件订阅。
+// The connection domain API: reading the core's connection state, connecting and disconnecting,
+// switching mode, switching node hot, and subscribing to the state and progress events.
 
 import type { Transport, Unlisten } from "../transport/transport";
 import type { Snapshot, ConnectionMode } from "../generated/bindings";
 
 export interface ConnectionApi {
-  /** 读取当前连接状态快照。 */
+  /** Reads a snapshot of the current connection state. */
   state(): Promise<Snapshot>;
-  /** 以指定模式连接，返回最新状态快照。 */
+  /** Connects in a given mode and returns the newest state snapshot. */
   connect(mode: ConnectionMode): Promise<Snapshot>;
-  /** 断开连接，返回最新状态快照。 */
+  /** Disconnects and returns the newest state snapshot. */
   disconnect(): Promise<Snapshot>;
-  /** 设置连接模式；在线系统代理/TUN 交接由后端保护，config 保留当前节点选择。 */
+  /** Sets the connection mode. The backend protects the live handover between system proxy and
+   * TUN, and config keeps the node currently selected. */
   setMode(mode: ConnectionMode, config?: string): Promise<void>;
-  /** 在运行中的核心上热切换出口节点（Clash 选择器），保持连接不中断。 */
+  /** Switches the exit node on the running core through the Clash selector, without dropping the
+   * connection. */
   selectNode(tag: string, selector?: string): Promise<void>;
-  /** 订阅连接状态推送。关键事件，逐条送达、不节流。 */
+  /** Subscribes to connection state pushes. These matter, so every one is delivered and nothing
+   * is throttled. */
   onState(cb: (snapshot: Snapshot) => void): Promise<Unlisten>;
-  /** 订阅连接进度阶段推送。 */
+  /** Subscribes to the connection progress phases. */
   onProgress(cb: (stage: string) => void): Promise<Unlisten>;
 }
 

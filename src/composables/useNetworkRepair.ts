@@ -26,7 +26,7 @@ export function useNetworkRepair(options: {
   const details = ref<Partial<Record<RepairKey, string>>>({});
   let generation = 0;
   const detecting = computed(() => REPAIR_KEYS.some(key => checks.value[key] === "checking"));
-  // 操作失败与复检仍异常都保留重试入口。
+  // Both a failed operation and a re-check that is still wrong leave the retry available.
   const problemKeys = computed(() =>
     REPAIR_KEYS.filter(key => ["problem", "failed", "unresolved"].includes(checks.value[key]))
   );

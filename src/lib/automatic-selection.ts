@@ -27,7 +27,8 @@ export function activeChain(chain: readonly string[], selected: string): string[
 }
 export type SelectorChange = { selector: string; tag: string };
 
-/** 主出口来自首个无条件路由或 final；独立的按域名分流组不跟随主出口变化。 */
+/** The main outbound comes from the first unconditional route, or from final. A per-domain group
+ * that stands on its own does not follow the main outbound when it changes. */
 export function primarySelector(config: any, external = true): any {
   const outbounds = config.outbounds ?? [];
   const terminal =
@@ -46,7 +47,8 @@ export function primarySelector(config: any, external = true): any {
   );
 }
 
-// 只沿手动选择器查找成员，不改写 fallback/url-test/load-balance 的自动策略。
+// Members are followed through manual selectors only: the automatic policies of fallback,
+// url-test and load-balance are left as they are.
 export function selectionPlan(config: any, selected: string, external = true): SelectorChange[] {
   const root = primarySelector(config, external);
   const byTag = new Map<string, any>((config.outbounds ?? []).map((item: any) => [item.tag, item]));
@@ -71,7 +73,7 @@ export function preferredNode(config: any, cached: string, candidates: Candidate
     selectionPlan(config, cached);
     return cached;
   } catch {
-    /* 旧订阅缓存可能已不在该组。 */
+    /* An older subscription's cache may no longer be in that group. */
   }
   const byTag = new Map<string, any>((config.outbounds ?? []).map((item: any) => [item.tag, item]));
   let current = primarySelector(config),
@@ -94,7 +96,8 @@ export function preferredNode(config: any, cached: string, candidates: Candidate
   );
 }
 
-/** 构建配置和在线热切换使用同一选择路径，避免界面节点与真实出口不一致。 */
+/** Building the config and switching hot while online follow the same selection path, so the node
+ * on screen and the real outbound cannot disagree. */
 export function configureSelection(config: any, selected: string, candidates: Candidate[], external: boolean) {
   if (selected !== AUTOMATIC_NODE_ID) {
     const plan = selectionPlan(config, outboundTag(selected, external), external);

@@ -1,22 +1,25 @@
-// 网络领域 API：网络设置读写、系统代理诊断、代理端口冲突检测/释放、应用级网络策略。
+// The network domain API: reading and writing the network settings, diagnosing the system proxy,
+// detecting and releasing a proxy port conflict, and the per-app network policies.
 
 import type { Transport } from "../transport/transport";
 import type { NetworkSettings, PortConflict, AppPolicy, ApplicationPolicyResult } from "../generated/bindings";
 
 export interface NetworkApi {
-  /** 读取核心侧网络设置。 */
+  /** Reads the network settings on the core's side. */
   loadSettings(): Promise<NetworkSettings>;
-  /** 保存网络设置，返回核心校正后的实际设置。 */
+  /** Saves the network settings and returns what the core actually settled on. */
   saveSettings(settings: NetworkSettings): Promise<NetworkSettings>;
-  /** 系统代理诊断（返回诊断文案 / i18n 键）。 */
+  /** Diagnoses the system proxy, returning the diagnostic text or an i18n key. */
   proxyDiagnostics(): Promise<string>;
-  /** 清理系统 DNS 缓存，必要时由操作系统请求管理员授权。 */
+  /** Flushes the system DNS cache, with the OS asking for administrator authorisation where it
+   * is needed. */
   flushDnsCache(): Promise<void>;
-  /** 探测代理端口是否被占用；无冲突返回 null。 */
+  /** Checks whether the proxy port is taken; null means no conflict. */
   inspectProxyPort(): Promise<PortConflict | null>;
-  /** 经用户确认后释放占用端口的外部进程（需携带 inspect 返回的令牌）。 */
+  /** Releases the external process holding the port, once the user has confirmed. It needs the
+   * token inspect returned. */
   releaseProxyPort(token: string): Promise<void>;
-  /** 设置某应用的网络策略，返回最新策略集合与应用结果。 */
+  /** Sets one app's network policy and returns the newest policy set along with the outcome. */
   setApplicationPolicy(app: string, policy: AppPolicy): Promise<ApplicationPolicyResult>;
 }
 

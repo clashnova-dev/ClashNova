@@ -89,7 +89,8 @@ export const useSubscriptionsStore = defineStore(
             request.sizeLimit
           )
       );
-      // 所有导入、刷新和源文件编辑共用此入口；内核验证通过前不写副本、不切断旧连接。
+      // Every import, refresh and source-file edit comes through here. Until the core has
+      // validated it, no copy is written and no existing connection is cut.
       await (await bridge()).subscription.validate(normalized);
       return normalized;
     }
@@ -284,7 +285,8 @@ export const useSubscriptionsStore = defineStore(
       probeSummary.value = "";
       cancelProbes();
       await client.profile.save(buildProfileConfig());
-      // 配置成功落盘后再记住启用项，重启不依赖 WebView 的存储目录。
+      // Which one is enabled is remembered only after the config has reached the disk, so a
+      // restart does not depend on the WebView's storage directory.
       await persistActiveProfile(profile.id);
       if (resume && wasConnected) applySnapshot(await client.connection.connect(mode));
       message.value = msg("subscriptions.nowUsing", { name: profile.name });
@@ -420,7 +422,8 @@ export const useSubscriptionsStore = defineStore(
       if (busy.value) return;
       let name = newProfileName.value.trim();
       let url = newProfileUrl.value.trim();
-      // 粘贴的一键导入链接与系统唤起共用解析器；仅保存解出的订阅地址。
+      // A pasted one-click import link and one the system hands us share the same parser, and
+      // only the subscription address it yields is saved.
       if (!selectedFile.value && /^(clash|clashmeta):/i.test(url)) {
         const link = parseDeepLink(url);
         if (link?.kind !== "importUrl") {
@@ -585,7 +588,8 @@ export const useSubscriptionsStore = defineStore(
       }
     }
 
-    // 原始编辑文本保留空白、注释与格式；校验成功后同时保存源文件和生成的运行配置。
+    // The text as edited keeps its whitespace, comments and formatting. Once it validates, the
+    // source file and the generated running config are both saved.
     async function saveExternalEdit(id: string, edited: string) {
       const { busy } = storeToRefs(useCoreStore());
       if (busy.value) throw new Error("native.connectionBusy");
@@ -766,8 +770,9 @@ export const useSubscriptionsStore = defineStore(
       } else if (dialog.open) dialog.close();
     });
 
-    // ——— 局域网跨端同步 ———
-    // 采集本机「自建订阅 + 当前选择」为统一 payload（跨端 schema，详见计划）。
+    // --- Cross-device sync over the LAN ---
+    // Collects this machine's own subscriptions and its current selection into one payload, in the
+    // shared cross-device schema.
     function buildLanSyncPayload(): string {
       const { selectedNode } = storeToRefs(useNodesStore());
       const { chain } = storeToRefs(useChainStore());
@@ -814,7 +819,7 @@ export const useSubscriptionsStore = defineStore(
         try {
           raw = await normalizeExternalRaw(s.content);
         } catch {
-          continue; // 跳过无法解析/转换的订阅
+          continue; // skip a subscription that cannot be parsed or converted
         }
         const existing = byKey.get(keyOf(s));
         if (existing) {
@@ -838,7 +843,9 @@ export const useSubscriptionsStore = defineStore(
       await persistExternal(merged);
       externalProfiles.value = merged;
 
-      // 应用选择：激活对应订阅，再按 payload 覆盖选中节点/链（best-effort，失败不影响已同步的订阅）。
+      // Applying the selection: activate the subscription, then overwrite the selected node and
+      // chain from the payload. Best-effort, and a failure leaves the subscriptions already synced
+      // alone.
       const sel = data.sel ?? {};
       const active =
         (sel.activeUrl && merged.find(p => p.url === sel.activeUrl)) ||

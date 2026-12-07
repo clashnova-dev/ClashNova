@@ -23,6 +23,14 @@ use std::{
 #[cfg(target_os = "macos")]
 const READY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
+/// One `networksetup` call. A wedged configuration daemon must not pin the service thread.
+#[cfg(target_os = "macos")]
+const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The whole restore. The app gives the service call 12 s and is holding the connection
+/// lock the entire time; staying under that is what lets disconnect finish.
+const RESTORE_BUDGET: std::time::Duration = std::time::Duration::from_secs(6);
+
 #[derive(Serialize, Deserialize, Default)]
 struct Saved {
     /// Network service name -> the resolvers it had before the tunnel took them.
@@ -136,7 +144,13 @@ impl SystemDns for Platform {
         if saved.services.is_empty() {
             return Ok(());
         }
+        // The disconnect call is waiting on this. One service that never answers must not
+        // hold the rest, or the app, past the point where the caller gives up.
+        let deadline = std::time::Instant::now() + RESTORE_BUDGET;
         for (service, before) in &saved.services {
+            if std::time::Instant::now() >= deadline {
+                return Err("timed out".into());
+            }
             // Only a resolver that still points at the tunnel is ours to take back: a guest
             // VPN that changed it since owns it now.
             let ours =
@@ -212,15 +226,48 @@ fn output(program: &str) -> Result<String> {
 /// Runs a prepared command and returns its standard output, or an error naming it.
 #[cfg(target_os = "macos")]
 fn command_with(command: &mut std::process::Command, args: &[&str]) -> Result<String> {
-    let output = command.output().map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(format!(
-            "{}: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+    let label = if args.is_empty() {
+        "command".to_owned()
+    } else {
+        args.join(" ")
+    };
+    let mut child = command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let out = std::thread::spawn(move || read_pipe(stdout));
+    let err = std::thread::spawn(move || read_pipe(stderr));
+    let deadline = std::time::Instant::now() + COMMAND_TIMEOUT;
+    let status = loop {
+        match child.try_wait().map_err(|e| e.to_string())? {
+            Some(status) => break status,
+            None if std::time::Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!("{label}: timed out"));
+            }
+            None => std::thread::sleep(std::time::Duration::from_millis(20)),
+        }
+    };
+    let stdout = out.join().unwrap_or_default();
+    let stderr = err.join().unwrap_or_default();
+    if !status.success() {
+        return Err(format!("{label}: {}", String::from_utf8_lossy(&stderr).trim()));
     }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    Ok(String::from_utf8_lossy(&stdout).into_owned())
+}
+
+#[cfg(target_os = "macos")]
+fn read_pipe<R: std::io::Read>(pipe: Option<R>) -> Vec<u8> {
+    let Some(mut pipe) = pipe else {
+        return Vec::new();
+    };
+    let mut buf = Vec::new();
+    let _ = std::io::Read::read_to_end(&mut pipe, &mut buf);
+    buf
 }
 
 /// `networksetup -listallnetworkservices`: a header, then one service per line. A leading `*`
@@ -249,12 +296,12 @@ fn parse_servers(text: &str) -> Vec<String> {
 /// Both caches must go: the resolver daemon keeps answers that predate the change.
 #[cfg(target_os = "macos")]
 fn flush_cache() {
-    let _ = std::process::Command::new("/usr/bin/dscacheutil")
-        .arg("-flushcache")
-        .output();
-    let _ = std::process::Command::new("/usr/bin/killall")
-        .args(["-HUP", "mDNSResponder"])
-        .output();
+    let mut flush = std::process::Command::new("/usr/bin/dscacheutil");
+    flush.arg("-flushcache");
+    let _ = command_with(&mut flush, &["dscacheutil"]);
+    let mut signal = std::process::Command::new("/usr/bin/killall");
+    signal.args(["-HUP", "mDNSResponder"]);
+    let _ = command_with(&mut signal, &["killall"]);
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -313,6 +360,17 @@ mod tests {
             parse_servers("192.168.31.1\n2001:4860:4860::8888\n"),
             vec!["192.168.31.1".to_owned(), "2001:4860:4860::8888".to_owned()]
         );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_stuck_command_returns_instead_of_waiting() {
+        let mut command = std::process::Command::new("/bin/sleep");
+        command.arg("30");
+        let started = std::time::Instant::now();
+        let error = command_with(&mut command, &["sleep"]).unwrap_err();
+        assert!(error.contains("timed out"), "{error}");
+        assert!(started.elapsed() < std::time::Duration::from_secs(4));
     }
 
     #[test]

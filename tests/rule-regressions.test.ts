@@ -195,7 +195,8 @@ test("实际内核：新增规则、订阅优先、大小写、DNS 失败继续�
     response.writeUInt16BE(0, 6);
     response.writeUInt16BE(0, 8);
     response.writeUInt16BE(0, 10);
-    // 本地 DNS fixture 同时覆盖 NXDOMAIN 和成功 A 记录，不访问系统/公网 DNS。
+    // The local DNS fixture covers both NXDOMAIN and a successful A record, and reaches neither
+    // the system resolver nor the public internet.
     if (success && message.readUInt16BE(message.length - 4) === 1) {
       response.writeUInt16BE(1, 6);
       socket.send(

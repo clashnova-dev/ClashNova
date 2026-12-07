@@ -20,7 +20,8 @@ export function builtinRouteRules(enabled: boolean, toggles: RuleSetToggles = NO
   ];
 }
 
-// 自带路由的外部订阅拥有完整分流意图，客户端不能在前面插入国内直连。
+// An external subscription that ships its own routing has a complete intent of its own, so the
+// client must not insert a domestic direct rule ahead of it.
 export function usesBuiltinRouting(external: boolean, route: Record<string, any> | undefined): boolean {
   return (
     !external ||

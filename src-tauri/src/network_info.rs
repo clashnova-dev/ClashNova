@@ -138,7 +138,8 @@ pub async fn get_exit_info(
     via_proxy: Option<bool>,
 ) -> Result<ExitInfo, String> {
     let (endpoint, port) = current(state.inner())?;
-    // 前端请求的路径必须仍然成立，重连间隙不能把代理查询降级为直连。
+    // The path the frontend asked for has to still hold: the gap during a reconnect must not
+    // degrade a proxied query into a direct one.
     validate_exit_path(via_proxy, endpoint.is_some())?;
     let result = query_exit_info(endpoint.as_ref().map(|_| port)).await?;
     if current(state.inner())? != (endpoint, port) {
@@ -237,8 +238,9 @@ fn parse_auto_selection(value: &serde_json::Value) -> Option<AutoSelection> {
     let delay = delays.get(&tag).copied().or_else(|| latest_delay(group));
     Some(AutoSelection { tag, delay, delays })
 }
-/// 惰性缓存的 no-proxy client：`get_auto_selection` 每 5s 轮询一次，复用可免去每次重建
-/// client（含 TLS/连接池初始化），并对本地 Clash API 保持 keep-alive。
+/// A lazily cached no-proxy client. `get_auto_selection` polls every 5s, and reusing the client
+/// saves rebuilding it each time - TLS and connection-pool setup included - while keeping the
+/// connection to the local Clash API alive.
 fn auto_selection_client() -> Result<&'static reqwest::Client, &'static str> {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     if let Some(client) = CLIENT.get() {
@@ -297,7 +299,8 @@ pub async fn select_node(state: State<'_, Arc<Mutex<Core>>>, tag: String, select
     let client = auto_selection_client()?;
     // reqwest has no "json" feature here, so serialize the body ourselves (serde_json escapes the tag).
     let body = serde_json::json!({ "name": tag }).to_string();
-    // 策略名作为单个 URL 路径段编码，中文、斜线和空格不能改变 API 路径。
+    // The policy name is encoded as one URL path segment, so a non-ASCII character, a slash or a
+    // space cannot change which API path is hit.
     let selector = selector.as_deref().unwrap_or("select");
     let mut path = reqwest::Url::parse("http://localhost/proxies/").map_err(|_| "native.nodeSwitchFailed")?;
     path.path_segments_mut().map_err(|_| "native.nodeSwitchFailed")?.pop_if_empty().push(selector);
@@ -427,7 +430,8 @@ async fn proxy_trace(connected: bool, port: u16) -> (bool, String) {
     }
 }
 
-/// 多域名交叉检查系统解析器；任一成功即可，避免单域名被屏蔽造成 DNS 故障误报。
+/// Cross-checks the system resolver against several domains. One success is enough, so a single
+/// blocked domain does not get reported as a DNS failure.
 async fn dns_resolves() -> bool {
     dns_resolves_with(
         |host| {

@@ -1,11 +1,13 @@
-// IPC 数据契约（DTO）的唯一聚合入口。
+// The one place the IPC data contracts (the DTOs) are gathered.
 //
-// 说明：本项目当前未采用 tauri-specta 自动生成绑定（见团队决定），因此这里改为「手动维护、
-// 与 Rust 侧 serde DTO 一一对应」的集中声明。所有前端引用的 IPC 数据结构都必须经由本文件，
-// 禁止在业务代码里再重复手写等价的 IPC 类型。若未来接入 tauri-specta，本文件将由其生成取代。
+// This project does not generate bindings with tauri-specta (a team decision), so these are
+// declared here by hand, one per serde DTO on the Rust side. Every IPC data structure the frontend
+// refers to comes through this file; writing an equivalent IPC type again inside business code is
+// not allowed. Should tauri-specta ever be adopted, its output replaces this file.
 //
-// 维护约定：新增/修改一个 Tauri command 的入参或返回结构时，先在此登记对应 TS 类型，
-// 再到 contracts/commands.ts 建立 命令→(参数,返回) 映射，保证前后端契约始终一致。
+// By convention: when a Tauri command's arguments or return shape change, register the TS type
+// here first, then map command to (arguments, return) in contracts/commands.ts, which is what
+// keeps the two sides' contract in step.
 
 import type { Phase } from "../../lib/connection";
 import type { NetworkSettings, TunSettings } from "../../lib/network-settings";
@@ -25,7 +27,7 @@ import type {
   LanPairRequest,
 } from "../../lib/lan-transfer";
 
-// 重导出各领域 DTO，使 bridge 内部只依赖本文件这一处来源。
+// Re-export each domain's DTOs, so inside the bridge this file is the only source depended on.
 export type {
   Phase,
   NetworkSettings,
@@ -48,10 +50,12 @@ export type {
   LanPairRequest,
 };
 
-/** 连接模式：系统代理 / 虚拟网卡（TUN）/ 手动代理。对应 Rust 的连接模式入参。 */
+/** The connection mode: system proxy, virtual interface (TUN) or manual proxy. This is Rust's
+ * connection-mode argument. */
 export type ConnectionMode = "system" | "tun" | "manual";
 
-/** 核心连接状态快照（connection_state / connect / disconnect 的返回）。 */
+/** A snapshot of the core's connection state, as returned by connection_state, connect and
+ * disconnect. */
 export type Snapshot = {
   mode?: ConnectionMode;
   phase: Phase;
@@ -61,20 +65,20 @@ export type Snapshot = {
   guarded?: boolean;
 };
 
-/** 设置应用级网络策略后的结果。 */
+/** The outcome of setting a per-app network policy. */
 export type ApplicationPolicyResult = {
   policies: Record<string, AppPolicy>;
   applied: boolean;
   closed: number;
 };
 
-/** 测速进度事件的 payload（下行/上行共用）。 */
+/** The payload of a speed-test progress event, shared by download and upload. */
 export type SpeedProgress = {
   mbps: number;
   bytes: number;
 };
 
-/** 连接进度事件的 payload。 */
+/** The payload of a connection progress event. */
 export type ConnectionProgress = {
   stage: string;
 };

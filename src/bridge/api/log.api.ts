@@ -1,9 +1,9 @@
-// 日志领域 API：读取核心运行日志。
+// The log domain API: reading the core's runtime log.
 
 import type { Transport } from "../transport/transport";
 
 export interface LogApi {
-  /** 读取核心当前日志行。 */
+  /** Reads the core's current log lines. */
   read(): Promise<string[]>;
 }
 

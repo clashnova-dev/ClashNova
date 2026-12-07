@@ -101,7 +101,8 @@
     exporting.value = true;
     exportStatus.value = "";
     try {
-      // 默认导出遮挡后的 IP，跟随页面“显示 IP”操作也不会泄漏完整地址。
+      // The export masks the IP by default, so following the page's "show IP" action still does
+      // not leak the full address.
       const saved = await exportQualityReport(
         {
           title: t("quality.tab"),

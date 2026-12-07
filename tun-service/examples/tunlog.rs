@@ -1,4 +1,5 @@
-// 取 TUN 引擎日志：先 Status 拿 session，再 Heartbeat（日志只随 heartbeat 回传）
+// Reads the TUN engine's logs: Status first for the session, then Heartbeat, because logs
+// only come back attached to a heartbeat.
 use airport_tun_service::{Action, Credentials, Timeouts};
 
 fn main() {

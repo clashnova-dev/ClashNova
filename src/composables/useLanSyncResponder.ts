@@ -7,9 +7,10 @@ import { useSubscriptionsStore } from "../stores/subscriptions";
 import { notifications } from "../lib/notifications";
 import type { LanPairRequest } from "../lib/lan-transfer";
 
-// 被拉取方：全局监听「拉取同步」请求，复用全局确认弹窗（confirmation）询问用户，
-// 接受则回传本机配置 payload。30s 未决自动取消（后端 decide_sync 同样 30s 超时）。
-// 不建立配对、不新造弹窗（复用 ConfirmationHost）。
+// The side being pulled from: it listens globally for a config-pull request, asks the user through
+// the shared confirmation dialog, and on acceptance passes this machine's config payload back.
+// Undecided after 30s it cancels itself, the same timeout as the backend's decide_sync.
+// It establishes no pairing and builds no dialog of its own, reusing ConfirmationHost instead.
 export function useLanSyncResponder() {
   const { bridge } = useConnectionStore();
   const subs = useSubscriptionsStore();

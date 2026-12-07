@@ -1,4 +1,5 @@
-// 配置领域 Mock：模拟配置保存/清空对预览状态与日志的影响。
+// The profile domain Mock: it simulates what saving and clearing a config do to the preview's
+// state and its log.
 
 import { type MockState, type MockDeps, type MockHandlers } from "./state";
 

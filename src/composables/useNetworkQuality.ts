@@ -49,7 +49,8 @@ export function useNetworkQuality() {
   function cancel() {
     generation++;
     const target = active;
-    // 保持 busy 到 finally 释放隔离内核，防止下一次检测抢占清理中的会话。
+    // Stay busy until finally releases the isolated core, or the next check would grab a session
+    // that is still being cleaned up.
     if (target) void target.api.end(target.session).catch(() => undefined);
   }
   function run(ids: string[], bandwidth = false) {
@@ -73,7 +74,8 @@ export function useNetworkQuality() {
     progress.value = 0;
     total.value = candidates.length;
     targetError.value = "";
-    // 两类检测独立更新；重测单项服务时保留其他服务的结果。
+    // The two kinds of check update independently, so retesting one service keeps the others'
+    // results.
     for (const node of candidates) {
       if (!serviceIds) delete results.value[node.id];
       else if (serviceResults.value[node.id]) {
@@ -87,7 +89,8 @@ export function useNetworkQuality() {
       const raw = app.rawProfile.value;
       const config = external ? JSON.stringify(parseSingBoxProfile(raw).config) : raw;
       const api = (await app.bridge()).probe;
-      // 分块遵循隔离内核的 512 个入站上限；前端仅保留两个检测 worker。
+      // The chunking respects the isolated core's limit of 512 inbounds, and the frontend keeps
+      // only two workers.
       for (let offset = 0; offset < candidates.length && ticket === generation; offset += 512) {
         const chunk = candidates.slice(offset, offset + 512);
         const session = await api.begin(
@@ -120,7 +123,8 @@ export function useNetworkQuality() {
               try {
                 if (serviceIds) {
                   result.services = [...(serviceResults.value[node.id]?.services || [])];
-                  // 分组回传已完成的服务，不再等全部服务结束才更新页面。
+                  // Finished services come back in groups, so the page no longer waits for every
+                  // one of them.
                   for (let offset = 0; offset < serviceIds.length && ticket === generation; offset += 4) {
                     const report = await api.unlock(session, tag, serviceIds.slice(offset, offset + 4));
                     if (report.cancelled || ticket !== generation) return;
@@ -133,10 +137,12 @@ export function useNetworkQuality() {
                       result.samples.push((await api.delay(session, tag)).delay);
                     } catch (reason) {
                       result.samples.push(null);
-                      // 失败样本参与评分，同时保留原因，避免只有低分却无法判断问题。
+                      // A failed sample counts towards the score and keeps its reason, or there
+                      // would be a low score with no way to tell what went wrong.
                       result.error ??= reason instanceof Error ? reason.message : String(reason);
                     }
-                    // 延迟和速率逐步展示，不让后续慢请求挡住已完成的结果。
+                    // Latency and rate appear as they arrive, so a later slow request does not
+                    // hold back the results already in.
                     publish();
                   }
                   if (ticket !== generation) return;
@@ -179,7 +185,9 @@ export function useNetworkQuality() {
       probeStore.qualityTesting = false;
     }
   }
-  // 配置变化会改变同名节点含义；清除所有评估。节点切换只改变展示，不中断独立批量检测。
+  // A config change can change what a node of the same name means, so every assessment is
+  // cleared. Switching node only changes what is shown and does not interrupt a batch check
+  // running on its own.
   watch(app.rawProfile, () => {
     cancel();
     results.value = {};

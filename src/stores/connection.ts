@@ -134,7 +134,8 @@ export const useConnectionStore = defineStore(
         failureReported = true;
         return;
       }
-      // 同一次失败只提示一次；每次新失败使用独立通知键，避免快速重试被全局去重吞掉。
+      // One failure is reported once. Each new failure gets its own notification key, or the
+      // global de-duplication would swallow a quick retry.
       if (failureReported) return;
       failureReported = true;
       void notifications.show({
@@ -396,7 +397,8 @@ export const useConnectionStore = defineStore(
       const chainExit = applyChain(cfg, external);
       cfg.route ??= {};
       const builtinRouting = usesBuiltinRouting(external, cfg.route);
-      // 直连仍由 sing-box 接管流量，只把默认出口改为 direct，不关闭系统代理或 TUN。
+      // Direct still has sing-box carrying the traffic: only the default outbound becomes direct,
+      // and neither the system proxy nor the TUN is turned off.
       if (routeMode.value === "direct") cfg.route.final = "direct";
       else if (routeMode.value === "global" || !external || !cfg.route.final) cfg.route.final = "select";
       const ruleToggles = {
@@ -501,7 +503,8 @@ export const useConnectionStore = defineStore(
         if (config) await applyProfileConfig(config);
       } catch (error) {
         if (committed) {
-          // 落盘和运行时恢复分别尝试，磁盘故障不能阻止恢复旧连接。
+          // Writing to disk and restoring at runtime are attempted apart, so a disk failure
+          // cannot keep the old connection from coming back.
           const failures: unknown[] = [error];
           try {
             await rules.persist(previous);
@@ -625,7 +628,8 @@ export const useConnectionStore = defineStore(
       busy.value = true;
       const previous = connectionMode.value;
       const reconnect = connected.value;
-      // 系统代理与 TUN 的在线切换交给后端事务；前端不能先断开、恢复直连。
+      // The live switch between system proxy and TUN is the backend's transaction: the frontend
+      // must not disconnect first and fall back to a direct connection.
       const protectedSwitch = reconnect && previous !== "manual" && value !== "manual";
       try {
         if (value === "tun") await ensureTunService(locale.value);

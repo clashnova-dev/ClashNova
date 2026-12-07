@@ -40,7 +40,8 @@ impl Bonjour {
     ) -> R<Self> {
         let daemon = ServiceDaemon::new()?;
 
-        // 广播地址取物理网卡（排除 TUN/VPN），逗号分隔交给 mdns-sd 解析。
+        // Advertise only the physical interfaces (TUN/VPN excluded): announcing a tunnel
+        // address would point peers at an unreachable host. mdns-sd parses the comma-separated list.
         let ips = crate::discovery::usable_interfaces()
             .unwrap_or_default()
             .iter()
@@ -73,7 +74,7 @@ impl Bonjour {
                     continue;
                 };
                 if fp.is_empty() || fp == me {
-                    continue; // 无指纹或自己
+                    continue; // no fingerprint, or it is us
                 }
                 let Some(ip) = svc
                     .addresses
@@ -103,14 +104,15 @@ impl Bonjour {
         Ok(Self { daemon, fullname })
     }
 
-    /// 注销服务并关闭守护，浏览任务随之结束。
+    /// Unregisters the service and shuts the daemon down, which ends the browse task with it.
     pub fn stop(self) {
         let _ = self.daemon.unregister(&self.fullname);
         let _ = self.daemon.shutdown();
     }
 }
 
-/// mDNS 实例名里的点会被当作分隔符，替换掉以免歧义。
+/// A dot inside an mDNS instance name is read as a separator, so it is replaced to keep the
+/// name unambiguous.
 fn sanitize(alias: &str) -> String {
     let s: String = alias
         .chars()

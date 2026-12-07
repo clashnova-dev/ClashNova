@@ -1,5 +1,7 @@
-// 局域网领域 API：设备发现/配对、文件与文本传输、传输控制、历史记录、跨端配置同步及相关事件。
-// 事件中仅「传输进度」为高频（已节流）；设备列表、入站请求、配对、同步、文本等均为关键事件，逐条送达。
+// The LAN domain API: discovering and pairing devices, transferring files and text, controlling a
+// transfer, the history, cross-device config sync and the events that go with them.
+// Of those events only transfer progress is frequent, and it is throttled; the device list, an
+// incoming request, pairing, sync and text all matter and every one is delivered.
 
 import { listenThrottled, type Transport, type Unlisten } from "../transport/transport";
 import type {
@@ -14,7 +16,7 @@ import type {
   LanPairRequest,
 } from "../generated/bindings";
 
-/** LAN 传输进度节流窗口（毫秒）。 */
+/** The throttle window for LAN transfer progress, in milliseconds. */
 const LAN_PROGRESS_INTERVAL = 200;
 
 export interface LanApi {
@@ -30,9 +32,11 @@ export interface LanApi {
   respondIncoming(taskId: string, accept: boolean, saveDir: string | null): Promise<void>;
   pair(fingerprint: string): Promise<void>;
   respondPair(requestId: string, accept: boolean): Promise<void>;
-  /** 从某设备拉取配置同步：对端确认后返回其配置 payload（不透明 JSON 字符串）。 */
+  /** Pulls a config sync from a device: once the peer confirms, its config payload comes back as
+   * an opaque JSON string. */
   syncPull(fingerprint: string): Promise<string>;
-  /** 响应收到的拉取同步请求：接受时把本机配置 payload 传回。 */
+  /** Answers a config-pull request we received; accepting passes this machine's config payload
+   * back. */
   respondSync(requestId: string, accept: boolean, payload: string): Promise<void>;
   listTrusted(): Promise<LanTrustedDevice[]>;
   unpair(fingerprint: string): Promise<void>;
@@ -55,7 +59,7 @@ export interface LanApi {
   onDevices(cb: (devices: LanDiscoveredDevice[]) => void): Promise<Unlisten>;
   onIncoming(cb: (req: LanIncomingRequest) => void): Promise<Unlisten>;
   onTransfer(cb: (task: LanTransferTask) => void): Promise<Unlisten>;
-  /** 传输进度（已节流，末帧必达）。 */
+  /** Transfer progress. Throttled, with the last frame always delivered. */
   onProgress(cb: (progress: LanProgress) => void): Promise<Unlisten>;
   onPair(cb: (req: LanPairRequest) => void): Promise<Unlisten>;
   onSync(cb: (req: LanPairRequest) => void): Promise<Unlisten>;

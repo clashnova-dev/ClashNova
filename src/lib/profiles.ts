@@ -120,7 +120,7 @@ function legacyDnsAddressToServer(
     };
   }
   const type = DNS_SCHEME_TYPES[scheme];
-  if (!type) return null; // 调用方处理 rcode/fakeip，其他未实现的地址拒绝导入。
+  if (!type) return null; // the caller handles rcode and fakeip; any other unimplemented address refuses the import
   const hash = rest.indexOf("#");
   if (hash >= 0) rest = rest.slice(0, hash);
   let path = "";
@@ -147,7 +147,7 @@ function legacyDnsAddressToServer(
 export function normalizeLegacyDns(dns: unknown): void {
   if (!dns || typeof dns !== "object") return;
   const block = dns as Record<string, any>;
-  // 1.15 缓存已按服务器隔离，旧开关可以直接移除。
+  // Since 1.15 the cache is partitioned per server, so the old switch can simply go.
   delete block.independent_cache;
   const servers = Array.isArray(block.servers) ? (block.servers as Record<string, unknown>[]) : null;
   const fakeip = block.fakeip && typeof block.fakeip === "object" ? block.fakeip : null;
@@ -157,7 +157,8 @@ export function normalizeLegacyDns(dns: unknown): void {
   const v4 = fakeip?.inet4_range ?? DNS_FAKEIP_V4;
   const v6 = fakeip?.inet6_range ?? DNS_FAKEIP_V6;
   if (servers) {
-    // 旧 rcode 服务器是本地响应，迁移为 predefined 动作，不能删除后回落到普通 DNS。
+    // An old rcode server answers locally, so it migrates to a predefined action: deleting it and
+    // falling back to ordinary DNS would change what it means.
     const rcodes = new Map<string, string>();
     const aliases: Record<string, string> = {
       success: "NOERROR",
@@ -301,7 +302,8 @@ export function parseSingBoxProfile(raw: string): {
   if (!tags.has("direct")) outbounds.push({ type: "direct", tag: "direct" });
   const selector = outbounds.find(item => item.tag === "select" && item.type === "selector");
   if (tags.has("select") && !selector) throw new Error("error.subscriptionTagSelect");
-  // 订阅自己的选择器必须保留成员与默认值，不能拿全部节点覆盖它。
+  // A subscription's own selector has to keep its members and its default: overwriting it with
+  // every node is not allowed.
   if (!selector) {
     outbounds.push({
       type: "selector",

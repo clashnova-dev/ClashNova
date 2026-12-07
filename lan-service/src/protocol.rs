@@ -1,16 +1,17 @@
-//! LocalSend v2 兼容协议的报文结构。
+//! The message structures of the LocalSend v2 compatible protocol.
 //!
-//! 字段名严格对齐 LocalSend 规范（camelCase），私有扩展一律走可选字段，
-//! 以保证默认可与第三方 LocalSend App 互通（见设计文档第 4 节、第 4.4 节）。
+//! Field names follow the LocalSend spec exactly (camelCase) and every private extension is an
+//! optional field, so a third-party LocalSend app interoperates with us out of the box
+//! (see sections 4 and 4.4 of the design doc).
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// LocalSend HTTP API 前缀。
+/// The prefix of LocalSend's HTTP API.
 pub const API_PREFIX: &str = "/api/localsend/v2";
-/// 默认端口（UDP 组播与 HTTP/TCP 同端口，可配置）。
+/// The default port. UDP multicast and HTTP/TCP share it, and it is configurable.
 pub const DEFAULT_PORT: u16 = 53317;
-/// 本实现宣告的协议版本。
+/// The protocol version this implementation announces.
 pub const PROTOCOL_VERSION: &str = "2.0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,15 +19,15 @@ pub const PROTOCOL_VERSION: &str = "2.0";
 pub enum DeviceType {
     Desktop,
     Laptop,
-    /// 旧版本上报的 "mobile" 归一到 phone。
+    /// The "mobile" older versions report is normalised to phone.
     #[serde(alias = "mobile")]
     Phone,
     Tablet,
-    /// 旧版本上报的 "headless" 归一到 server。
+    /// The "headless" older versions report is normalised to server.
     #[serde(alias = "headless")]
     Server,
     Tv,
-    /// 未知/旧版 "web" 等无法识别的值兜底。
+    /// The fallback for anything unrecognised, such as the older "web".
     #[serde(other)]
     Unknown,
 }
@@ -38,7 +39,7 @@ pub enum TransportProtocol {
     Https,
 }
 
-/// 设备信息，用于发现登记（register）与 prepare-upload 的 `info` 字段。
+/// Device details, used both for discovery registration and as prepare-upload's `info` field.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceInfo {
@@ -57,17 +58,17 @@ pub struct DeviceInfo {
     pub download: Option<bool>,
 }
 
-/// UDP 组播 announce 报文：设备信息 + `announce` 标志。
+/// The UDP multicast announce message: the device details plus the `announce` flag.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MulticastAnnounce {
     #[serde(flatten)]
     pub device: DeviceInfo,
-    /// true 时收到方必须回复（HTTP register 或组播回复）。
+    /// When true the receiver has to answer, over HTTP register or a multicast reply.
     pub announce: bool,
 }
 
-/// prepare-upload 中单个文件的描述。
+/// How prepare-upload describes one file.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileDto {
@@ -92,20 +93,21 @@ pub struct FileMetadata {
     pub accessed: Option<String>,
 }
 
-/// `POST /prepare-upload` 请求体。
+/// The `POST /prepare-upload` request body.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareUploadRequest {
     pub info: DeviceInfo,
-    /// key 为 fileId，与各 `FileDto.id` 一致。
+    /// Keyed by fileId, matching each `FileDto.id`.
     pub files: HashMap<String, FileDto>,
 }
 
-/// `POST /prepare-upload` 响应体：会话 id 与各需传输文件的上传 token。
+/// The `POST /prepare-upload` response body: the session id, and an upload token per file
+/// that is to be transferred.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareUploadResponse {
     pub session_id: String,
-    /// key 为 fileId，value 为该文件的上传 token。
+    /// Keyed by fileId; the value is that file's upload token.
     pub files: HashMap<String, String>,
 }

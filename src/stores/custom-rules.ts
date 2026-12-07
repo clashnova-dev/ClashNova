@@ -41,7 +41,8 @@ export const useCustomRulesStore = defineStore("customRules", () => {
     } | null>("import_custom_rules", { url: url || null, viaProxy });
     if (!result) return null;
     const rules = result.rules ?? (await customRuleSource(result.text ?? ""));
-    // 即使尚无活动订阅，也先用实际内核校验，不能存入下一次连接才报错的规则。
+    // Even with no active subscription, the real core validates first: a rule that would only
+    // error on the next connection must not be stored.
     await invoke("validate_subscription", {
       config: JSON.stringify({
         outbounds: [{ type: "direct", tag: "direct" }],
@@ -59,10 +60,12 @@ export const useCustomRulesStore = defineStore("customRules", () => {
     const before = entries.value.find(x => x.id === id);
     if (!before?.remote) return;
     const data = await importFile(before.source, before.viaProxy);
-    // 网络请求期间用户可能编辑/删除该项；过期响应不能覆盖新设置。
+    // The user may edit or delete the entry while the request is in flight, and a stale response
+    // must not overwrite the newer settings.
     if (!data || currentGeneration !== generation || entries.value.find(x => x.id === id) !== before) return;
     const next = entries.value.map(x => (x.id === id ? { ...x, ...data, updatedAt: Date.now() } : x));
-    // 内容未改变时只记录检查时间，不重载内核、不中断已有连接。
+    // When the content has not changed only the check time is recorded: the core is not reloaded
+    // and no existing connection is interrupted.
     if (data.digest === before.digest && JSON.stringify(data.rules) === JSON.stringify(before.rules))
       await persist(next);
     else await save(next);

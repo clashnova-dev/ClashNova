@@ -26,17 +26,19 @@ pub struct TextRequest {
     pub text: String,
 }
 
-/// 跨端配置同步「拉取」端点（自有扩展，LocalSend 规范外）。
+/// The pull endpoint for cross-device config sync. Our own extension, outside the LocalSend spec.
 pub const SYNC_PATH: &str = "/api/clashnova/v1/sync";
 
-/// 拉取方发给被拉取方的请求：只带自身信息；被拉取方用户确认后在响应体返回配置 payload。
+/// What the puller sends: its own details and nothing else. The payload comes back in the
+/// response body once the user on the other side has confirmed.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncRequest {
     pub info: DeviceInfo,
 }
 
-/// 被拉取方确认后返回的配置载荷（对传输层不透明；由应用层采集/应用）。
+/// The config payload returned after that confirmation. Opaque to the transport layer: the
+/// application layer is what collects and applies it.
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncResponse {
@@ -230,12 +232,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         crate::tls::Identity::load_or_create(dir.path()).unwrap()
     }
-    /// mTLS 测试客户端：pin 服务器指纹并出示给定客户端身份证书。
+    /// An mTLS test client: pins the server fingerprint and presents the given client identity.
     fn tls_client(server_fp: &str, id: &crate::tls::Identity) -> reqwest::Client {
         crate::tls::client(true, Some(server_fp.to_string()), Some(id)).unwrap()
     }
-    /// 以真实 mTLS 起文本接收端。返回 (接收端, 存储, 服务器证书指纹, 客户端身份)。
-    /// 强制 mTLS 后接收端只认已验证的客户端证书指纹，明文已无法携带身份。
+    /// Starts a text receiver over real mTLS. Returns (receiver, storage, server certificate
+    /// fingerprint, client identity). With mTLS enforced the receiver trusts only a verified
+    /// client certificate fingerprint; identity can no longer be carried in the clear.
     async fn receiver(
         policy: Arc<dyn AcceptPolicy>,
     ) -> (Receiver, Arc<Storage>, String, crate::tls::Identity) {

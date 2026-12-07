@@ -119,7 +119,7 @@
   const TERMINAL_STATES = new Set<LanTransferStateName>(["COMPLETED", "FAILED", "CANCELED"]);
   const isTerminal = (s: LanTransferStateName) => TERMINAL_STATES.has(s);
 
-  // 设备类型 → 图标（参考图二）。
+  // Device type to icon.
   const DEVICE_ICONS: Record<LanDeviceType, Component> = {
     desktop: Monitor,
     laptop: Laptop,
@@ -351,7 +351,8 @@
       );
       if (disposed) return;
       await b.lan.refreshDevices();
-      // TCP 单播扫描兜底：组播被路由挡住时也能发现对端。后台跑，发现即流式更新列表。
+      // The unicast TCP scan backstop finds peers even where a router blocks multicast. It runs
+      // in the background and streams into the list as it goes.
       void b.lan.scanSubnet().catch(() => {});
       if (!disposed) ready.value = true;
     } catch (error) {
@@ -367,7 +368,7 @@
     try {
       const b = await bridge();
       await b.lan.refreshDevices();
-      void b.lan.scanSubnet().catch(() => {}); // 刷新同时跑一次单播扫描
+      void b.lan.scanSubnet().catch(() => {}); // one unicast scan alongside the refresh
       await reloadTrusted();
     } catch (error) {
       showError(error);
@@ -458,10 +459,11 @@
   function openQr() {
     qrDialog.value?.open();
   }
-  // 「添加设备」抽屉：点加号在设备栏内从底部滑出（无遮罩），含 搜索附近设备 /
-  // 我的二维码 / 手动连接。点别处（window click → closeMenu）或再点加号收起。
+  // The add-device drawer: the plus slides it up from the bottom of the device bar, with no
+  // backdrop, holding search nearby, my QR code and connect by hand. Clicking elsewhere
+  // (window click to closeMenu) or the plus again closes it.
   const addSheetOpen = ref(false);
-  // 设备分区折叠（已配对默认展开）。
+  // Collapsing the device sections; the paired one starts expanded.
   const pairedOpen = ref(true);
   const nearbyOpen = ref(true);
   function openAddSheet() {
@@ -706,16 +708,18 @@
     }
   }
 
-  // 重发失败的发出消息：按原内容（文本 / 文件源路径）重发，再移除旧失败条目
-  // （传 null 路径只删历史、不删源文件）。IM 风格。
+  // Resends an outgoing message that failed, using the original content - the text, or the
+  // file's source path - and then removes the old failed entry; passing a null path deletes the
+  // history record only and leaves the source file alone. The messenger convention.
   async function resend(item: ChatItem) {
     const fp = selected.value;
     if (!fp) return;
     if (item.text == null && !item.savePath) return;
     try {
       const b = await bridge();
-      // 先移除旧的失败条目，再重发。lanSendFiles 要等整段传输结束才 resolve，
-      // 若放在发送之后删除，重发期间会同时出现「旧失败 + 新传输中」两个气泡。
+      // Remove the old failed entry before resending. lanSendFiles only resolves once the whole
+      // transfer is done, so deleting afterwards would leave both bubbles on screen at once, the
+      // old failure and the new transfer.
       await b.lan.deleteFile(item.id, null);
       if (!disposed) {
         messages.value = messages.value.filter(m => !(m.id === item.id && m.direction === item.direction));
@@ -762,7 +766,8 @@
     }
     if (pairRequest.value && !pairDialog.value?.isOpen()) pairDialog.value?.open();
     else if (!pairRequest.value) pairDialog.value?.close();
-    // 配对确认 30s 过期：超时自动拒绝并关闭（与后端 decide_pair 30s 一致）。
+    // A pairing confirmation expires after 30s: a timeout refuses it and closes the dialog, the
+    // same window as the backend's decide_pair.
     if (pairRequest.value) {
       const expiring = pairRequest.value.requestId;
       pairExpiry = setTimeout(() => {
@@ -866,7 +871,7 @@
         </header>
 
         <div class="sidebar-scroll">
-          <!-- 已配对（可折叠，默认展开） -->
+          <!-- Paired: collapsible, expanded to start -->
           <section class="device-group">
             <button
               type="button"
@@ -901,7 +906,7 @@
             </template>
           </section>
 
-          <!-- 附近设备（可折叠） -->
+          <!-- Nearby devices: collapsible -->
           <section class="device-group">
             <button
               type="button"
@@ -937,7 +942,7 @@
           </section>
         </div>
 
-        <!-- 添加设备抽屉：设备栏内底部滑出，无遮罩 -->
+        <!-- The add-device drawer: it slides up inside the device bar, with no backdrop -->
         <Transition name="add-sheet">
           <div v-if="addSheetOpen" class="add-sheet" @click.stop>
             <div class="add-sheet-head">

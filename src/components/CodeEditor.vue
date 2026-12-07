@@ -101,7 +101,7 @@
       monospace;
     font-variant-numeric: tabular-nums;
   }
-  /* 编辑器用光标指示输入焦点，不叠加公共弹窗的外圈阴影。 */
+  /* The editor shows input focus with the caret, without the shared dialog's outer ring on top. */
   .code-editor .code-input:focus-visible {
     box-shadow: none;
   }

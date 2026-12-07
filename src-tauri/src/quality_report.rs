@@ -7,7 +7,8 @@ fn validate_png(png: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
-/// 仅保存用户生成的报告图片；路径由系统保存对话框选择。
+/// Saves the report image the user generated and nothing else. The path comes from the system
+/// save dialog.
 #[tauri::command]
 pub async fn save_quality_report(app: tauri::AppHandle, png: Vec<u8>) -> Result<bool, String> {
     validate_png(&png)?;

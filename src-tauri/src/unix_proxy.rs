@@ -159,7 +159,8 @@ pub fn diagnose() -> Result<String, String> {
     .into())
 }
 
-/// 只读核对实际系统代理端点，不把外站请求结果当作系统设置状态。
+/// Reads the actual system proxy endpoint and compares, rather than taking the result of a
+/// request to an external site as the state of the system settings.
 pub fn matches_current(port: u16) -> Result<bool, String> {
     let (backup, _) = prepare(port)?;
     Ok(installed_values_match(&backup, port))

@@ -94,12 +94,14 @@ export async function expandClashProviders(
         .filter(line => line && !/^(#|;|\/\/)/.test(line));
     let parsed: any;
     try {
-      // INI 节点列表交给统一转换回调，不能先按 YAML 解释成错误映射。
+      // An INI node list goes to the shared conversion callback: reading it as YAML first would
+      // turn it into the wrong mapping.
       parsed = proxy && parseClientSubscription(raw) ? raw : parse(raw, { maxAliasCount: 50, logLevel: "silent" });
     } catch {
       throw unsupported(`${name}: invalid provider YAML`);
     }
-    // URI/base64 集合直接转换成出站，不再伪装成 Clash 节点进行二次转换。
+    // A URI or base64 set becomes an outbound directly, instead of posing as a Clash node and
+    // being converted a second time.
     if (proxy && typeof parsed === "string" && convertNodes) {
       const converted = JSON.parse(await convertNodes(raw));
       if (!Array.isArray(converted.outbounds) || !converted.outbounds.length)
@@ -115,7 +117,8 @@ export async function expandClashProviders(
     if (!Array.isArray(list)) throw unsupported(`${name}: missing ${proxy ? "proxies" : "payload"}`);
     return list;
   }
-  // 下载、解析全部成功后才交给调用方持久化；源文件不写入展开结果。
+  // The caller only persists it once the download and the parse have both succeeded, and the
+  // expanded result is never written back into the source file.
   for (const [name, provider] of entries(result["proxy-providers"])) {
     let nodes = await payload(name, provider, true);
     if (provider.filter) nodes = nodes.filter(node => nameFilter(provider.filter)(node.name));
@@ -142,7 +145,8 @@ export async function expandClashProviders(
         native.push(applyNativeOverride({ ...converted, tag }, fields));
       } else proxies.push({ ...node, ...fields, name: tag });
     }
-    // provider 内部的 detour 也必须跟随前后缀和去重名称一起更新。
+    // A detour inside a provider has to be updated along with the prefixes, suffixes and the
+    // de-duplicated names.
     for (const outbound of native) {
       if (outbound.detour) {
         const target = renamed.get(outbound.detour);
@@ -186,7 +190,8 @@ export async function expandClashProviders(
           value = value.trim();
           if (provider.format === "quantumult") return normalizeClientRule(value);
           if (provider.behavior === "classical") {
-            // 集合条目仅有匹配条件，策略由 RULE-SET 的引用决定；禁止嵌套集合及 MATCH。
+            // A set's entries carry match conditions only; the policy comes from whatever
+            // RULE-SET refers to it. A nested set and MATCH are both disallowed.
             if (/^(MATCH|FINAL|RULE-SET),/.test(value)) throw unsupported(`${name}: nested/final rule`);
             return value;
           }
@@ -214,7 +219,8 @@ export async function expandClashProviders(
         if (new Set(ownFlags).size !== ownFlags.length) throw unsupported(`${name}: duplicate rule flags`);
         const ipRule = ["IP-CIDR", "IP-CIDR6", "GEOIP"].includes(pieces[0]);
         const logicalRule = ["AND", "OR", "NOT"].includes(pieces[0]);
-        // 匹配条件、策略、参数分别组装；src/no-resolve 不属于匹配值。
+        // The match condition, the policy and the parameters are assembled apart; src and
+        // no-resolve are not match values.
         const inherited = referenceFlags.filter(flag => ipRule || (logicalRule && flag === "no-resolve"));
         if (logicalRule && referenceFlags.includes("src")) throw unsupported(`${name}: logical RULE-SET src`);
         const flags = [...new Set([...ownFlags, ...inherited])];
@@ -227,7 +233,8 @@ export async function expandClashProviders(
     return expanded;
   }
   result.rules = await expandRules(result.rules ?? []);
-  // 子规则与主规则共用下载缓存，先展开集合，再附加子规则入口条件。
+  // Sub-rules share the download cache with the main rules: the sets are expanded first, then
+  // the sub-rule's entry condition is appended.
   if (result["sub-rules"] != null) {
     const subRules = result["sub-rules"];
     if (typeof subRules !== "object" || Array.isArray(subRules)) throw unsupported("sub-rules must be a mapping");
@@ -236,7 +243,8 @@ export async function expandClashProviders(
   return { source: result, members, localNames, outbounds };
 }
 
-/** 0 表示没有需要自动刷新的远程集合；文件订阅也可单独更新其 provider。 */
+/** 0 means no remote set needs refreshing on its own. A file subscription can still update its
+ * provider by itself. */
 export function providerRefreshInterval(raw: string): number {
   try {
     const source = parseClientSubscription(raw)?.source ?? parse(raw, { maxAliasCount: 50, logLevel: "silent" });

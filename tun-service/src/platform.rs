@@ -359,7 +359,8 @@ pub fn serve() -> Result<()> {
 pub fn core_command(root: &Path) -> Command {
     let mut cmd = Command::new(root.join(core_name()));
     cmd.current_dir(root).env_clear();
-    // 交接防火墙只放行内核。DNS 也由内核套接字解析，不能委托会被阻断的系统守护进程。
+    // The handover firewall lets the core through and nothing else. DNS is resolved over the
+    // core's own sockets too: it cannot be delegated to a system daemon that is being blocked.
     cmd.env("GODEBUG", "netdns=go");
     // The kill switch tells the core's own sockets from everything else by their group.
     // Only root may change group; an unprivileged test run keeps its own.
@@ -393,7 +394,7 @@ pub fn terminate(child: &mut Child) {
             child.id(),
         );
     }
-    let deadline = Instant::now() + Duration::from_secs(3);
+    let deadline = Instant::now() + Duration::from_secs(2);
     while Instant::now() < deadline {
         if child.try_wait().ok().flatten().is_some() {
             return;
@@ -401,7 +402,16 @@ pub fn terminate(child: &mut Child) {
         thread::sleep(Duration::from_millis(30));
     }
     let _ = child.kill();
-    let _ = child.wait();
+    // A core stuck tearing the interface down does not answer SIGKILL promptly.
+    // Waiting here blocks the only thread that can answer the app, so disconnect
+    // never finishes. Reap in the background instead.
+    let kill_deadline = Instant::now() + Duration::from_millis(400);
+    while Instant::now() < kill_deadline {
+        if child.try_wait().ok().flatten().is_some() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[cfg(windows)]
@@ -748,7 +758,8 @@ mod guard {
             if let Err(error) = flushed {
                 if !error.contains("Anchor or Ruleset does not exist") && !error.contains("No such")
                 {
-                    // 清规则失败时不能关闭 pf，否则调用方以为仍在阻断，实际却已放行。
+                    // If clearing the rules fails, pf must stay up: otherwise the caller believes
+                    // traffic is still blocked while it is in fact already flowing.
                     return Err(error);
                 }
             }

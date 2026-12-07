@@ -1,4 +1,5 @@
-// 测速领域 Mock：预览环境无隔离测速核心，所有探测/测速明确返回 Unsupported（不静默伪造成功）。
+// The speed-test domain Mock. The preview has no isolated test core, so every probe and test
+// returns Unsupported outright rather than quietly faking a success.
 
 import { unsupported } from "../contracts/errors";
 import { type MockHandlers } from "./state";
@@ -26,7 +27,7 @@ export function probeMock(): MockHandlers {
     probe_speed_up: () => {
       throw unsupported("preview.probeNeedsDesktop");
     },
-    // 没有会话可结束，安全空操作。
+    // There is no session to end, so this is a safe no-op.
     end_probe: () => {},
   };
 }

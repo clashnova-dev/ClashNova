@@ -284,16 +284,23 @@ fn traffic_of(monitor: &Monitor, traffic: &TrafficState) -> Traffic {
         rates: traffic.snapshot(Instant::now()),
     }
 }
+// These two are polled every second while their page is visible. Off the main thread
+// (crate::blocking) their lock waits and the snapshot clone cannot stutter the UI.
 #[tauri::command]
-pub fn connection_traffic(
-    state: State<Arc<Mutex<Monitor>>>,
-    traffic: State<Arc<Mutex<TrafficState>>>,
+pub async fn connection_traffic(
+    state: State<'_, Arc<Mutex<Monitor>>>,
+    traffic: State<'_, Arc<Mutex<TrafficState>>>,
 ) -> Result<Traffic, String> {
-    let traffic = traffic.lock().map_err(|_| "native.connectionsListFailed")?;
-    state
-        .lock()
-        .map(|monitor| traffic_of(&monitor, &traffic))
-        .map_err(|_| "native.connectionsListFailed".into())
+    let state = state.inner().clone();
+    let traffic = traffic.inner().clone();
+    crate::blocking(move || {
+        let traffic = traffic.lock().map_err(|_| "native.connectionsListFailed")?;
+        state
+            .lock()
+            .map(|monitor| traffic_of(&monitor, &traffic))
+            .map_err(|_| "native.connectionsListFailed".into())
+    })
+    .await
 }
 #[tauri::command]
 pub fn set_connection_watch(
@@ -305,11 +312,15 @@ pub fn set_connection_watch(
     state.set(&kind, on, ticket)
 }
 #[tauri::command]
-pub fn list_connections(state: State<Arc<Mutex<Monitor>>>) -> Result<Snapshot, String> {
-    state
-        .lock()
-        .map(|s| s.snapshot.clone())
-        .map_err(|_| "native.connectionsListFailed".into())
+pub async fn list_connections(state: State<'_, Arc<Mutex<Monitor>>>) -> Result<Snapshot, String> {
+    let state = state.inner().clone();
+    crate::blocking(move || {
+        state
+            .lock()
+            .map(|s| s.snapshot.clone())
+            .map_err(|_| "native.connectionsListFailed".into())
+    })
+    .await
 }
 #[tauri::command]
 pub async fn application_icon(

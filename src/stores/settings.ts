@@ -219,7 +219,8 @@ export const useSettingsStore = defineStore(
       }
     }
 
-    /** 逐项执行修复；缓存修复和代理修复互不阻断，结果由页面复检。 */
+    /** Runs the repairs one by one. The cache repair and the proxy repair do not block each
+     * other, and the page re-checks the outcome. */
     async function repairNetwork(
       keys: RepairKey[] = REPAIR_KEYS,
       onProgress?: RepairProgress
@@ -254,7 +255,8 @@ export const useSettingsStore = defineStore(
         )
           return null;
         const client = await bridge();
-        // 先清理系统缓存，让后续节点连接使用新的解析结果；不更换用户的 DNS 服务器。
+        // Flush the system cache first, so later node connections use fresh lookups. The user's
+        // own DNS server is left alone.
         if (targets.includes("dns")) {
           onProgress?.("dns");
           try {
@@ -268,12 +270,14 @@ export const useSettingsStore = defineStore(
         if (proxyTargets.length) {
           for (const key of proxyTargets) onProgress?.(key);
           try {
-            // 已断开的用户不会因一键修复被自动连接；失败连接则按明确修复请求重建。
+            // A user who is disconnected is not connected automatically by the one-click repair;
+            // a failed connection is rebuilt, because that is what the repair was asked to do.
             const reconnect = connected.value || (targets.includes("connection") && phase.value === "FAILED");
             const mode = connectionMode.value;
             if (reconnect && !rawProfile.value) throw new Error("native.importSubscriptionFirst");
             const config = rawProfile.value ? buildProfileConfig() : undefined;
-            // disconnect 会恢复 ClashNova 保存的代理备份，并清理自身 TUN / DNS 接管。
+            // disconnect restores the proxy backup ClashNova saved and undoes its own TUN and DNS
+            // takeover.
             applySnapshot(await client.connection.disconnect());
             await client.connection.setMode(mode);
             if (config) await client.profile.save(config);

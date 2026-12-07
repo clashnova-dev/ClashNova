@@ -162,7 +162,8 @@ it("saved imports survive fresh stores, rebuild all routes, and keep a disabled 
   writeFileSync(path, "{}");
   vi.stubGlobal("__TAURI_INTERNALS__", {});
   const profile = useSubscriptionsStore().rawProfile;
-  // 模拟 IPC 边界，状态只从临时文件读取；重建 Pinia 后不复用旧 store 或内存缓存。
+  // The IPC boundary is simulated and the state is read from a temporary file only. After Pinia is
+  // rebuilt, neither the old store nor an in-memory cache is reused.
   fixture.invoke.mockImplementation(async (command, args) => {
     if (command === "get_client_setting") return JSON.parse(readFileSync(path, "utf8"))[args.key];
     if (command === "set_client_setting") {
@@ -172,7 +173,8 @@ it("saved imports survive fresh stores, rebuild all routes, and keep a disabled 
     }
   });
   async function reopen() {
-    // 等本轮 Vue watcher 和异步 action 完成后再销毁上下文，模拟进程退出。
+    // Wait for this round's Vue watchers and async actions to finish before tearing the context
+    // down, which stands in for the process exiting.
     await new Promise(resolve => setTimeout(resolve, 0));
     useCustomRulesStore().stop();
     disposePinia(getActivePinia()!);

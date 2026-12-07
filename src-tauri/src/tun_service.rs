@@ -65,7 +65,8 @@ fn same_binaries(response: &Response, core: &str, helper: &str) -> bool {
     response.core_sha256.as_deref() == Some(core)
         && response.helper_sha256.as_deref() == Some(helper)
 }
-// 冷启动也必须检查特权副本，不能等旧服务拒绝新协议后才报告「内核无法启动」。
+// A cold start has to check the privileged copy too, instead of waiting for an old service to
+// refuse the new protocol and only then reporting that the core cannot start.
 fn require_current(response: &Response) -> Result<()> {
     if outdated(response) { Err("native.tunServiceOutdated".into()) } else { Ok(()) }
 }
@@ -439,7 +440,8 @@ impl ServiceProcess {
             .map(|_| ())
     }
 }
-/// 必须在停止旧连接之前成功；旧协议、旧服务或防火墙失败都不能进入交接。
+/// This has to succeed before the old connection is stopped: an old protocol, an old service or
+/// a firewall failure must never let the handover begin.
 pub fn protect_switch(path: &Path) -> Result<()> {
     let credentials = credentials(path)?;
     let response = credentials.call(Action::Status)?;

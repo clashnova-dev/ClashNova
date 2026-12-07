@@ -1,13 +1,14 @@
-//! 本地 SQLite 存储（LAN-008）：传输历史、可信设备、设置。
+//! Local SQLite storage (LAN-008): transfer history, trusted devices and settings.
 //!
-//! 仅本地保存，不上传。骨架阶段建表并提供连接句柄；增删查方法在实现阶段补齐。
+//! Kept on this machine only, never uploaded. The scaffolding stage creates the tables and
+//! hands out a connection; the read and write methods land later.
 
 use crate::error::Result;
 use rusqlite::Connection;
 use std::path::Path;
 use std::sync::Mutex;
 
-/// 表结构。使用 `IF NOT EXISTS` 以便重复打开。
+/// The schema. `IF NOT EXISTS` throughout, so opening the database again is harmless.
 pub const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS transfer_history (
     id            TEXT PRIMARY KEY,
@@ -48,10 +49,11 @@ CREATE TABLE IF NOT EXISTS lan_settings (
 );
 "#;
 
-/// 一条传输历史记录（对外可序列化，字段对齐前端 camelCase）。
+/// One history record. Serializable outward, with the field names the frontend uses (camelCase).
 ///
-/// 会话按 `peer_fingerprint` 分线（微信文件助手式）；`finished_at` 兼作时间线时间戳
-/// （文本消息以其 created_at 填入）。
+/// Conversations are threaded by `peer_fingerprint`, the way WeChat's file-transfer assistant
+/// does it. `finished_at` doubles as the timeline timestamp; for a text message it carries that
+/// message's created_at.
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryRow {
@@ -68,7 +70,7 @@ pub struct HistoryRow {
     pub text: Option<String>,
 }
 
-/// 一条可信设备记录（TOFU 配对）。
+/// One trusted-device record (a TOFU pairing).
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TrustedRow {
@@ -78,7 +80,8 @@ pub struct TrustedRow {
     pub auto_accept: bool,
 }
 
-/// 把一行查询结果映射为 [`HistoryRow`]（列顺序见 list_history / list_conversation）。
+/// Maps one result row onto a [`HistoryRow`]. The column order is the one list_history and
+/// list_conversation select.
 fn map_history_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryRow> {
     Ok(HistoryRow {
         id: r.get(0)?,
@@ -94,13 +97,13 @@ fn map_history_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<HistoryRow> {
     })
 }
 
-/// 本地存储句柄。连接置于 `Mutex` 内，以便在异步任务间共享。
+/// The handle on local storage. The connection sits behind a `Mutex` so async tasks can share it.
 pub struct Storage {
     conn: Mutex<Connection>,
 }
 
 impl Storage {
-    /// 打开（或创建）数据库文件并建表。
+    /// Opens the database file, creating it if needed, and creates the tables.
     pub fn open(path: &Path) -> Result<Self> {
         let conn = Connection::open(path)?;
         conn.execute_batch(SCHEMA)?;
@@ -109,7 +112,7 @@ impl Storage {
         })
     }
 
-    /// 内存库，仅用于测试。
+    /// An in-memory database, for tests only.
     pub fn in_memory() -> Result<Self> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(SCHEMA)?;
@@ -118,13 +121,13 @@ impl Storage {
         })
     }
 
-    /// 暂供后续方法使用的连接访问入口。
+    /// The way later methods reach the connection, for now.
     pub fn with_conn<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         let guard = self.conn.lock().expect("lan storage mutex poisoned");
         f(&guard)
     }
 
-    /// 写入（或覆盖）一条历史记录。
+    /// Writes one history record, overwriting any existing one.
     pub fn insert_history(&self, row: &HistoryRow) -> Result<()> {
         self.with_conn(|conn| {
             conn.execute(
@@ -147,7 +150,7 @@ impl Storage {
         })
     }
 
-    /// 读取历史记录（按结束时间倒序）。
+    /// Reads the history, newest finish first.
     pub fn list_history(&self, limit: u32) -> Result<Vec<HistoryRow>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
@@ -165,7 +168,8 @@ impl Storage {
         })
     }
 
-    /// 读取与某设备（指纹）的会话时间线（文本+文件合并，按时间正序，最旧在前）。
+    /// Reads the conversation timeline with one device, by fingerprint: text and files merged,
+    /// oldest first.
     pub fn list_conversation(&self, fingerprint: &str, limit: u32) -> Result<Vec<HistoryRow>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
@@ -206,7 +210,7 @@ impl Storage {
         })
     }
 
-    /// 读取一项通用设置（lan_settings 键值表）。
+    /// Reads one general setting from the lan_settings key-value table.
     pub fn setting(&self, key: &str) -> Result<Option<String>> {
         use rusqlite::OptionalExtension;
         self.with_conn(|conn| {
@@ -220,7 +224,7 @@ impl Storage {
         })
     }
 
-    /// 写入一项通用设置（lan_settings 键值表）。
+    /// Writes one general setting into the lan_settings key-value table.
     pub fn save_setting(&self, key: &str, value: &str) -> Result<()> {
         self.with_conn(|conn| {
             conn.execute(
@@ -242,7 +246,8 @@ impl Storage {
         })
     }
 
-    /// 删除一条历史记录（文件或文本），按 id 匹配两张表。返回被删行数。
+    /// Deletes one history record, file or text, matching the id against both tables.
+    /// Returns how many rows went.
     pub fn remove_history(&self, id: &str) -> Result<usize> {
         self.with_conn(|conn| {
             let a = conn.execute("DELETE FROM transfer_history WHERE id = ?1", [id])?;
@@ -267,7 +272,7 @@ impl Storage {
         })
     }
 
-    /// 清空历史记录。
+    /// Empties the history.
     pub fn clear_history(&self) -> Result<()> {
         self.with_conn(|conn| {
             let tx = conn.unchecked_transaction()?;
@@ -278,10 +283,12 @@ impl Storage {
         })
     }
 
-    /// 记住一个可信设备（配对成功后调用）；已存在则更新别名与时间。
+    /// Remembers a trusted device once pairing has succeeded, refreshing the alias and the
+    /// timestamp if it is already known.
     ///
-    /// 配对即信任：`auto_accept` 置 1，之后该设备的文件/文本直接接收，不再逐次确认
-    /// （用户约定“配对过就默认信任”）。
+    /// Pairing is trust: `auto_accept` is set to 1, so files and text from that device are taken
+    /// straight away with no per-item confirmation. This is the product decision that a device
+    /// which has been paired is trusted by default.
     pub fn upsert_trusted(
         &self,
         fingerprint: &str,
@@ -303,7 +310,7 @@ impl Storage {
         })
     }
 
-    /// 该指纹是否为可信设备。
+    /// Whether this fingerprint belongs to a trusted device.
     pub fn is_trusted(&self, fingerprint: &str) -> Result<bool> {
         self.with_conn(|conn| {
             let n: i64 = conn.query_row(
@@ -315,7 +322,7 @@ impl Storage {
         })
     }
 
-    /// 所有可信设备（最近在前）。
+    /// Every trusted device, most recent first.
     pub fn list_trusted(&self) -> Result<Vec<TrustedRow>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
@@ -337,7 +344,7 @@ impl Storage {
         })
     }
 
-    /// 移除一个可信设备（解除配对）。
+    /// Removes a trusted device, undoing the pairing.
     pub fn remove_trusted(&self, fingerprint: &str) -> Result<()> {
         self.with_conn(|conn| {
             conn.execute(
@@ -356,7 +363,7 @@ mod tests {
     #[test]
     fn in_memory_schema_builds() {
         let storage = Storage::in_memory().expect("open in-memory db");
-        // 确认三张表都已创建。
+        // Confirms all three tables were created.
         let count = storage
             .with_conn(|conn| {
                 let n: i64 = conn.query_row(

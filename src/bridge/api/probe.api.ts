@@ -1,30 +1,33 @@
 import type { ServiceResult } from "../../lib/quality-services";
-// 测速领域 API：延迟探测、批量测速会话、下行/上行测速，及测速进度事件（高频，已节流）。
+// The speed-test domain API: latency probes, batched test sessions, download and upload tests,
+// and the progress events, which are frequent and already throttled.
 
 import { listenThrottled, type Transport, type Unlisten } from "../transport/transport";
 import type { ProbeDelay, SpeedSample } from "../generated/bindings";
 
-/** 测速进度节流窗口（毫秒）：约 10fps，足够平滑且显著降低回调频率。 */
+/** The progress throttle window in milliseconds. About 10fps: smooth enough, and far fewer
+ * callbacks. */
 const SPEED_PROGRESS_INTERVAL = 100;
 
 export interface ProbeApi {
-  /** 直连探测单个节点延迟。 */
+  /** Probes one node's latency over a direct connection. */
   node(host: string, port: number): Promise<number>;
-  /** 用给定配置开启一个隔离测速会话，返回会话 ID。 */
+  /** Opens an isolated test session from a given config and returns its session id. */
   begin(config: string, tags: string[]): Promise<string>;
-  /** 测量指定出口标签的延迟。 */
+  /** Measures the latency of a given outbound tag. */
   delay(session: string, tag: string): Promise<ProbeDelay>;
-  /** 通过指定节点的隔离入站检测服务，不经过当前系统代理。 */
+  /** Detects the services through a given node's isolated inbound, bypassing the current system
+   * proxy. */
   unlock(session: string, tag: string, services: string[]): Promise<{ items: ServiceResult[]; cancelled: boolean }>;
-  /** 下行测速。 */
+  /** The download test. */
   speed(session: string, tag: string): Promise<SpeedSample>;
-  /** 上行测速。 */
+  /** The upload test. */
   speedUp(session: string, tag: string): Promise<SpeedSample>;
-  /** 结束测速会话。 */
+  /** Ends the test session. */
   end(session: string): Promise<void>;
-  /** 订阅下行测速进度（已节流，末帧必达）。 */
+  /** Subscribes to download progress. Throttled, with the last frame always delivered. */
   onSpeedProgress(cb: (progress: { mbps: number; bytes: number }) => void): Promise<Unlisten>;
-  /** 订阅上行测速进度（已节流，末帧必达）。 */
+  /** Subscribes to upload progress. Throttled, with the last frame always delivered. */
   onSpeedUpProgress(cb: (progress: { mbps: number; bytes: number }) => void): Promise<Unlisten>;
 }
 

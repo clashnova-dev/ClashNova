@@ -1,7 +1,8 @@
 <script setup lang="ts">
   import { computed } from "vue";
   import { Icon, type IconifyIcon } from "@iconify/vue";
-  // 彩色文件类型图标：vscode-icons（按用到的图标单独导入，tree-shake，不再手绘）。
+  // Colour file-type icons from vscode-icons, each imported on its own so they tree-shake. No
+  // more drawing them by hand.
   import defaultFile from "@iconify-icons/vscode-icons/default-file";
   import markdown from "@iconify-icons/vscode-icons/file-type-markdown";
   import pdf from "@iconify-icons/vscode-icons/file-type-pdf2";

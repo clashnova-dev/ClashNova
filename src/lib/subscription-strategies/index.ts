@@ -6,7 +6,8 @@ import { IniSubscriptionStrategy } from "./ini.ts";
 import { ShareLinkSubscriptionStrategy } from "./links.ts";
 import type { SubscriptionFormatStrategy, SubscriptionInput } from "./types.ts";
 
-// 按内容而非文件扩展名识别。Stash 复用 Clash，Surge/Loon/QX 复用 INI，避免同语法重复实现。
+// Identified by content, not by file extension. Stash reuses Clash and Surge, Loon and QX reuse
+// INI, so the same syntax is not implemented twice.
 export const subscriptionStrategies: readonly SubscriptionFormatStrategy[] = Object.freeze([
   new IniSubscriptionStrategy(),
   new SingBoxSubscriptionStrategy(),
@@ -25,7 +26,7 @@ export function selectSubscriptionStrategy(raw: string): {
       );
       if (isClientSubscriptionText(decoded)) raw = decoded;
     } catch {
-      /* 普通 URI/Base64 集合交由链接策略解析。 */
+      /* A plain URI or Base64 set is parsed by the link strategy. */
     }
   }
   let document: unknown;

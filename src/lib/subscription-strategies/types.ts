@@ -9,7 +9,8 @@ export interface SubscriptionContext {
   loadProvider?: ProviderLoader;
   skippedNodes: string[];
 }
-/** 与 Java Strategy 接口一致：识别只选择策略，转换失败不回退成其他格式。 */
+/** Shaped like a Java Strategy interface: recognition picks the strategy and nothing more, and a
+ * failed conversion does not fall back to another format. */
 export interface SubscriptionFormatStrategy {
   readonly id: string;
   matches(input: SubscriptionInput): boolean;

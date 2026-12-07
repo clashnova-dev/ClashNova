@@ -1,8 +1,9 @@
-//! TLS 身份与配置（LAN-007）。
+//! TLS identity and configuration (LAN-007).
 //!
-//! 自签证书持久化于数据目录；fingerprint = 证书 DER 的 SHA-256（小写 hex），
-//! 与 LocalSend HTTPS 模式一致。客户端用指纹 pin 对端证书（TOFU）：首次由用户
-//! 审批确认，之后校验证书指纹是否与记录一致，不符即拒绝。
+//! The self-signed certificate is kept in the data directory, and the fingerprint is the SHA-256
+//! of its DER as lowercase hex, exactly as LocalSend's HTTPS mode defines it. A client pins the
+//! peer's certificate by that fingerprint (TOFU): the user approves it the first time, and from
+//! then on a fingerprint that does not match the record is refused.
 
 use std::future::Future;
 use std::io;
@@ -26,7 +27,8 @@ use tokio_rustls::server::TlsStream;
 use crate::checksum::hex_lower;
 use crate::error::{LanError, Result};
 
-/// 本机 TLS 身份：自签证书 + 私钥（DER），以及证书指纹。
+/// This machine's TLS identity: the self-signed certificate and its private key, both DER,
+/// plus the certificate's fingerprint.
 #[derive(Clone)]
 pub struct Identity {
     pub cert_der: Vec<u8>,
@@ -35,7 +37,8 @@ pub struct Identity {
 }
 
 impl Identity {
-    /// 从数据目录加载（或首次生成并持久化）自签身份。
+    /// Loads the self-signed identity from the data directory, generating and storing it the
+    /// first time.
     pub fn load_or_create(dir: &Path) -> Result<Self> {
         let cert_path = dir.join("device-cert.der");
         let key_path = dir.join("device-key.der");
@@ -63,17 +66,20 @@ impl Identity {
     }
 }
 
-/// 接收端 TLS 配置（axum-server）。
+/// The receiver's TLS configuration, for axum-server.
 ///
-/// 必须**显式指定 aws-lc-rs provider**构建 `ServerConfig`，不能用 `from_der`
-/// （其内部依赖 rustls 的“进程默认 provider”）：本 App 同时链入了 ring（代理内核）
-/// 与 aws-lc-rs 两套 provider，默认 provider 存在歧义，`ServerConfig::builder()`
-/// 会 panic（"no process-level CryptoProvider"），导致接收端静默起不来。
+/// `ServerConfig` has to be built with the aws-lc-rs provider named **explicitly**; `from_der`
+/// will not do, because it leans on rustls's process-default provider. This app links in both
+/// ring (the proxy core) and aws-lc-rs, so there is no unambiguous default and
+/// `ServerConfig::builder()` panics with "no process-level CryptoProvider" - which means the
+/// receiver silently never comes up.
 ///
-/// **强制 mTLS**：对端必须出示客户端证书，否则 TLS 握手失败。证书不链到任何 CA
-/// （双方都是自签），因此 `verify_client_cert` 放行任意证书，但 rustls 仍校验握手
-/// 签名——证明对端持有该证书私钥。信任判定在应用层用“已验证证书指纹”做 TOFU
-/// （见 [`PeerCertAcceptor`]），不再采信请求体里对端自报的指纹。
+/// mTLS is **required**: a peer that presents no client certificate fails the handshake. Neither
+/// side's certificate chains to a CA (both are self-signed), so `verify_client_cert` accepts any
+/// certificate - but rustls still checks the handshake signature, which proves the peer holds that
+/// certificate's private key. Trust itself is decided in the application layer, TOFU against the
+/// verified certificate fingerprint (see [`PeerCertAcceptor`]), and no longer from the
+/// fingerprint a peer claims in the request body.
 pub async fn server_config(identity: &Identity) -> Result<RustlsConfig> {
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let certs = vec![CertificateDer::from(identity.cert_der.clone())];
@@ -90,14 +96,17 @@ pub async fn server_config(identity: &Identity) -> Result<RustlsConfig> {
     Ok(RustlsConfig::from_config(Arc::new(config)))
 }
 
-/// 构造 LAN 传输用的 HTTP(S) 客户端。
+/// Builds the HTTP(S) client the LAN transfer uses.
 ///
-/// 永远绕过系统代理（局域网直连，见设计文档 LAN-009；也避免连本机地址被代理拦截）。
-/// `use_tls` 时按指纹 pin 对端自签证书：`expected_fingerprint` 为 `Some` 则校验对端
-/// 证书 SHA-256 必须一致，为 `None` 则仅加密不校验身份（首次探测，如拉取 /info）。
+/// It always bypasses the system proxy: the LAN is reached directly (LAN-009 in the design doc),
+/// and a connection to a local address must not be intercepted by the proxy either.
+/// Under `use_tls` the peer's self-signed certificate is pinned by fingerprint: with
+/// `expected_fingerprint` as `Some` the peer's certificate SHA-256 has to match, and as `None`
+/// the connection is encrypted but the identity is unchecked - the first probe, fetching /info.
 ///
-/// 接收端现在**强制 mTLS**，因此 `use_tls` 下必须出示本机身份证书 `identity`：接收端
-/// 据此验证的证书指纹判断信任。`identity` 为 `None`（仅测试的明文/匿名场景）则不出示。
+/// The receiver now **requires** mTLS, so under `use_tls` this machine's own `identity` has to be
+/// presented: the fingerprint the receiver verifies from it is what it decides trust on. With
+/// `identity` as `None` nothing is presented, which is only the cleartext and anonymous test case.
 pub fn client(
     use_tls: bool,
     expected_fingerprint: Option<String>,
@@ -132,8 +141,9 @@ pub fn client(
     builder.build().map_err(LanError::from)
 }
 
-/// 自签证书场景下的证书校验器：仅按 SHA-256 指纹 pin 对端证书，
-/// 并用加密提供者校验握手签名（证明对端持有该证书私钥）。
+/// The certificate verifier for the self-signed case: the peer's certificate is pinned by its
+/// SHA-256 fingerprint and nothing else, and the handshake signature is checked through the crypto
+/// provider, which proves the peer holds that certificate's private key.
 #[derive(Debug)]
 struct FingerprintVerifier {
     expected: Option<String>,
@@ -193,8 +203,10 @@ impl ServerCertVerifier for FingerprintVerifier {
     }
 }
 
-/// 强制 mTLS 的客户端证书校验器：自签场景无 CA 可链，放行任意**结构合法**的证书，
-/// 由 rustls 校验握手签名证明对端持私钥；对端身份（指纹 TOFU）在应用层判定。
+/// The client-certificate verifier behind required mTLS. With self-signed certificates there is
+/// no CA to chain to, so any **structurally valid** certificate is accepted and rustls's handshake
+/// signature check is what proves the peer holds the key. The peer's identity - TOFU on the
+/// fingerprint - is decided in the application layer.
 #[derive(Debug)]
 struct AnyClientCertVerifier {
     provider: Arc<CryptoProvider>,
@@ -249,12 +261,14 @@ impl ClientCertVerifier for AnyClientCertVerifier {
     }
 }
 
-/// 经 TLS 握手验证过的对端客户端证书指纹（SHA-256，小写 hex）。放进请求扩展，
-/// 供处理器据此判断信任，取代对端自报的 `info.fingerprint`。
+/// The peer client certificate's fingerprint as verified by the TLS handshake (SHA-256, lowercase
+/// hex). It goes into the request extensions for the handlers to decide trust on, in place of the
+/// `info.fingerprint` a peer reports about itself.
 #[derive(Clone, Debug)]
 pub struct PeerFingerprint(pub String);
 
-/// 把每条连接的[已验证指纹]注入请求扩展的服务包装。
+/// The service wrapper that puts each connection's verified fingerprint into the request
+/// extensions.
 #[derive(Clone)]
 pub struct WithPeerFingerprint<S> {
     inner: S,
@@ -281,8 +295,10 @@ where
     }
 }
 
-/// 在 `RustlsAcceptor` 之上握手完成后取出已验证的客户端证书，算出指纹并注入请求扩展。
-/// 这是 mTLS 的落点：接收端由此拿到**密码学可信**的对端身份。
+/// Sits on top of `RustlsAcceptor`: once the handshake is done it takes the verified client
+/// certificate, computes the fingerprint and puts it into the request extensions. This is where
+/// mTLS actually lands - it is how the receiver comes to hold a **cryptographically trustworthy**
+/// identity for the peer.
 #[derive(Clone)]
 pub struct PeerCertAcceptor {
     inner: RustlsAcceptor,
@@ -329,7 +345,7 @@ mod tests {
         let first = Identity::load_or_create(dir.path()).unwrap();
         assert_eq!(first.fingerprint.len(), 64);
         assert!(first.fingerprint.chars().all(|c| c.is_ascii_hexdigit()));
-        // 再次加载应得到同一身份（持久化）。
+        // Loading again must give back the same identity, because it is persisted.
         let second = Identity::load_or_create(dir.path()).unwrap();
         assert_eq!(first.fingerprint, second.fingerprint);
         assert_eq!(first.cert_der, second.cert_der);

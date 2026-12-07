@@ -1,30 +1,33 @@
-// 统一错误协议。
+// The one error protocol.
 //
-// 设计原则：
-// 1. 由 bridge 本层「主动产生」的错误（能力不支持、命令未登记等）一律使用 BridgeError，
-//    携带稳定的错误码 code 与国际化键 i18nKey，供调用方做「按 code 判断」而非「匹配字符串」。
-// 2. 来自 Tauri invoke 的后端错误「原样透传」，不额外包装，以保持 error.message / String(error)
-//    的既有文案与行为不变（后端错误本身已是最终文案或 i18n 键）。
-// 禁止通过 error.message 的字符串匹配来做业务分支判断。
+// The principles:
+// 1. An error the bridge layer raises itself - an unsupported capability, an unregistered command -
+//    is always a BridgeError, carrying a stable `code` and an `i18nKey`, so callers branch on the
+//    code instead of matching strings.
+// 2. A backend error from a Tauri invoke is passed through untouched and never wrapped, which keeps
+//    error.message and String(error) reading and behaving exactly as they did: a backend error is
+//    already either the final text or an i18n key.
+// Branching on a string match against error.message is not allowed.
 
-/** 错误码：用于按语义分支，稳定且与文案解耦。 */
+/** The error codes. They are stable, decoupled from any wording, and what callers branch on. */
 export const BridgeErrorCode = {
-  /** 当前传输层（如浏览器预览）不支持该能力。 */
+  /** The current transport, the browser preview say, does not support this capability. */
   Unsupported: "UNSUPPORTED",
-  /** 命令未在契约中登记（通常是开发期遗漏）。 */
+  /** The command is not registered in the contract, which usually means it was missed in development. */
   CommandNotFound: "COMMAND_NOT_FOUND",
-  /** 传输通道本身失败。 */
+  /** The transport channel itself failed. */
   Transport: "TRANSPORT",
 } as const;
 export type BridgeErrorCode = (typeof BridgeErrorCode)[keyof typeof BridgeErrorCode];
 
 export interface BridgeErrorOptions {
-  /** 国际化键；作为 message，使 UI 经 i18n 渲染时与普通错误一致。 */
+  /** The i18n key. It doubles as the message, so the UI renders it through i18n like any other error. */
   i18nKey?: string;
   cause?: unknown;
 }
 
-/** bridge 层统一错误类型。message 使用 i18nKey 原文，保证读取 message 字段即可直接交给 i18n 渲染。 */
+/** The bridge layer's one error type. message holds the i18nKey verbatim, so reading message is
+ * enough to hand it straight to i18n. */
 export class BridgeError extends Error {
   readonly code: BridgeErrorCode;
   readonly i18nKey?: string;
@@ -41,7 +44,8 @@ export function isBridgeError(value: unknown): value is BridgeError {
   return value instanceof BridgeError;
 }
 
-/** 构造「能力不支持」错误：message 直接用 i18n 键，供预览/降级场景明确告知调用方。 */
+/** Builds an unsupported-capability error. message is the i18n key itself, which is how the
+ * preview and the degraded paths tell a caller plainly. */
 export function unsupported(i18nKey: string): BridgeError {
   return new BridgeError(BridgeErrorCode.Unsupported, i18nKey, { i18nKey });
 }

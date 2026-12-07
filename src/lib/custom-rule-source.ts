@@ -2,7 +2,8 @@ import { parseDocument } from "yaml";
 import { expandClashProviders } from "./clash-providers.ts";
 import { clashRules } from "./clash-rules.ts";
 
-/** 共用 Clash provider 的通配符、逻辑条件和参数解释，不维护第二套转换规则。 */
+/** This shares the Clash provider's wildcards, logical conditions and argument handling, rather
+ * than keeping a second set of conversion rules. */
 export async function customRuleSource(raw: string): Promise<Record<string, unknown>[]> {
   if (new TextEncoder().encode(raw).byteLength > 1536 * 1024) throw new Error("customRules.tooLarge");
   const text = raw.replace(/^\uFEFF/, "").trim();
@@ -12,7 +13,8 @@ export async function customRuleSource(raw: string): Promise<Record<string, unkn
     .map(line => line.trim())
     .filter(line => line && !/^(#|;|\/\/)/.test(line));
   let parsed: unknown;
-  // 通配符文本以 * 开头，不能当作 YAML 别名；仅结构化容器进入 YAML 解析器。
+  // Wildcard text starting with * must not be read as a YAML alias, so only a structured
+  // container reaches the YAML parser.
   if (/^(?:[\[{]|(?:payload|behavior)\s*:|-\s|---(?:\s|$)|%YAML\s)/.test(contentLines[0] ?? "")) {
     try {
       const document = parseDocument(text, { logLevel: "silent" });
@@ -46,11 +48,13 @@ export async function customRuleSource(raw: string): Promise<Record<string, unkn
     throw new Error("customRules.invalidFile");
   const { source } = await expandClashProviders({
     "rule-providers": { user: { type: "inline", behavior, payload: lines } },
-    // 纯 IP 集合是无动作匹配器，与原生 SRS 的语义一致。classical 的显式参数原样保留。
+    // An IP-only set is an action-free matcher, which is what native SRS means too. classical's
+    // explicit arguments are kept as they are.
     rules: [`RULE-SET,user,DIRECT${behavior === "ipcidr" ? ",no-resolve" : ""}`],
   });
   const rules = clashRules(source.rules, () => "direct");
-  // 解析 DNS、引用 Geo 数据库等不能塞进无动作规则集；整份拒绝，不能只丢掉这些行。
+  // Resolving DNS or referring to a Geo database cannot go into an action-free rule set. The
+  // whole thing is refused rather than those lines alone being dropped.
   const forbidden = new Set(["action", "geosite", "geoip", "source_geoip", "inbound", "auth_user"]);
   function headless(rule: Record<string, unknown>): Record<string, unknown> {
     if (Object.keys(rule).some(k => forbidden.has(k))) throw new Error("customRules.matcherUnsupported");

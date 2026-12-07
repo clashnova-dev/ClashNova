@@ -169,7 +169,8 @@ it("编辑源文件原样持久化，重新读取后仍为编辑文本，运行�
   expect(store.externalProfiles[0].sourceRaw).toBe(source);
   expect(JSON.parse(saved.raw).outbounds[0].tag).toBe("edited");
   expect(saved.raw).not.toBe(source);
-  // 模拟重新打开应用，从已保存的订阅清单恢复编辑内容。
+  // Stands in for reopening the app and restoring the edited content from the saved subscription
+  // list.
   setActivePinia(createPinia());
   const reopened = useSubscriptionsStore();
   reopened.externalProfiles = JSON.parse(fixtures.file.contents);

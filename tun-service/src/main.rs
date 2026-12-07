@@ -307,7 +307,8 @@ impl Engine {
                 if self.switching && self.blocking {
                     return Ok(());
                 }
-                // 不继承 TUN 的直连排除网段：交接期间仅内核、隧道和环回可以出站。
+                // The TUN's direct-traffic exclusions are deliberately not inherited: during
+                // the handover only the core, the tunnel and loopback may leave the machine.
                 self.guard.engage(&[])?;
                 self.blocking = true;
                 self.switching = true;
@@ -326,7 +327,8 @@ impl Engine {
                 {
                     return Err("native.tunCoreStopped".into());
                 }
-                // 应答丢失后的重试是幂等的；错误会话不能解除其他连接的保护。
+                // Retrying after a lost reply is idempotent, and the wrong session must not
+                // lift the protection another connection is relying on.
                 if !self.switching {
                     return if !self.blocking && running.armed == arm {
                         Ok(())
@@ -334,7 +336,8 @@ impl Engine {
                         Err("native.connectionBusy".into())
                     };
                 }
-                // 只有调用方验证新代理就绪并完成系统设置后，才能提交交接。
+                // The handover is committed only once the caller has verified the new proxy is
+                // up and has finished configuring the system.
                 self.unblock()?;
                 let running = self.running.as_mut().unwrap();
                 running.armed = arm;
@@ -466,8 +469,13 @@ impl Engine {
                 }
                 // Stopping a core is deliberate: it raises no block. One already raised stays,
                 // because a reconnect stops the session it replaces.
+                // Give the resolver back before the core tears the interface down. Both talk to
+                // the system configuration daemon; doing that after the interface is already
+                // going away is what leaves disconnect sitting on "Disconnecting".
+                if let Err(error) = self.dns.restore() {
+                    self.note(&format!("Resolver restore failed: {error}"));
+                }
                 self.running.take();
-                let _ = self.dns.restore();
                 let _ = fs::remove_file(self.root.join("runtime.json"));
             }
             Action::Arm { session } => {
@@ -971,6 +979,46 @@ mod tests {
             .unwrap();
         assert!(!root.join("runtime.json").exists());
         fs::remove_dir_all(root).unwrap();
+    }
+    struct AliveProbe {
+        pid: u32,
+        seen: Arc<Mutex<Vec<&'static str>>>,
+    }
+    impl SystemDns for AliveProbe {
+        fn apply(&mut self) -> Result<()> {
+            Ok(())
+        }
+        fn refresh(&mut self) -> Result<()> {
+            Ok(())
+        }
+        fn restore(&mut self) -> Result<()> {
+            let alive = Command::new("/bin/kill")
+                .args(["-0", &self.pid.to_string()])
+                .status()
+                .is_ok_and(|status| status.success());
+            self.seen
+                .lock()
+                .unwrap()
+                .push(if alive { "alive" } else { "dead" });
+            Ok(())
+        }
+    }
+    #[test]
+    fn stop_restores_the_resolver_before_the_core_exits() {
+        let running = session("exec sleep 30", "a", false);
+        let pid = running.child.id();
+        let (mut engine, _, _) = engine(root(), Some(running));
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        engine.dns = Box::new(AliveProbe {
+            pid,
+            seen: seen.clone(),
+        });
+        engine
+            .apply(Action::Stop {
+                session: "a".repeat(32),
+            })
+            .unwrap();
+        assert_eq!(*seen.lock().unwrap(), ["alive"]);
     }
     #[test]
     fn rejects_stop_from_another_session() {

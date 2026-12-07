@@ -1,4 +1,4 @@
-// 用给定配置文件启动 TUN（对照实验用）：tunfile <config.json> <保持秒数>
+// Starts the TUN from a given config file, for A/B experiments: tunfile <config.json> <seconds to hold>
 use airport_tun_service::{random_id, Action, Credentials, Timeouts};
 
 fn main() {

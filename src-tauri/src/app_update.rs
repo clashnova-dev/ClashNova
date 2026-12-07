@@ -1,4 +1,5 @@
-//! 使用 Tauri 官方签名校验；镜像仅改变下载地址，不能改变内置公钥。
+//! Signature checking is Tauri's own. A mirror changes only where the download comes from; it
+//! cannot change the built-in public key.
 use crate::Core;
 use serde_json::{json, Value};
 use std::{
@@ -18,8 +19,9 @@ fn mirror_url(base: &str, original: &reqwest::Url) -> Result<reqwest::Url, Strin
         .and_then(|parts| parts.last())
         .filter(|s| !s.is_empty())
         .ok_or("customRules.invalidUrl")?;
-    // path_segments 返回已编码的片段；push 会把 %20 再编码成 %2520。
-    // set_path 保留原有转义，文件名中的空格、中文和 + 均可用于镜像下载。
+    // path_segments hands back already-encoded segments, and push would encode %20 again into
+    // %2520. set_path keeps the existing escaping, which is what lets a file name with spaces,
+    // non-ASCII characters or a + be downloaded from a mirror.
     url.set_path(&format!("{}/{}", url.path().trim_end_matches('/'), file));
     Ok(url)
 }
@@ -41,7 +43,8 @@ pub async fn check_app_update(
         .updater_builder()
         .timeout(Duration::from_secs(20))
         .on_before_exit(move || {
-            // Windows 安装器直接 process::exit，常规 Tauri Exit 回调不会执行。
+            // The Windows installer calls process::exit outright, so Tauri's usual Exit callback
+            // never runs.
             if let Some(guard) = app.try_state::<crate::watchdog::Guard>() {
                 if let Err(error) = guard.stop() {
                     log::error!("Could not mark updater exit: {error}");

@@ -1,4 +1,5 @@
-/** 固定行高窗口：按真实滚动距离定位，数据缩短后自动收回越界窗口。 */
+/** A fixed row-height window: it positions by the real scroll distance, and pulls an
+ * out-of-bounds window back in by itself once the data gets shorter. */
 export function virtualWindow(count: number, scrollTop: number, height: number, rowHeight: number, overscan = 4) {
   const total = Math.max(0, count);
   const size = Math.max(1, rowHeight);

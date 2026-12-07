@@ -39,8 +39,9 @@ pub fn wait_for_listener(
     }
 }
 
-/// 外站可达性只作为诊断；内核仍存活且本地代理监听正常才允许继续接管。
-/// 等待期间轮询进程，同时续租 TUN 服务，避免把内核退出误当作站点超时。
+/// Reachability of an external site is only a diagnostic: the takeover goes on only while the
+/// core is alive and the local proxy is listening. The process is polled while we wait and the TUN
+/// service's lease is renewed, so the core exiting is not mistaken for the site timing out.
 pub fn wait_for_egress(
     receiver: std::sync::mpsc::Receiver<Result<(), String>>,
     addr: SocketAddr,
@@ -66,7 +67,8 @@ pub fn wait_for_egress(
             }
             Err(_) => Err("native.proxyEgressTimeout".into()),
         };
-        // 成功响应与进程退出可能同时发生，返回前仍需检查进程和本地监听。
+        // A successful response and the process exiting can happen at once, so the process and the
+        // local listener are checked again before returning.
         wait_for_listener(addr, Duration::ZERO, &mut poll)?;
         return Ok(result.err());
     }

@@ -151,7 +151,8 @@ mod tests {
                 .unwrap();
             store.set("notifications", Value::Bool(false)).unwrap();
         }
-        // 丢弃原实例后从磁盘重新打开，规则正文及去向必须完整保留。
+        // Dropping the instance and reopening from disk has to preserve the rule bodies and their
+        // destinations in full.
         {
             let restored = SettingsStore::open(path.clone());
             assert_eq!(

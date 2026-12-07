@@ -19,7 +19,8 @@ const protocols = new Set([
   "anytls",
 ]);
 
-// Surge/Loon 的位置参数和 Quantumult X 的键值节点共用 CSV 分词，密码中的逗号、等号不能被截断。
+// Surge's and Loon's positional arguments share CSV tokenisation with Quantumult X's key-value
+// nodes, so a comma or an equals sign inside a password must not be cut off.
 export function subscriptionFields(text: string): string[] {
   const fields: string[] = [];
   let value = "",
@@ -68,7 +69,8 @@ export function parameters(values: string[], line: number): { positional: string
   const positional: string[] = [],
     fields = new Map<string, string>();
   for (const value of values) {
-    // 位置参数允许 base64 的尾随等号；只把 identifier=value 识别为属性。
+    // A positional argument may end in base64 padding, so only identifier=value counts as an
+    // attribute.
     if (/^[a-z][\w-]*\s*=.+/i.test(value) && !/^[^=]+={1,2}$/.test(value)) {
       const [key, content] = assignment(value);
       if (fields.has(key.toLowerCase())) throw unsupported(`line ${line}: duplicate ${key}`);
@@ -174,7 +176,7 @@ function nodeEntry(entry: Entry): Config {
   const uot = take("udp-over-tcp");
   if (uot != null) {
     if (!["shadowsocks", "socks"].includes(node.type)) return fail("udp-over-tcp");
-    // QX 的 true 是旧 SSR-python 扩展，不能当成 sing-box UoT v2。
+    // QX's true is the old SSR-python extension and must not be taken for sing-box's UoT v2.
     const versions: Record<string, number> = quantum ? { "sp.v1": 1, "sp.v2": 2, false: 2 } : { true: 2, false: 2 };
     if (!(uot in versions)) return fail("udp-over-tcp version");
     node.udp_over_tcp = { enabled: uot !== "false", version: versions[uot] };
@@ -304,7 +306,8 @@ function nodeEntry(entry: Entry): Config {
       }
     }
   } else if (obfs === "http" || obfs === "tls") return fail("obfs for this protocol");
-  // 仅忽略节点展示/测速元数据；未知传输选项必须报错，不能静默生成不同语义的节点。
+  // Only a node's display and speed-test metadata is ignored. An unknown transport option has to
+  // error, rather than silently producing a node that means something else.
   for (const key of ["server_check_url", "test-url", "test-timeout", "tag", "img-url"]) fields.delete(key);
   if (fields.size) return fail(`unsupported option ${fields.keys().next().value}`);
   return node;
@@ -349,7 +352,8 @@ export function parseClientSubscription(raw: string): { source: Config; outbound
     if (proxy) resources.set(name, options.get("tag") ?? name);
     return name;
   }
-  // 先登记资源，策略组在文件前面也能引用后面的 server_remote。
+  // Resources are registered first, so a proxy group earlier in the file can still refer to a
+  // server_remote further down.
   for (const entry of entries.filter(e => e.section === "server_remote")) {
     const parts = subscriptionFields(entry.text),
       url = parts.shift()!;
@@ -454,7 +458,7 @@ export function parseClientSubscription(raw: string): { source: Config; outbound
         rules.push(`RULE-SET,${key},${parts.slice(2).join(",")}`);
       } else rules.push(rule);
     } else if (entry.section === "general" && /^(loglevel|log-level|http-listen|socks5-listen)\s*=/i.test(entry.text)) {
-      // 监听端口和界面由桌面端统一管理。
+      // The listening ports and the interface are managed by the desktop app alone.
     } else throw unsupported(`line ${entry.line}: unsupported section [${entry.section}]`);
   }
   if (!outbounds.length && !Object.keys(proxyProviders).length) throw unsupported("empty client subscription");
@@ -470,7 +474,8 @@ export function parseClientSubscription(raw: string): { source: Config; outbound
   };
 }
 
-/** QX/Loon/Surge 的常见规则别名统一在入口处理；保留条件和策略的顺序。 */
+/** The common rule aliases of QX, Loon and Surge are handled in one place at the entry, keeping
+ * the order of the conditions and the policies. */
 export function normalizeClientRule(text: string): string {
   const parts = text.split(",").map(v => v.trim());
   const aliases: Record<string, string> = {

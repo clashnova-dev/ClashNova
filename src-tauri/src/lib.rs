@@ -151,11 +151,21 @@ pub(crate) fn remember(logs: &Mutex<Vec<String>>, line: &str) {
 
 fn relay(reader: impl Read + Send + 'static, logs: Arc<Mutex<Vec<String>>>) {
     thread::spawn(move || {
+        let mut limiter = airport_tun_service::log_rate::CoreLogLimiter::new(Instant::now());
         for line in BufReader::new(reader).lines() {
             let Ok(line) = line else { break };
             if !line.is_empty() {
-                remember(&logs, &line);
+                let (accept, summary) = limiter.accept(Instant::now(), &line);
+                if let Some(summary) = summary {
+                    remember(&logs, &summary);
+                }
+                if accept {
+                    remember(&logs, &line);
+                }
             }
+        }
+        if let Some(summary) = limiter.finish() {
+            remember(&logs, &summary);
         }
     });
 }
@@ -398,6 +408,8 @@ fn emit_state(app: &AppHandle, core: &Core) {
 
 /// Run a blocking closure on the blocking thread pool, flattening the join error into the
 /// closure's own `Result<_, String>`. This is the shared tail every async command spells out.
+/// Commands that stay sync run on the MAIN thread (Tauri 2), where any file write, lock wait
+/// or process kill stalls every window and the tray — most visibly as jank on Windows.
 pub(crate) async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -437,37 +449,42 @@ fn load_network_settings(state: State<Arc<Mutex<Core>>>) -> Result<NetworkSettin
 }
 
 #[tauri::command]
-fn save_network_settings(
+async fn save_network_settings(
     app: AppHandle,
-    state: State<Arc<Mutex<Core>>>,
-    mut settings: NetworkSettings,
+    state: State<'_, Arc<Mutex<Core>>>,
+    settings: NetworkSettings,
 ) -> Result<NetworkSettings, String> {
-    let mut core = state.try_lock().map_err(|_| "native.connectionBusy")?;
-    if !matches!(core.phase, Phase::Idle | Phase::Failed) {
-        return Err("native.disconnectToChangeNetwork".into());
-    }
-    settings.ensure_available()?;
-    // Saving is the user's choice. Until then, an old file that still says IPv6
-    // resolution is on is treated as off, so TUN does not black-hole the network.
-    settings.tun.ipv6_chosen = true;
-    let path = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| error.to_string())?
-        .join("network-settings.json");
-    storage::write_private(
-        &path,
-        &serde_json::to_vec(&settings).map_err(|error| error.to_string())?,
-    )?;
-    core.network = settings.clone();
-    core.push_log(msg(
-        "log.networkSettingsSaved",
-        &[
-            ("address", text(settings.listen_address())),
-            ("port", settings.proxy_port.into()),
-        ],
-    ));
-    Ok(settings)
+    let state = state.inner().clone();
+    blocking(move || {
+        let mut settings = settings;
+        let mut core = state.try_lock().map_err(|_| "native.connectionBusy")?;
+        if !matches!(core.phase, Phase::Idle | Phase::Failed) {
+            return Err("native.disconnectToChangeNetwork".into());
+        }
+        settings.ensure_available()?;
+        // Saving is the user's choice. Until then, an old file that still says IPv6
+        // resolution is on is treated as off, so TUN does not black-hole the network.
+        settings.tun.ipv6_chosen = true;
+        let path = app
+            .path()
+            .app_config_dir()
+            .map_err(|error| error.to_string())?
+            .join("network-settings.json");
+        storage::write_private(
+            &path,
+            &serde_json::to_vec(&settings).map_err(|error| error.to_string())?,
+        )?;
+        core.network = settings.clone();
+        core.push_log(msg(
+            "log.networkSettingsSaved",
+            &[
+                ("address", text(settings.listen_address())),
+                ("port", settings.proxy_port.into()),
+            ],
+        ));
+        Ok(settings)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -619,8 +636,9 @@ fn download_subscription_bytes(
         }))
         .build()
         .map_err(|err| err.to_string())?;
-    // 通用机场链接按 UA 协商格式；默认请求完整 Clash 配置，避免丢失策略与规则。
-    // 显式格式参数仍原样传给服务端，sing-box / URI 内容由统一导入器识别。
+    // A generic provider link negotiates its format by UA, and the default asks for a full Clash
+    // config so no policy or rule is lost. An explicit format argument is still passed through
+    // untouched, and the one importer recognises sing-box and URI content alike.
     let user_agent = "clash.meta";
     let mut response = client
         .get(parsed)
@@ -704,7 +722,8 @@ async fn fetch_provider(
         if !matches!(behavior.as_deref(), Some("domain" | "ipcidr")) {
             return Err("native.subscriptionConvertFailed".into());
         }
-        // MRS 是压缩二进制，缓存保留原始字节；解码在有超时和输出上限的子进程完成。
+        // MRS is compressed binary, so the cache keeps the raw bytes; decoding happens in a child
+        // process with a timeout and a cap on its output.
         let mut input = tempfile::NamedTempFile::new().map_err(|e| e.to_string())?;
         std::io::Write::write_all(&mut input, &bytes).map_err(|e| e.to_string())?;
         let mut command = Command::new(resolve_sidecar("airport-core")?);
@@ -811,40 +830,50 @@ fn load_subscription_file(path: &std::path::Path) -> Result<String, String> {
 }
 
 #[tauri::command]
-fn load_subscriptions(app: AppHandle) -> Result<String, String> {
-    let path = app
-        .path()
-        .app_config_dir()
-        .map_err(|err| err.to_string())?
-        .join("subscriptions.json");
-    load_subscription_file(&path)
+async fn load_subscriptions(app: AppHandle) -> Result<String, String> {
+    blocking(move || {
+        let path = app
+            .path()
+            .app_config_dir()
+            .map_err(|err| err.to_string())?
+            .join("subscriptions.json");
+        load_subscription_file(&path)
+    })
+    .await
 }
 
 #[tauri::command]
-fn save_subscriptions(app: AppHandle, data: String) -> Result<(), String> {
-    let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
-    subscription_sources::save(&dir, &data)
+async fn save_subscriptions(app: AppHandle, data: String) -> Result<(), String> {
+    blocking(move || {
+        let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
+        subscription_sources::save(&dir, &data)
+    })
+    .await
 }
 
 #[tauri::command]
-fn save_profile(
+async fn save_profile(
     app: AppHandle,
-    state: State<Arc<Mutex<Core>>>,
+    state: State<'_, Arc<Mutex<Core>>>,
     config: String,
 ) -> Result<(), String> {
-    let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
-    fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
-    let path = dir.join("config.json");
-    let mut core = state.try_lock().map_err(|_| "native.connectionBusy")?;
-    if !matches!(core.phase, Phase::Idle | Phase::Failed) {
-        return Err("native.disconnectToSaveProfile".into());
-    }
-    let config = core.network.apply_to_config(&config)?;
-    storage::write_private(&path, config.as_bytes())?;
-    core.config_path = Some(path);
-    core.message = "native.subscriptionSaved".into();
-    core.push_log("log.profileSaved");
-    Ok(())
+    let state = state.inner().clone();
+    blocking(move || {
+        let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
+        fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
+        let path = dir.join("config.json");
+        let mut core = state.try_lock().map_err(|_| "native.connectionBusy")?;
+        if !matches!(core.phase, Phase::Idle | Phase::Failed) {
+            return Err("native.disconnectToSaveProfile".into());
+        }
+        let config = core.network.apply_to_config(&config)?;
+        storage::write_private(&path, config.as_bytes())?;
+        core.config_path = Some(path);
+        core.message = "native.subscriptionSaved".into();
+        core.push_log("log.profileSaved");
+        Ok(())
+    })
+    .await
 }
 
 /// Mirrors the live selection to the on-disk profile WHILE CONNECTED, so a core restart
@@ -852,35 +881,43 @@ fn save_profile(
 /// `save_profile` it is allowed while running: the running core never re-reads the file,
 /// so the write cannot disturb the active tunnel.
 #[tauri::command]
-fn mirror_profile(
+async fn mirror_profile(
     app: AppHandle,
-    state: State<Arc<Mutex<Core>>>,
+    state: State<'_, Arc<Mutex<Core>>>,
     config: String,
 ) -> Result<(), String> {
-    let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
-    fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
-    let path = dir.join("config.json");
-    let mut core = state.try_lock().map_err(|_| "native.connectionBusy")?;
-    let config = core.network.apply_to_config(&config)?;
-    storage::write_private(&path, config.as_bytes())?;
-    core.config_path = Some(path);
-    core.push_log("log.profileSaved");
-    Ok(())
+    let state = state.inner().clone();
+    blocking(move || {
+        let dir = app.path().app_config_dir().map_err(|err| err.to_string())?;
+        fs::create_dir_all(&dir).map_err(|err| err.to_string())?;
+        let path = dir.join("config.json");
+        let mut core = state.try_lock().map_err(|_| "native.connectionBusy")?;
+        let config = core.network.apply_to_config(&config)?;
+        storage::write_private(&path, config.as_bytes())?;
+        core.config_path = Some(path);
+        core.push_log("log.profileSaved");
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-fn clear_profile(state: State<Arc<Mutex<Core>>>) -> Result<(), String> {
-    let mut core = state.lock().map_err(|err| err.to_string())?;
-    stop_core(&mut core)?;
-    if let Some(path) = core.config_path.as_ref() {
-        if path.exists() {
-            fs::remove_file(path).map_err(|err| err.to_string())?;
+async fn clear_profile(state: State<'_, Arc<Mutex<Core>>>) -> Result<(), String> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let mut core = state.lock().map_err(|err| err.to_string())?;
+        stop_core(&mut core)?;
+        if let Some(path) = core.config_path.as_ref() {
+            if path.exists() {
+                fs::remove_file(path).map_err(|err| err.to_string())?;
+            }
         }
-    }
-    core.config_path = None;
-    core.message = "native.signedOutProfileCleared".into();
-    core.push_log("log.signedOut");
-    Ok(())
+        core.config_path = None;
+        core.message = "native.signedOutProfileCleared".into();
+        core.push_log("log.signedOut");
+        Ok(())
+    })
+    .await
 }
 
 /// The sing-box core, built from `core/` for the target instead of fetched as a release binary.
@@ -911,8 +948,10 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
         .clone()
         .ok_or("native.importSubscriptionFirst")?;
     let port = core.network.proxy_port;
-    // 冲突检测会起 scutil/注册表子进程，放进线程里与下面「只读」的读盘 + 配置解析重叠；
-    // 端口回收、写盘等副作用仍在冲突判定之后执行，行为与串行版一致。
+    // Conflict detection spawns scutil or registry child processes, so it runs on a thread and
+    // overlaps the read-only disk reads and config parsing below. The side effects - reclaiming
+    // ports, writing to disk - still happen after the conflict verdict, so the behaviour matches
+    // the serial version.
     let conflict = thread::spawn(move || proxy_conflict::detail(port));
     let config = fs::read_to_string(&path).map_err(|error| error.to_string())?;
     let mut config: serde_json::Value =
@@ -1037,8 +1076,9 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                 }
             }
             startup_progress(core, app, "startup.verifying", started);
-            // 外站探测失败不代表本地代理启动失败；仅记录诊断，继续接管。
-            // verify_proxy_egress 仍会拦截内核退出、服务错误和本地端口关闭。
+            // A failed probe of an external site does not mean the local proxy failed to start:
+            // it is recorded as a diagnostic and the takeover continues. verify_proxy_egress still
+            // catches the core exiting, a service error and the local port being closed.
             match verify_proxy_egress(core, port) {
                 Ok(Some(error)) => core.push_log(msg(
                     "log.proxyEgressUnconfirmed", &[("error", text(error))],
@@ -1097,7 +1137,8 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                     }
                 }
             }
-            // 内核和隧道已就绪后启用断网保护；外站检测失败不应阻止保护生效。
+            // The kill switch goes on once the core and the tunnel are up: a failed probe of an
+            // external site must not keep the protection from taking effect.
             if !core.switch_guard && core.mode == "tun" && (core.network.tun.kill_switch || core.tun_guard) {
                 let wanted = core.network.tun.kill_switch;
                 let armed = match core.child.as_ref() {
@@ -1146,7 +1187,8 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
         }
         Err(err) => {
             core.apply(ConnEvent::Fail)?;
-            // 服务副本过旧不是 sing-box 丢失，直接显示可操作的修复提示。
+            // A service copy that is too old is not a missing sing-box, so show the repair hint
+            // the user can act on instead.
             core.message = if err == "native.tunServiceOutdated" {
                 err
             } else {
@@ -1180,7 +1222,8 @@ async fn connect(
         core.mode = mode;
         if let Err(error) = start_core(&mut core, Some(&app)) {
             if core.phase == Phase::Connected && core.switch_guard {
-                // 新通路已经验证，只是解除保护的应答不确定；不能通过清理再次拆除通路。
+                // The new path is verified and only the reply that lifted the protection is
+                // uncertain, so a cleanup must not tear that path down again.
                 core.message = error;
                 guard_notice(&mut core);
                 emit_state(&app, &core);
@@ -1222,8 +1265,10 @@ async fn set_connection_mode(
         if core.mode == mode && !(core.phase == Phase::Connected && config.is_some()) {
             return Ok(());
         }
-        // 同模式 + 已连接 + 带新配置 = 在线重载（规则/全局、代理链、规则集开关）。
-        // 与模式切换共用同一事务交接，中途不回落直连；预检失败保留旧连接与旧配置。
+        // Same mode, already connected, and a new config: that is a live reload, covering
+        // rule/global, the proxy chain and the rule-set switches. It shares the transactional
+        // handover with a mode switch and never falls back to a direct connection along the way;
+        // a failed pre-check leaves the old connection and the old config in place.
         if core.phase == Phase::Connected
             && matches!(core.mode.as_str(), "system" | "tun")
             && matches!(mode.as_str(), "system" | "tun")
@@ -1244,7 +1289,8 @@ async fn set_connection_mode(
     .await
 }
 
-/// 诊断外站连通性并持续检查真实内核状态；警告不阻止启动。
+/// Diagnoses reachability of an external site and keeps checking the core's real state. A
+/// warning does not hold up the start.
 fn verify_proxy_egress(core: &mut Core, port: u16) -> Result<Option<String>, String> {
     let (tx, rx) = std::sync::mpsc::channel();
     thread::spawn(move || {
@@ -1318,8 +1364,8 @@ async fn disconnect(
 /// default browser. Only web and Telegram links are allowed, so a build-time
 /// misconfiguration cannot turn this into an arbitrary launcher.
 #[tauri::command]
-fn open_external(url: String) -> Result<(), String> {
-    external_url::open(&url)
+async fn open_external(url: String) -> Result<(), String> {
+    blocking(move || external_url::open(&url)).await
 }
 
 /// The directory that holds this app's config and local logs (crash logs, and the runtime log
@@ -1332,13 +1378,16 @@ fn log_directory(app: AppHandle) -> Result<String, String> {
 
 /// Open that directory in the system file manager.
 #[tauri::command]
-fn open_log_directory(app: AppHandle) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    app.opener()
-        .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(|e| e.to_string())
+async fn open_log_directory(app: AppHandle) -> Result<(), String> {
+    blocking(move || {
+        use tauri_plugin_opener::OpenerExt;
+        let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        app.opener()
+            .open_path(dir.to_string_lossy(), None::<&str>)
+            .map_err(|e| e.to_string())
+    })
+    .await
 }
 
 enum CoreProcess {
@@ -1693,9 +1742,10 @@ pub fn run() {
                     Target::new(TargetKind::Stdout),
                     Target::new(TargetKind::LogDir { file_name: None }),
                 ])
-                // 插件默认级别是 Trace，会把每个 mDNS/mio 事件都写盘——在 Windows 上
-                // 表现为持续的磁盘 I/O 和明显耗能/卡顿。调试构建保留 Debug，发布构建
-                // 降到 Info；并单独把逐包刷屏的 mdns_sd / mio 压到 Warn。
+                // The plugin's default level is Trace, which writes every mDNS and mio event to
+                // disk - on Windows that shows up as constant disk I/O and noticeable power drain
+                // and stutter. Debug builds keep Debug, release builds come down to Info, and the
+                // per-packet floods from mdns_sd and mio are pushed to Warn on their own.
                 .level(if cfg!(debug_assertions) {
                     log::LevelFilter::Debug
                 } else {
@@ -1819,14 +1869,16 @@ pub fn run() {
                 app.path().app_data_dir()?.join("airport-settings.json"),
             )));
             {
-                // 局域网传输服务状态，生命周期独立于代理连接（见 docs/desktop/局域网文件传输设计.md 第 6 节）。
+                // The LAN transfer service's state. Its lifetime is independent of the proxy
+                // connection (section 6 of docs/desktop/局域网文件传输设计.md).
                 let lan_dir = app.path().app_data_dir()?.join("lan");
                 fs::create_dir_all(&lan_dir)?;
                 let save_dir = app
                     .path()
                     .download_dir()
                     .unwrap_or_else(|_| lan_dir.clone());
-                // 默认别名用机器名，避免多台设备都叫 “ClashNova” 无法区分（取不到则回退）。
+                // The default alias is the machine name, or several devices would all be called
+                // "ClashNova" and be impossible to tell apart. Falls back when it cannot be read.
                 let alias = {
                     let host = tauri_plugin_os::hostname();
                     let host = host.strip_suffix(".local").unwrap_or(&host).trim();
@@ -1839,7 +1891,8 @@ pub fn run() {
                 let mut lan_config = lan_service::LanConfig::new(alias, lan_dir, save_dir);
                 lan_config.device_type = lan_transfer::detect_device_type();
                 app.manage(lan_transfer::LanTransferState::new(lan_config));
-                // 常驻拉起：接收端与组播发现随 App 启动运行，不依赖打开局域网页面。
+                // Brought up to stay: the receiver and multicast discovery run from the app's
+                // start and do not wait for the LAN page to be opened.
                 lan_transfer::autostart(app.handle());
             }
             // Keep the main window hidden at its real size. The webview shows it
@@ -1898,8 +1951,9 @@ pub fn run() {
         .expect("desktop client failed to start")
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
-                // macOS 原生菜单 / Cmd+Q 可能跳过 ExitRequested，直接收到 Exit。
-                // 两条退出路径都先通知守护进程，再清理网络；stop() 可重复调用。
+                // The macOS native menu and Cmd+Q may skip ExitRequested and deliver Exit
+                // straight away. Both exit paths notify the daemon first and clean the network up
+                // afterwards; stop() may be called more than once.
                 if let Err(error) = app.state::<watchdog::Guard>().stop() {
                     log::error!("Could not mark normal client exit: {error}");
                 }
@@ -2082,8 +2136,9 @@ mod runtime_tests {
         let reservation = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = reservation.local_addr().unwrap();
         drop(reservation);
-        // 直接启动隔离内核：拒绝全部外网请求，不经过主应用的系统代理冲突检查。
-        // 因此本机正在使用其他代理时也能验证，且不会修改系统代理或 TUN。
+        // Start the isolated core directly: it refuses every outbound request and skips the main
+        // app's system-proxy conflict check. That is what lets this verify while another proxy is
+        // in use on the machine, without touching the system proxy or the TUN.
         let config = serde_json::json!({
             "inbounds":[{"type":"mixed","listen":"127.0.0.1","listen_port":addr.port()}],
             "outbounds":[{"type":"direct","tag":"direct"}],

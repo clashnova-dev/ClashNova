@@ -1,5 +1,6 @@
 // Aggregate export for domain types, split by feature across modules in this directory.
-// 连接快照与 Bridge 门面类型现由分层 bridge 模块提供，这里统一再导出以保持 "../types" 的既有入口。
+// The connection snapshot and the bridge facade types now come from the layered bridge module;
+// they are re-exported here so "../types" stays the entry point it has always been.
 export type { Snapshot, Bridge } from "../bridge";
 export * from "./node";
 export * from "./subscription";

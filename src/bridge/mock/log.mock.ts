@@ -1,4 +1,4 @@
-// 日志领域 Mock：返回有界缓存中的模拟日志。
+// The log domain Mock: it returns the simulated log from the bounded buffer.
 
 import { type MockState, type MockHandlers } from "./state";
 

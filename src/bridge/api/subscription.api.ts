@@ -1,10 +1,11 @@
-// 订阅领域 API：订阅下载、带用量元数据的下载、格式转换，以及订阅列表的持久化读写。
+// The subscription domain API: downloading a subscription, downloading one with its usage
+// metadata, converting formats, and reading and writing the stored subscription list.
 
 import type { Transport } from "../transport/transport";
 import type { SubscriptionDownload } from "../generated/bindings";
 
 export interface SubscriptionApi {
-  /** 仅下载订阅原文。 */
+  /** Downloads the subscription's text and nothing more. */
   fetchProvider(
     url: string,
     headers: Record<string, string>,
@@ -15,15 +16,16 @@ export interface SubscriptionApi {
     sizeLimit?: number
   ): Promise<string>;
   fetch(url: string): Promise<string>;
-  /** 下载订阅并附带用量/元数据（header 等）。 */
+  /** Downloads the subscription along with its usage and metadata, the headers included. */
   fetchDetails(url: string): Promise<SubscriptionDownload>;
-  /** 把分享链接 / YAML 等转换为 sing-box 配置。 */
+  /** Converts a share link, YAML or the like into a sing-box config. */
   convert(raw: string): Promise<string>;
-  /** 使用打包内核离线校验，不启动代理、不修改当前配置。 */
+  /** Validates offline with the bundled core, starting no proxy and changing nothing about the
+   * current config. */
   validate(config: string): Promise<void>;
-  /** 读取本地保存的外部订阅列表（不透明 JSON 字符串）。 */
+  /** Reads the stored list of external subscriptions, as an opaque JSON string. */
   load(): Promise<string>;
-  /** 保存外部订阅列表。 */
+  /** Saves the list of external subscriptions. */
   save(data: string): Promise<void>;
 }
 

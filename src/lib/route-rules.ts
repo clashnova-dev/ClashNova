@@ -80,7 +80,8 @@ export function openRuleEntries(rules: unknown[]): RuleEntry[] {
   return rules.map(raw => ({ raw, editable: ruleToUi(raw) }));
 }
 
-// 按原位置合并编辑，复杂规则不能后移；未修改的规则保留原始字段与标量形式。
+// Edits are merged in place, so a complex rule never moves down. A rule that was not edited keeps
+// its original fields and its scalar form.
 export function saveRuleEntries(entries: RuleEntry[], edited: UiRule[]): unknown[] {
   const remaining = new Map(edited.map(rule => [rule.id, rule]));
   const result: unknown[] = [];
@@ -98,7 +99,8 @@ export function saveRuleEntries(entries: RuleEntry[], edited: UiRule[]): unknown
         : uiToRule(rule)
     );
   }
-  // 新规则必须位于无条件终止动作之前，否则 MATCH/FINAL 会提前结束匹配。
+  // A new rule has to come before any unconditional terminating action, or MATCH and FINAL would
+  // end the matching early.
   const additions = Array.from(remaining.values(), uiToRule);
   const fallback = result.findIndex(raw => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;

@@ -1,33 +1,40 @@
-// 传输层抽象：统一 invoke / listen 的签名与类型，隔离具体平台（Tauri / 浏览器 Mock）。
+// The transport abstraction: one signature and one set of types for invoke and listen, with the
+// platform behind it (Tauri or the browser Mock).
 //
-// Domain API 层只依赖本接口，不直接接触 @tauri-apps/api，从而实现「传输与业务解耦」。
-// 传输层禁止承载任何业务状态、业务逻辑、UI 逻辑或配置持久化。
+// The domain API layer depends on this interface alone and never touches @tauri-apps/api, which is
+// what keeps the transport and the business apart. The transport layer carries no business state,
+// no business logic, no UI logic and no configuration persistence.
 
 import type { CommandName, CommandResult, InvokeArgs } from "../contracts/commands";
 import type { EventName, EventPayload } from "../contracts/events";
 
 export type TransportKind = "tauri" | "mock";
 
-/** 取消事件监听的句柄；调用后必须彻底释放底层监听与任何定时器，杜绝重复监听与内存泄漏。 */
+/** The handle that cancels an event subscription. Calling it has to release the underlying
+ * listener and every timer with it, or listeners pile up and memory leaks. */
 export type Unlisten = () => void;
 
 export interface Transport {
   readonly kind: TransportKind;
-  /** 调用后端命令。命令名、参数、返回类型均由 CommandMap 强约束。 */
+  /** Calls a backend command. CommandMap constrains the name, the arguments and the return type. */
   invoke<C extends CommandName>(command: C, ...args: InvokeArgs<C>): Promise<CommandResult<C>>;
-  /** 订阅后端事件；payload 类型由 EventMap 强约束。返回 Unlisten 以统一生命周期管理。 */
+  /** Subscribes to a backend event, with EventMap constraining the payload type. It returns an
+   * Unlisten so every subscription's lifetime is managed the same way. */
   listen<E extends EventName>(event: E, handler: (payload: EventPayload<E>) => void): Promise<Unlisten>;
 }
 
-/** 带取消能力的节流器：窗口内只保留最新值，trailing 触发保证「最后一次」一定送达。 */
+/** A cancellable throttle: within the window only the newest value is kept, and the trailing
+ * fire is what guarantees the last one is delivered. */
 export interface Throttled<T> {
   run(value: T): void;
   cancel(): void;
 }
 
 /**
- * 「保留最新」节流：首帧立即触发，窗口内只记录最新值并在窗口末尾补发一次。
- * 适用于测速、传输进度等高频事件——丢弃中间帧不影响最终结果，但绝不丢弃最后一帧。
+ * Keep-the-newest throttling: the first frame fires at once, and within the window only the
+ * newest value is recorded and then emitted again at the window's end.
+ * This fits frequent events like a speed test or transfer progress, where dropping the frames in
+ * between changes nothing - but the last frame must never be dropped.
  */
 export function throttleLatest<T>(fn: (value: T) => void, intervalMs: number): Throttled<T> {
   let last = 0;
@@ -69,7 +76,8 @@ export function throttleLatest<T>(fn: (value: T) => void, intervalMs: number): T
   };
 }
 
-/** 对高频事件通道包一层节流监听；unlisten 时同时清理底层监听与节流定时器。 */
+/** Wraps a frequent event channel in a throttled subscription. Unlistening clears the underlying
+ * listener and the throttle timer together. */
 export async function listenThrottled<E extends EventName>(
   transport: Transport,
   event: E,

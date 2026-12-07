@@ -1,4 +1,5 @@
-//! 原始订阅文本与运行配置分开保存；文件名由内容散列生成，不接受订阅提供的路径。
+//! A subscription's original text is stored apart from the running config. The file name is a
+//! hash of the content: a path supplied by the subscription is never accepted.
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::HashSet, path::Path};
@@ -18,13 +19,15 @@ pub fn save(directory: &Path, data: &str) -> Result<(), String> {
                 return Err("error.subscriptionTooLarge".into());
             }
             let name = format!("{:x}.source", Sha256::digest(source.as_bytes()));
-            // 内容寻址：新源文件写入失败时，不会覆盖旧订阅对应的文件。
+            // Content addressing: a write of the new source file that fails cannot overwrite the
+            // file belonging to the old subscription.
             crate::storage::write_private(&sources.join(&name), source.as_bytes())?;
             names.insert(name);
         }
     }
     crate::storage::write_private(&directory.join("subscriptions.json"), data.as_bytes())?;
-    // 清理仅发生在清单原子提交之后；失败不影响已保存的订阅。
+    // The cleanup happens only after the manifest has been committed atomically, so a failure
+    // leaves the saved subscriptions alone.
     if let Ok(entries) = std::fs::read_dir(sources) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();

@@ -3,7 +3,8 @@ import { RULE_SET_MIRROR } from "../constants/domains.ts";
 
 type Rule = Record<string, any>;
 
-// 订阅和客户端规则集共享命名空间；同名但不同内容必须改名，不能覆盖订阅定义。
+// The subscription's rule sets and the client's share one namespace, so one with the same name but
+// different content has to be renamed: it must not overwrite the subscription's definition.
 export function addRuleSet(definitions: Rule[], definition: Rule): string {
   const same = definitions.find(
     item => JSON.stringify({ ...item, tag: definition.tag }) === JSON.stringify(definition)
@@ -51,7 +52,8 @@ export function normalizeProfileRules(config: Rule): void {
       delete result[field];
     }
     if (!matchers.length) return result;
-    // 将动作留在外层，避免逻辑子规则携带 outbound/server 等动作字段。
+    // Keep the action on the outer level, so a logical sub-rule carries no action field such as
+    // outbound or server.
     const action: Rule = {};
     for (const key of [
       "outbound",
@@ -87,7 +89,8 @@ export function mergeProfileRuleSets(route: Rule, rules: Rule[], definitions: Ru
   const merged: Rule[] = [...(route.rule_set ?? [])];
   const tags = new Map(definitions.map(definition => [definition.tag, addRuleSet(merged, definition)]));
   if (merged.length) route.rule_set = merged;
-  // 只调整本次注入的规则，订阅引用仍指向自己的原始定义。
+  // Only the rules injected here are adjusted; the subscription's references still point at its
+  // own original definitions.
   return rules.map(rule =>
     rule.rule_set
       ? {

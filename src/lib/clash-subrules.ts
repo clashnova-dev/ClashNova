@@ -1,7 +1,9 @@
 import { unsupportedClash as unsupported } from "./clash-rules.ts";
 
-// 子规则命中后不匹配任何条目时，Clash 会返回主规则继续匹配。
-// 展开时给每一条子规则附加入口条件，保留原顺序；MATCH 只结束当前子规则。
+// When a sub-rule is entered but none of its entries match, Clash returns to the main rules and
+// carries on matching.
+// Expanding it attaches the entry condition to every sub-rule and keeps the original order; MATCH
+// ends the current sub-rule and no more.
 export function expandClashSubRules(rules: unknown, definitions: unknown): string[] {
   if (!Array.isArray(rules)) throw unsupported("rules must be an array");
   const groups = definitions ?? {};
@@ -35,7 +37,8 @@ export function expandClashSubRules(rules: unknown, definitions: unknown): strin
           ...(final ? [] : [parts.join(",") + (flags.length ? `,${flags.join(",")}` : "")]),
         ];
         output.push(`AND,(${conditions.map(c => `(${c})`).join(",")}),${policy}`);
-        // 后面的条目在当前子规则内不可达，不能让它们泄漏到主规则。
+        // The entries after it are unreachable within this sub-rule, and must not leak into the
+        // main rules.
         if (final) break;
       }
       if (output.length > 100000) throw unsupported("too many expanded sub-rules");

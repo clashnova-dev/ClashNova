@@ -103,7 +103,7 @@
         ]"
       />
     </div>
-    <!-- 只切换可见性，保留各组的未保存草稿和进行中的更新状态。 -->
+    <!-- Only visibility is toggled, so each group keeps its unsaved draft and any update in progress. -->
     <div
       v-show="activeSection === 'general'"
       class="settings-page__panel"

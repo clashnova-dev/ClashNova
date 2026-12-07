@@ -1,4 +1,5 @@
-// 网络领域 Mock：在内存中模拟网络设置读写；应用策略复用宿主的持久化（与桌面端行为一致）。
+// The network domain Mock: it simulates reading and writing the network settings in memory, and
+// the app policies reuse the host's persistence, which matches the desktop app.
 
 import { writeClientSetting } from "../../lib/settings-store";
 import { type MockState, type MockDeps, type MockHandlers } from "./state";

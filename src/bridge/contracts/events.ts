@@ -1,6 +1,7 @@
-// 事件契约：集中声明每个 IPC 事件通道的名称与 payload 类型。
+// The event contract: every IPC event channel's name and payload type, declared in one place.
 //
-// 与命令一样，事件通道名和 payload 形状在此唯一登记，业务代码不得散落 listen 的字符串通道名。
+// As with the commands, a channel's name and payload shape are registered here and nowhere else,
+// and business code must not scatter listen's string channel names around.
 
 import type {
   Snapshot,
@@ -14,7 +15,7 @@ import type {
   LanPairRequest,
 } from "../generated/bindings";
 
-/** 事件通道 → payload 映射。 */
+/** Event channel to payload. */
 export interface EventMap {
   "connection://state": Snapshot;
   "connection://progress": ConnectionProgress;
@@ -32,9 +33,11 @@ export interface EventMap {
 export type EventName = keyof EventMap;
 export type EventPayload<E extends EventName> = EventMap[E];
 
-// 高频事件：这些通道只关心「最新值」，对中间帧做节流/合并不会影响最终结果
-// （测速结束有权威结果覆盖，传输完成有独立的 transfer 事件兜底）。
-// 连接状态、配对、入站请求、设备列表、文本等关键事件不在此列，必须逐条送达、禁止节流丢弃。
+// The frequent events. These channels care only about the newest value, so throttling or
+// coalescing the frames in between changes nothing in the end: a finished speed test is overwritten
+// by its authoritative result, and a finished transfer has its own transfer event as a backstop.
+// The events that matter - connection state, pairing, an incoming request, the device list, text -
+// are not on this list: every one of them has to be delivered, and throttling may not drop any.
 export const THROTTLED_EVENTS = [
   "probe://speed",
   "probe://speed-up",

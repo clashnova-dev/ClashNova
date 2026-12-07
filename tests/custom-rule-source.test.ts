@@ -70,7 +70,8 @@ test("wildcard-first plain text is not parsed as a YAML alias", async () => {
   ]);
 });
 
-// 使用本机已构建的真实内核校验转换结果；其他平台须先 prepare:sidecars。
+// Validates the conversion against the real core already built on this machine; on another
+// platform run prepare:sidecars first.
 const { existsSync, mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
 const { tmpdir } = await import("node:os");
 const { join } = await import("node:path");

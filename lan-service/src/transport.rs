@@ -1,10 +1,12 @@
-//! LocalSend v2 兼容传输：接收端 HTTP 服务 + 发送端客户端。
+//! The LocalSend v2 compatible transport: the receiver's HTTP service and the sender's client.
 //!
-//! 当前为明文 HTTP（`protocol = http`）。TLS（rustls 自签 + TOFU 指纹）、设备发现、
-//! 进度/审批事件在后续迭代接入（见 docs/desktop/局域网文件传输设计.md 第 4、5、7 节）。
+//! For now this is cleartext HTTP (`protocol = http`). TLS (a rustls self-signed certificate
+//! with a TOFU fingerprint), device discovery and the progress and approval events arrive in
+//! later iterations (sections 4, 5 and 7 of docs/desktop/局域网文件传输设计.md).
 //!
-//! 已实现：prepare-upload 会话协商、分块流式接收、SHA-256 校验、临时文件原子重命名、
-//! 文件名安全校验（防目录穿越）。
+//! Already in place: the prepare-upload session negotiation, chunked streaming receive, the
+//! SHA-256 check, the atomic rename of the temporary file, and the file-name validation that
+//! stops directory traversal.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
@@ -33,13 +35,14 @@ use crate::transfer::{
     Direction, TransferSink, TransferState, TransferTask, TransferUpdate, PART_SUFFIX,
 };
 
-/// 接收端对一次 prepare-upload 的处置（LAN-003/007）。
+/// How the receiver disposes of one prepare-upload (LAN-003/007).
 pub enum AcceptDecision {
     Accept { save_dir: PathBuf },
     Reject,
 }
 
-/// 接收授权策略。`decide` 可异步等待（UI 审批，WAITING_APPROVAL）。
+/// The policy that authorises a receive. `decide` may wait asynchronously, which is what the
+/// UI approval (WAITING_APPROVAL) does.
 #[async_trait]
 pub trait AcceptPolicy: Send + Sync {
     async fn decide(
@@ -49,23 +52,25 @@ pub trait AcceptPolicy: Send + Sync {
         files: &HashMap<String, FileDto>,
     ) -> AcceptDecision;
 
-    /// 配对请求审批（LAN-007 显式配对）。默认不支持；交互式实现会提示用户确认，
-    /// 接受则把对端记为可信（配对即信任）。
+    /// Approval of a pairing request (the explicit pairing of LAN-007). Unsupported by default;
+    /// an interactive implementation asks the user, and on acceptance records the peer as trusted,
+    /// because pairing is trust.
     async fn decide_pair(&self, _sender: &DeviceInfo) -> bool {
         false
     }
 
-    /// 跨端配置同步「拉取」授权：对端请求拉取本机配置时提示用户确认，接受则返回
-    /// 配置 payload（Some），拒绝/超时返回 None。默认不支持（返回 None）。
+    /// Authorises a config-sync pull: when a peer asks to pull this machine's config the user is
+    /// asked, and acceptance returns the config payload as `Some`. A refusal or a timeout returns
+    /// `None`, which is also the default, because this is unsupported unless implemented.
     async fn decide_sync(&self, _sender: &DeviceInfo) -> Option<String> {
         None
     }
 }
 
-/// 显式配对端点（自有扩展，LocalSend 规范外）。
+/// The explicit pairing endpoint. Our own extension, outside the LocalSend spec.
 pub const PAIR_PATH: &str = "/api/clashnova/v1/pair";
 
-/// 无条件接收到固定目录（仅测试与受控场景）。
+/// Accepts everything into one fixed directory. For tests and controlled setups only.
 pub struct AcceptAll {
     pub save_dir: PathBuf,
 }
@@ -83,7 +88,8 @@ impl AcceptPolicy for AcceptAll {
     }
 }
 
-/// 一律拒绝。安全默认：审批流接入前，运行中的服务不写入任何文件。
+/// Refuses everything. This is the safe default: until the approval flow is wired up, a running
+/// service writes no file at all.
 pub struct RejectAll;
 #[async_trait]
 impl AcceptPolicy for RejectAll {
@@ -97,27 +103,30 @@ impl AcceptPolicy for RejectAll {
     }
 }
 
-/// 一次发现到的对端（IP 取自连接来源，端口取自其 DeviceInfo）。
+/// A peer as discovered: the IP comes from where the connection came from, the port from its
+/// own DeviceInfo.
 pub struct Discovered {
     pub info: DeviceInfo,
     pub addr: SocketAddr,
 }
 
-/// 发现回填通道：接收端把看到的对端推给上层注册表。
+/// The discovery channel: the receiver pushes the peers it has seen up to the registry.
 pub type DiscoverySink = tokio::sync::mpsc::UnboundedSender<Discovered>;
 
-/// 任务取消登记表：task_id → 取消令牌，收发两端共享。
+/// The cancellation registry, task_id to cancellation token, shared by both ends.
 pub type CancelRegistry = Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>;
 
-/// 构造一个空的取消登记表。
+/// Builds an empty cancellation registry.
 pub fn cancel_registry() -> CancelRegistry {
     Arc::new(Mutex::new(HashMap::new()))
 }
 
-/// 续传偏移查询端点（自有扩展，LocalSend 规范外；标准 LocalSend 客户端不调用）。
+/// The endpoint that reports the resume offset. Our own extension, outside the LocalSend spec:
+/// a standard LocalSend client never calls it.
 const RESUME_OFFSET_PATH: &str = "/api/clashnova/v1/upload-offset";
 
-/// 上传应答：接收端当前已落盘的字节数（用于断点续传偏移协商）。
+/// The upload reply: how many bytes the receiver has on disk, which is what the resume offset
+/// is negotiated from.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UploadAck {
@@ -127,7 +136,8 @@ struct UploadAck {
 struct PendingFile {
     token: String,
     dto: FileDto,
-    /// 稳定任务 id：同一文件的多次（续传）上传共享，算同一任务。
+    /// A stable task id: every resumed upload of the same file shares it, so they count as one
+    /// task.
     task_id: String,
 }
 
@@ -149,7 +159,7 @@ struct AppState {
     cancels: CancelRegistry,
 }
 
-/// 运行中的接收端。丢弃前请调用 [`shutdown`](Receiver::shutdown)。
+/// A running receiver. Call [`shutdown`](Receiver::shutdown) before dropping it.
 pub struct Receiver {
     addr: SocketAddr,
     handle: axum_server::Handle,
@@ -157,7 +167,7 @@ pub struct Receiver {
 }
 
 impl Receiver {
-    /// 在 `bind` 上启动接收端（明文 HTTP）。端口为 0 时由系统分配。
+    /// Starts the receiver on `bind` over cleartext HTTP. Port 0 lets the system pick one.
     pub async fn start(
         bind: SocketAddr,
         policy: Arc<dyn AcceptPolicy>,
@@ -223,7 +233,8 @@ impl Receiver {
         let join = tokio::spawn(async move {
             let result = match tls {
                 Some(config) => {
-                    // 强制 mTLS：自定义 acceptor 握手后取出已验证的客户端证书指纹注入请求。
+                    // Required mTLS: once the custom acceptor has finished the handshake it puts
+                    // the verified client certificate's fingerprint into the request.
                     axum_server::bind(bind)
                         .handle(srv_handle)
                         .acceptor(crate::tls::PeerCertAcceptor::new(config))
@@ -241,7 +252,7 @@ impl Receiver {
                 log::warn!("LAN 接收端退出: {err}");
             }
         });
-        // 等待实际绑定地址（端口为 0 时由系统分配）。
+        // Wait for the address it actually bound, since port 0 is assigned by the system.
         let addr = tokio::time::timeout(Duration::from_secs(5), handle.listening())
             .await
             .ok()
@@ -254,14 +265,14 @@ impl Receiver {
         self.addr
     }
 
-    /// 停止服务并等待后台任务结束。
+    /// Stops the service and waits for the background task to finish.
     pub async fn shutdown(self) {
         self.handle.graceful_shutdown(Some(Duration::from_secs(1)));
         let _ = self.join.await;
     }
 }
 
-/// 把对端记入发现回填通道（忽略无指纹的匿名对端）。
+/// Notes a peer on the discovery channel, ignoring an anonymous one that carries no fingerprint.
 fn note_peer(state: &AppState, info: &DeviceInfo, ip: IpAddr) {
     if info.fingerprint.is_empty() {
         return;
@@ -275,8 +286,9 @@ fn note_peer(state: &AppState, info: &DeviceInfo, ip: IpAddr) {
     }
 }
 
-/// 从请求扩展取出 mTLS 握手验证过的对端指纹（[`crate::tls::PeerFingerprint`]）。
-/// 未走 mTLS / 对端未出示证书时为 `None`（匿名，不授予任何信任）。
+/// Takes the peer fingerprint the mTLS handshake verified out of the request extensions
+/// ([`crate::tls::PeerFingerprint`]). Without mTLS, or when the peer presented no certificate,
+/// it is `None`: anonymous, and granted no trust whatsoever.
 struct VerifiedPeer(Option<String>);
 
 #[async_trait]
@@ -295,26 +307,29 @@ impl<St: Send + Sync> axum::extract::FromRequestParts<St> for VerifiedPeer {
     }
 }
 
-/// 用 TLS 握手验证过的指纹覆盖对端自报指纹；无已验证指纹（匿名）则置空，
-/// 从而既不被 `is_trusted` 命中、也不会被 `note_peer` 记入发现。
+/// Overwrites the fingerprint a peer reports about itself with the one the TLS handshake
+/// verified. With no verified fingerprint, an anonymous peer, it is cleared instead, so the peer
+/// neither matches `is_trusted` nor gets recorded by `note_peer`.
 fn with_verified_fp(mut info: DeviceInfo, verified: Option<String>) -> DeviceInfo {
     info.fingerprint = verified.unwrap_or_default();
     info
 }
 
-/// GET /info：返回本机设备信息（调试/手动发现用）。
+/// GET /info: returns this machine's device details, for debugging and manual discovery.
 async fn info(State(state): State<AppState>) -> Json<DeviceInfo> {
     Json((*state.local).clone())
 }
 
-/// POST /pair：对端发起配对；提示本机用户确认，接受则互记可信并返回本机信息。
+/// POST /pair: a peer starts a pairing. The user here is asked, and on acceptance the two record
+/// each other as trusted and this machine's details go back.
 async fn pair(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     VerifiedPeer(peer_fp): VerifiedPeer,
     Json(info): Json<DeviceInfo>,
 ) -> Response {
-    // 以 mTLS 验证过的证书指纹为准（匿名=空指纹，下面即拒）。
+    // The mTLS-verified certificate fingerprint is what counts. Anonymous means an empty
+    // fingerprint, which is refused just below.
     let info = with_verified_fp(info, peer_fp);
     if info.fingerprint.is_empty() || info.fingerprint.len() > 256 || info.alias.len() > 256 {
         return StatusCode::BAD_REQUEST.into_response();
@@ -327,8 +342,9 @@ async fn pair(
     }
 }
 
-/// POST /sync：对端请求拉取本机配置。以 mTLS 验证过的指纹为准，提示用户确认；
-/// 接受则返回配置 payload（200），拒绝/超时 403。不写信任表（不用配对）。
+/// POST /sync: a peer asks to pull this machine's config. The mTLS-verified fingerprint is what
+/// counts, and the user is asked: acceptance returns the config payload with 200, a refusal or a
+/// timeout gives 403. Nothing is written to the trust table, so no pairing is needed.
 async fn receive_sync(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -346,7 +362,8 @@ async fn receive_sync(
     }
 }
 
-/// POST /register：对端登记自己的设备信息；记录之并返回本机信息。
+/// POST /register: a peer registers its own device details. They are recorded and this machine's
+/// details go back.
 async fn register(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -365,7 +382,8 @@ async fn receive_text(
 ) -> StatusCode {
     match state.texts {
         Some(inbox) => {
-            // 文本消息的信任同样以已验证指纹为准，不采信请求体自报。
+            // Trust for a text message rests on the verified fingerprint too, never on what the
+            // request body claims.
             request.info = with_verified_fp(request.info, peer_fp);
             inbox.receive(request).await
         }
@@ -383,7 +401,8 @@ async fn prepare_upload(
         info,
         files: req_files,
     } = req;
-    // 发送方身份以 mTLS 验证过的证书指纹为准，不采信请求体自报的 info.fingerprint。
+    // The sender's identity is the mTLS-verified certificate fingerprint, not the
+    // info.fingerprint the request body reports about itself.
     let info = with_verified_fp(info, peer_fp);
     if req_files
         .values()
@@ -399,7 +418,8 @@ async fn prepare_upload(
             let mut files = HashMap::new();
             let mut resp_files = HashMap::new();
             for (file_id, dto) in req_files {
-                // 文件名安全校验（防目录穿越）；非法则拒绝整个会话。
+                // Validate the file name against directory traversal; an illegal one fails the
+                // whole session.
                 if resolve_within(&save_dir, &dto.file_name).is_err() {
                     return StatusCode::BAD_REQUEST.into_response();
                 }
@@ -438,7 +458,8 @@ struct UploadParams {
     session_id: String,
     file_id: String,
     token: String,
-    /// 从该偏移开始追加（断点续传）；缺省为 0（整文件上传，LocalSend 兼容）。
+    /// Append from this offset, which is how a transfer resumes. It defaults to 0, a whole-file
+    /// upload, which is what LocalSend expects.
     #[serde(default)]
     offset: Option<u64>,
 }
@@ -448,7 +469,8 @@ async fn upload(
     Query(params): Query<UploadParams>,
     body: Body,
 ) -> Response {
-    // 校验会话/令牌，取出路径、期望哈希/大小与任务信息；锁只在此块内持有。
+    // Check the session and the token, then take the path, the expected hash and size and the
+    // task details. The lock is held inside this block and nowhere else.
     let (final_path, temp_path, expected_sha, expected_size, task) = {
         let sessions = state.sessions.lock().expect("sessions lock");
         let Some(session) = sessions.get(&params.session_id) else {
@@ -485,7 +507,8 @@ async fn upload(
         )
     };
 
-    // 当前已落盘字节 = 临时文件大小；要求请求偏移与之一致（否则让发送端重查）。
+    // The bytes on disk are the temporary file's size, and the request's offset has to match it;
+    // otherwise the sender is told to ask again.
     let current = tokio::fs::metadata(&temp_path)
         .await
         .map(|m| m.len())
@@ -494,7 +517,7 @@ async fn upload(
         return (StatusCode::CONFLICT, Json(UploadAck { received: current })).into_response();
     }
 
-    // 稳定任务的取消令牌：跨续传调用共享。
+    // The stable task's cancellation token, shared across the calls that resume it.
     let token = state
         .cancels
         .lock()
@@ -502,7 +525,7 @@ async fn upload(
         .entry(task.id.clone())
         .or_insert_with(tokio_util::sync::CancellationToken::new)
         .clone();
-    // 首个分块时广播任务开始。
+    // Announce that the task started, on the first chunk.
     if current == 0 {
         if let Some(sink) = &state.transfers {
             let _ = sink.send(TransferUpdate::Started(task.clone()));
@@ -523,7 +546,7 @@ async fn upload(
 
     match result {
         Ok(total) if total >= expected_size => {
-            // 收满：校验整文件 SHA-256，原子重命名。
+            // Everything arrived: check the whole file's SHA-256, then rename atomically.
             let finalize = finalize_file(&temp_path, &final_path, expected_sha.as_deref()).await;
             finish_session_file(&state, &params.session_id, &params.file_id);
             state.cancels.lock().expect("cancels lock").remove(&task.id);
@@ -549,7 +572,8 @@ async fn upload(
             (status, Json(UploadAck { received: total })).into_response()
         }
         Ok(total) => {
-            // 部分完成（发送端提前结束）：保留临时文件与会话，等待续传。
+            // Partly done because the sender stopped early: keep the temporary file and the
+            // session, and wait for the resume.
             (StatusCode::OK, Json(UploadAck { received: total })).into_response()
         }
         Err(LanError::Canceled) => {
@@ -564,13 +588,15 @@ async fn upload(
             StatusCode::CONFLICT.into_response()
         }
         Err(_) => {
-            // 网络中断：保留临时文件与会话（可续传），不删不报结束，令发送端重试。
+            // The network dropped: keep the temporary file and the session so it can resume.
+            // Nothing is deleted and no end is reported, which leaves the sender free to retry.
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
 }
 
-/// 从会话移除已完结（完成/取消/失败）的文件；会话空则删除。
+/// Removes a finished file - completed, cancelled or failed - from the session, and deletes the
+/// session once it is empty.
 fn finish_session_file(state: &AppState, session_id: &str, file_id: &str) {
     let mut sessions = state.sessions.lock().expect("sessions lock");
     if let Some(session) = sessions.get_mut(session_id) {
@@ -581,7 +607,8 @@ fn finish_session_file(state: &AppState, session_id: &str, file_id: &str) {
     }
 }
 
-/// `POST /upload-offset`：返回该文件当前已落盘字节数，供发送端协商续传偏移。
+/// `POST /upload-offset`: returns how many bytes of that file are on disk, which is what the
+/// sender negotiates its resume offset from.
 async fn upload_offset(
     State(state): State<AppState>,
     Query(params): Query<UploadParams>,
@@ -611,7 +638,7 @@ async fn upload_offset(
     Json(UploadAck { received }).into_response()
 }
 
-/// 节流进度上报（≥200ms 或完成时发一次）。
+/// Throttles the progress reports to one per 200ms, plus one on completion.
 struct ProgressReporter {
     sink: Option<TransferSink>,
     task_id: String,
@@ -645,8 +672,9 @@ impl ProgressReporter {
     }
 }
 
-/// 从 `start_offset` 起把 body 分块追加到临时文件，返回新的总字节数。
-/// 不做哈希与重命名（留给 [`finalize_file`]），以支持断点续传的多次追加。
+/// Appends the body to the temporary file in chunks from `start_offset` and returns the new
+/// total. It neither hashes nor renames - [`finalize_file`] does that - so a resumed transfer can
+/// append more than once.
 async fn receive_append(
     body: Body,
     temp_path: &Path,
@@ -682,7 +710,8 @@ async fn receive_append(
     Ok(total)
 }
 
-/// 收满后校验整文件 SHA-256（流式重读），通过则原子重命名至目标文件。
+/// Once everything has arrived, re-reads the file as a stream to check its SHA-256 and, if it
+/// matches, renames it onto the target atomically.
 async fn finalize_file(temp_path: &Path, final_path: &Path, expected: Option<&str>) -> Result<()> {
     if let Some(expected) = expected {
         let actual = crate::checksum::sha256_file(temp_path).await?;
@@ -712,8 +741,8 @@ async fn cancel(State(state): State<AppState>, Query(params): Query<CancelParams
     StatusCode::OK
 }
 
-/// 向 `base_url`（如 `https://host:port`）发送单个文件（prepare-upload → upload）。
-/// https 时按 `expected_fingerprint` pin 对端证书。
+/// Sends one file to `base_url` (`https://host:port`, say), prepare-upload then upload.
+/// Over https the peer's certificate is pinned by `expected_fingerprint`.
 pub async fn send_file(
     base_url: &str,
     sender: &DeviceInfo,
@@ -813,7 +842,8 @@ pub async fn send_file_with_progress(
         }))
     });
 
-    // 断点续传：每轮先查接收端已收字节，从该偏移续发；最多重试数次。
+    // Resuming: each round asks the receiver how many bytes it has and sends on from there,
+    // for a handful of retries at most.
     const MAX_ATTEMPTS: u32 = 6;
     let mut attempt: u32 = 0;
     loop {
@@ -857,7 +887,7 @@ pub async fn send_file_with_progress(
     Ok(())
 }
 
-/// 查询接收端当前已收到的字节数（续传偏移）。
+/// Asks the receiver how many bytes it has, which is the resume offset.
 async fn upload_offset_query(
     client: &reqwest::Client,
     base_url: &str,
@@ -878,7 +908,7 @@ async fn upload_offset_query(
     Ok(ack.received)
 }
 
-/// 从 `offset` 起上传文件剩余部分，返回接收端应答的已收字节数。
+/// Uploads the rest of the file from `offset` and returns the byte count the receiver reports.
 async fn upload_range(
     client: &reqwest::Client,
     base_url: &str,
@@ -954,7 +984,7 @@ mod tests {
 
         let got = tokio::fs::read(save_dir.join("source.bin")).await.unwrap();
         assert_eq!(got, payload);
-        // 临时文件已被重命名清理。
+        // The temporary file is gone, cleaned up by the rename.
         assert!(!save_dir.join(format!("source.bin{PART_SUFFIX}")).exists());
 
         receiver.shutdown().await;
@@ -1153,7 +1183,8 @@ mod tests {
         let sid = prepared.session_id;
         let half = payload.len() / 2;
 
-        // 第一段（模拟中断）：收到一半，保留 part，尚未落盘。
+        // First leg, standing in for an interruption: half arrives, the .part stays, and nothing
+        // has reached the target yet.
         let ack1: UploadAck = client
             .post(format!(
                 "{base}{API_PREFIX}/upload?sessionId={sid}&fileId={file_id}&token={token}&offset=0"
@@ -1168,7 +1199,7 @@ mod tests {
         assert_eq!(ack1.received, half as u64);
         assert!(!save_dir.join("resumed.bin").exists());
 
-        // 偏移查询应返回已收字节。
+        // The offset query has to report the bytes received so far.
         let probe: UploadAck = client
             .post(format!(
                 "{base}{RESUME_OFFSET_PATH}?sessionId={sid}&fileId={file_id}&token={token}"
@@ -1181,7 +1212,7 @@ mod tests {
             .unwrap();
         assert_eq!(probe.received, half as u64);
 
-        // 第二段：从偏移续发剩余，凑满后校验落盘。
+        // Second leg: the rest is sent on from that offset, then checked and written out.
         let ack2: UploadAck = client
             .post(format!(
                 "{base}{API_PREFIX}/upload?sessionId={sid}&fileId={file_id}&token={token}&offset={half}"

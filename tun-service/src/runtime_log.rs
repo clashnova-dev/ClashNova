@@ -130,9 +130,10 @@ fn cleanup(dir: &Path, today: NaiveDate) -> io::Result<()> {
     }
     Ok(())
 }
-pub fn capture(reader: impl Read + Send + 'static, log: SharedLog) {
+pub fn capture(reader: impl Read + Send + 'static, log: SharedLog) -> std::thread::JoinHandle<()> {
     std::thread::spawn(move || {
         let mut reader = BufReader::new(reader);
+        let mut limiter = crate::log_rate::CoreLogLimiter::new(std::time::Instant::now());
         loop {
             let mut bytes = Vec::new();
             match reader
@@ -142,19 +143,57 @@ pub fn capture(reader: impl Read + Send + 'static, log: SharedLog) {
             {
                 Ok(0) | Err(_) => break,
                 Ok(_) => {
+                    let line = String::from_utf8_lossy(&bytes);
+                    let (accept, summary) = limiter.accept(std::time::Instant::now(), &line);
+                    if !accept && summary.is_none() {
+                        continue;
+                    }
                     if let Ok(mut log) = log.lock() {
-                        if let Err(error) = log.append(&String::from_utf8_lossy(&bytes)) {
+                        if let Some(summary) = summary {
+                            let _ = log.append(&summary);
+                        }
+                        if let Err(error) = if accept { log.append(&line) } else { Ok(()) } {
                             eprintln!("Log write failed: {error}");
                         }
                     }
                 }
             }
         }
-    });
+        if let Some(summary) = limiter.finish() {
+            if let Ok(mut log) = log.lock() {
+                let _ = log.append(&summary);
+            }
+        }
+    })
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn captured_burst_bounds_disk_writes_and_records_suppression() {
+        let dir =
+            std::env::temp_dir().join(format!("airport-log-burst-{}", crate::random_id().unwrap()));
+        let log = RuntimeLog::open(dir.clone()).unwrap();
+        let mut input = "INFO incoming connection\n".repeat(100_000);
+        input.push_str("ERROR final failure\n");
+        capture(std::io::Cursor::new(input.into_bytes()), log.clone())
+            .join()
+            .unwrap();
+        let recent = log.lock().unwrap().recent();
+        assert!(recent.len() <= LIMIT);
+        assert!(recent
+            .iter()
+            .any(|line| line.contains("ERROR final failure")));
+        assert!(recent.iter().any(|line| line.contains("[log-rate-limit]")));
+        let path = fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+        let saved = fs::read_to_string(path).unwrap();
+        assert!(
+            saved.lines().count() < 5_000,
+            "burst was written without rate limiting"
+        );
+        drop(log);
+        fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn large_unicode_tail_and_idle_cleanup_are_bounded() {
         let dir =

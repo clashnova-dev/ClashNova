@@ -161,7 +161,8 @@ it("runs service checks independently and publishes each completed group", async
   await task;
   expect(quality.current.value?.services.map(s => s.serviceId)).toEqual(["chatgpt", "netflix"]);
   expect(quality.history.value.a).toHaveLength(1);
-  // 单项重测失败只清除该服务，连接结果与其他服务仍保留。
+  // A failed retest of one service clears that service alone: the connection result and the other
+  // services stay.
   mocks.api.unlock.mockRejectedValueOnce(new Error("service timeout"));
   await quality.runServices("a", ["netflix"]);
   expect(quality.current.value?.services.map(s => s.serviceId)).toEqual(["chatgpt"]);

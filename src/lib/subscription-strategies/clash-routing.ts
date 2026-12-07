@@ -18,7 +18,8 @@ function validateGroups(groups: Config[]): void {
   for (const tag of edges.keys()) visit(tag);
 }
 
-// 转换器只负责节点协议；Clash 的策略组和规则由这里转换，禁止悄悄退化成仅节点订阅。
+// The converter handles the node protocols and nothing else; Clash's proxy groups and rules are
+// converted here. Quietly degrading into a nodes-only subscription is not allowed.
 export function preserveClashRouting(
   source: Config,
   converted: Config,
@@ -30,14 +31,16 @@ export function preserveClashRouting(
     throw unsupported("proxies / proxy-groups must be arrays");
   const outbounds: Config[] = converted.outbounds;
   const targets = new Set(outbounds.map(item => item.tag));
-  // sing-box 已移除 SSR，节点转换器会排除它。仅移除已知不支持的候选项，
-  // 名称拼错、规则直接引用不可用节点及空策略组仍报错，不能偷偷改走直连。
+  // sing-box dropped SSR, so the node converter leaves it out. Only the candidates known to be
+  // unsupported are removed: a misspelt name, a rule referring straight to an unusable node and an
+  // empty proxy group all still error, rather than quietly rerouting traffic direct.
   const excluded = new Set<string>(
     (source.proxies ?? [])
       .filter((node: Config) => node.type === "ssr" && typeof node.name === "string" && !targets.has(node.name))
       .map((node: Config) => node.name)
   );
-  // 只允许已知的 SSR 排除项；协议未知、参数损坏导致的转换器漏项不能静默丢失。
+  // Only the known SSR exclusions are allowed: a node the converter dropped for an unknown
+  // protocol or broken parameters must not go missing in silence.
   for (const node of source.proxies ?? []) {
     if (!node || typeof node.name !== "string" || (!targets.has(node.name) && !excluded.has(node.name)))
       throw unsupported(`unconverted proxy: ${node?.name ?? "unnamed"}`);
@@ -49,7 +52,8 @@ export function preserveClashRouting(
     if (!group || typeof group.name !== "string" || !group.name || targets.has(group.name))
       throw unsupported(`group: ${group?.name}`);
     targets.add(group.name);
-    // 客户端保留 direct/select；只重命名冲突的订阅策略，所有引用统一映射。
+    // The client keeps direct and select; only a clashing subscription policy is renamed, and
+    // every reference is remapped with it.
     let tag = group.name;
     if (["direct", "select"].includes(tag)) {
       tag = `clashnova-group-${group.name}`;
@@ -58,9 +62,11 @@ export function preserveClashRouting(
     occupied.add(tag);
     names.set(group.name, tag);
   }
-  // Clash 内建策略 REJECT 常被官方订阅放进策略组（广告拦截组等）。规则位置的 REJECT 走
-  // sing-box 的 reject 动作（见 clash-rules.ts），而组成员必须是出站标签，因此按需补一个
-  // block 出站给它引用，不能整单拒绝导入（issue #5）。
+  // Clash's built-in REJECT policy often appears inside a proxy group in an official
+  // subscription, an ad-blocking group say. In a rule position REJECT becomes sing-box's reject
+  // action (see clash-rules.ts), but a group member has to be an outbound tag - so a block
+  // outbound is added on demand for it to refer to, rather than refusing the whole import
+  // (issue #5).
   let rejectTag: string | undefined;
   const rejectDestination = (): string => {
     if (!rejectTag) {
@@ -119,7 +125,8 @@ export function preserveClashRouting(
         options.interval = `${group.interval}s`;
       }
       if (group.type === "url-test" && group.tolerance != null) {
-        // 使用兼容组保留零容差，避免 sing-box 原生 urltest 将 0 改为 50ms。
+        // The compatibility group keeps a tolerance of zero: sing-box's native urltest would
+        // turn 0 into 50ms.
         if (!Number.isInteger(group.tolerance) || group.tolerance < 0 || group.tolerance > 65535)
           throw unsupported(`${group.name}: tolerance`);
         options.tolerance = group.tolerance;
@@ -179,7 +186,8 @@ export function preserveClashRouting(
   validateGroups(generated);
   outbounds.push(...generated);
   const rules = clashRules(expandClashSubRules(source.rules ?? [], source["sub-rules"]), destination);
-  // Clash provider 格式不能作为 sing-box 规则集直接传给内核；遇到无法转换的引用应报错而非删除。
+  // A Clash provider's format cannot be handed to the core as a sing-box rule set, so a
+  // reference that cannot be converted errors rather than being deleted.
   if (rules.length) converted.route = { rules };
   skippedNodes.push(...excluded);
   return converted;

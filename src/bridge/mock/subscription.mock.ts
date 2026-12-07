@@ -1,4 +1,5 @@
-// 订阅领域 Mock：下载走浏览器 fetch；格式转换需要桌面核心，明确返回 Unsupported（不静默伪造）。
+// The subscription domain Mock: a download goes through the browser's fetch, while converting a
+// format needs the desktop core and returns Unsupported outright rather than faking it.
 
 import { unsupported } from "../contracts/errors";
 import { type MockHandlers } from "./state";

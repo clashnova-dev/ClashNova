@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMMAND_NAMES } from "../src/bridge/contracts/commands.ts";
 
-// 契约一致性：前端命令契约（COMMAND_NAMES）中的每个命令，都必须在 src-tauri/build.rs
-// 的命令注册列表里真实存在。防止前端写错命令名或后端下线命令导致的运行时「command not found」。
+// Contract consistency: every command in the frontend's contract (COMMAND_NAMES) really has to
+// be in the registration list in src-tauri/build.rs. This is what catches a misspelt command name
+// on the frontend, or a command the backend retired, before it becomes a runtime "command not
+// found".
 const buildRs = readFileSync(fileURLToPath(new URL("../src-tauri/build.rs", import.meta.url)), "utf8");
 const registered = new Set(Array.from(buildRs.matchAll(/"([a-z0-9_]+)"/g), m => m[1]));
 

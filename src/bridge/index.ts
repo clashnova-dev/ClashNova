@@ -1,11 +1,14 @@
-// Bridge 入口：只负责「初始化 + 依赖注入 + 模块组装」，不含任何业务状态或业务逻辑。
+// The bridge's entry point. It does initialisation, dependency injection and assembly, and holds
+// no business state or business logic.
 //
-// 分层结构：
-//   transport/  传输层（Tauri / Mock，二者完全隔离，由 transport.factory 按平台选择）
-//   api/        领域 API（基于 Transport，按 connection/network/subscription/probe/lan/profile/log 拆分）
-//   contracts/  命令、事件、错误契约
-//   generated/  IPC DTO 单一事实来源
-//   mock/       各领域浏览器 Mock 实现
+// The layers:
+//   transport/  the transport layer (Tauri or Mock, fully isolated from each other, chosen per
+//               platform by transport.factory)
+//   api/        the domain APIs, built on Transport and split by connection, network,
+//               subscription, probe, lan, profile and log
+//   contracts/  the command, event and error contracts
+//   generated/  the single source of truth for the IPC DTOs
+//   mock/       the browser Mock implementation of each domain
 
 import { createTransport } from "./transport/transport.factory";
 import { createConnectionApi, type ConnectionApi } from "./api/connection.api";
@@ -17,10 +20,11 @@ import { createLanApi, type LanApi } from "./api/lan.api";
 import { createLogApi, type LogApi } from "./api/log.api";
 import type { MockDeps } from "./mock/state";
 
-/** 宿主（connection store）注入给 bridge 的依赖，仅浏览器 Mock 需要。 */
+/** What the host (the connection store) injects into the bridge. Only the browser Mock needs it. */
 export type BridgeDeps = MockDeps;
 
-/** 分层后的 Bridge 门面：按业务领域组织，各领域接口独立、强类型、可单独测试。 */
+/** The layered bridge facade, organised by domain: each domain's interface stands on its own,
+ * strongly typed and testable by itself. */
 export interface Bridge {
   connection: ConnectionApi;
   profile: ProfileApi;
@@ -35,7 +39,8 @@ export function createBridge(deps: BridgeDeps): { bridge(): Promise<Bridge> } {
   let instance: Bridge | null = null;
   let pending: Promise<Bridge> | null = null;
 
-  // 组装：选择传输实现，再把同一个 transport 注入所有领域 API。
+  // Assembly: pick the transport implementation, then inject that one transport into every
+  // domain API.
   async function build(): Promise<Bridge> {
     const transport = await createTransport(deps);
     return {
@@ -49,8 +54,9 @@ export function createBridge(deps: BridgeDeps): { bridge(): Promise<Bridge> } {
     };
   }
 
-  // 并发安全的延迟初始化：首个调用触发构建，并发调用复用同一个 pending；
-  // 成功后缓存为单例，失败则清空 pending 以便后续重试，杜绝重复构建。
+  // Lazy initialisation that is safe under concurrency: the first call builds, and concurrent
+  // calls share the same pending promise. On success it is cached as a singleton; on failure the
+  // pending promise is cleared so a later call can retry. Nothing is ever built twice.
   async function bridge(): Promise<Bridge> {
     if (instance) return instance;
     if (!pending) {

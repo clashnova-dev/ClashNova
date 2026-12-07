@@ -101,7 +101,8 @@ rules:
   const drop = result.outbounds.find((item: any) => item.tag === "Drop");
   assert.deepEqual(drop.outbounds, ["clashnova-reject", "N1"]);
   assert.equal(drop.default, "clashnova-reject");
-  // 规则位置的 REJECT 仍走 reject 动作,不经过 block 出站(见 clash-rules.ts)。
+  // In a rule position REJECT still becomes the reject action and does not go through the block
+  // outbound (see clash-rules.ts).
   assert.deepEqual(result.route.rules.at(-1), { outbound: "AdBlock" });
 });
 

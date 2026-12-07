@@ -35,7 +35,8 @@
   import { notifications } from "../lib/notifications";
   import type { LanDiscoveredDevice } from "../lib/lan-transfer";
 
-  // 拉取方弹窗：列出局域网设备，点「同步」从该设备拉取其配置并合并应用到本机。
+  // The puller's dialog: it lists the LAN devices, and Sync pulls that device's config and merges
+  // it into this machine's.
   const { t, tx, bridge } = useApp();
   const subs = useSubscriptionsStore();
   const dialog = ref<HTMLDialogElement | null>(null);
@@ -48,10 +49,11 @@
     try {
       await b.lan.start();
     } catch {
-      /* 已在运行 */
+      /* already running */
     }
-    // 先订阅设备变化，再触发刷新：lanRefreshDevices 只触发后端重新广播，
-    // 设备列表经 onLanDevices 事件回来（其本身返回 void）。
+    // Subscribe to device changes before triggering the refresh: lanRefreshDevices only has the
+    // backend announce again, and the device list comes back through the onLanDevices event, since
+    // the call itself returns void.
     stop?.();
     stop = await b.lan.onDevices(list => {
       devices.value = list;

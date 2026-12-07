@@ -1,4 +1,5 @@
-//! 统一错误类型。对外接口一律返回 [`Result`]，不使用 `unwrap()`（见设计文档第 14 节）。
+//! The one error type. Every outward-facing interface returns [`Result`] and never calls
+//! `unwrap()` (see section 14 of the design doc).
 
 use thiserror::Error;
 
@@ -10,7 +11,7 @@ pub enum LanError {
     InvalidText,
     #[error("Peer does not support text messages")]
     TextUnsupported,
-    /// 骨架阶段占位：对应功能尚未实现。
+    /// A scaffolding-stage placeholder: the feature behind it is not implemented yet.
     #[error("功能尚未实现: {0}")]
     Unimplemented(&'static str),
 
@@ -26,11 +27,12 @@ pub enum LanError {
     #[error("HTTP 请求错误: {0}")]
     Http(#[from] reqwest::Error),
 
-    /// 非法文件名或路径（可能的目录穿越/符号链接攻击）。
+    /// An illegal file name or path, which may be an attempt at directory traversal or a
+    /// symlink attack.
     #[error("非法路径: {0}")]
     InvalidPath(String),
 
-    /// 设备未配对或证书指纹与记录不符。
+    /// The device is not paired, or its certificate fingerprint does not match the record.
     #[error("设备未信任或指纹不匹配: {0}")]
     Untrusted(String),
 

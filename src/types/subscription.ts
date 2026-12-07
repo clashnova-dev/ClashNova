@@ -6,11 +6,12 @@ export type ExternalProfile = {
   name: string;
   url: string;
   raw: string;
-  /** 下载或文件导入的原始文本，未经节点/规则转换。 */
+  /** The text as downloaded or imported from a file, before any node or rule conversion. */
   sourceRaw?: string;
-  /** 编辑生成配置后暂停集合自动更新，手动刷新或编辑源文件时恢复。 */
+  /** Editing the generated config pauses the automatic set updates; a manual refresh or an edit
+   * of the source file resumes them. */
   providerAutoUpdate?: boolean;
-  /** 定时重新下载本订阅的周期（小时）；0 或缺省表示关闭。 */
+  /** How often this subscription is downloaded again, in hours. 0 or absent means never. */
   autoUpdateHours?: number;
   updatedAt: string;
   usage?: SubscriptionUsage;

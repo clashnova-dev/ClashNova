@@ -70,7 +70,7 @@ pub struct TunSettings {
     /// disconnects. Off unless asked for: it changes what a dropped connection means.
     #[serde(default)]
     pub kill_switch: bool,
-    /// DNS 覆写 (reference: clash-verge-rev). `fakeip` hands foreign names a fake IP and lets
+    /// DNS override (reference: clash-verge-rev). `fakeip` hands foreign names a fake IP and lets
     /// the exit resolve them; `remote` resolves foreign names for real through the node's DoH.
     #[serde(default = "default_dns_mode")]
     pub dns_mode: String,

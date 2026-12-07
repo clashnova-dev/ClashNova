@@ -1,11 +1,13 @@
-//! 在线模式切换：旧连接完成准备后才停止，防火墙覆盖整个交接和回滚阶段。
+//! Switching mode while online: the old connection is stopped only once the new one is ready,
+//! and the firewall covers the whole handover and the rollback with it.
 use crate::*;
 
 pub(super) fn finish(core: &mut Core) -> Result<(), String> {
     if !core.switch_guard {
         return Ok(());
     }
-    // 系统代理直到 TUN 确认可用后才恢复；新系统代理已由 spawn_core 设置好。
+    // The system proxy is restored only once the TUN is confirmed usable; spawn_core has already
+    // set the new one up.
     if core.mode == "tun" {
         restore_active_proxy(core)?;
     }
@@ -30,12 +32,14 @@ pub(super) fn switch(
         .clone()
         .ok_or("native.importSubscriptionFirst")?;
     let original = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    // 节点热切换只更新运行中的选择器，前端传入当前配置，避免模式切换回到旧节点。
+    // Switching node hot only updates the running selector. The frontend passes the current
+    // config in, so a mode switch does not land back on the old node.
     let profile = config.unwrap_or(&original);
     let mut candidate: serde_json::Value =
         serde_json::from_str(&core.network.apply_to_config(profile)?).map_err(|e| e.to_string())?;
     tun::configure(&mut candidate, target == "tun", &core.network.tun)?;
-    // 提前检查特权服务白名单；配置错误不能破坏仍可用的旧连接。
+    // Check the privileged service's allowlist up front: a config error must not break an old
+    // connection that still works.
     tray_speed::Endpoint::new()?.configure(&mut candidate);
     airport_tun_service::safe_config(candidate)?;
     if let Some(gate) = &core.startup_gate {
@@ -47,7 +51,8 @@ pub(super) fn switch(
             .ok_or("native.tunServiceNotInitialized")?,
     )?;
     core.switch_guard = true;
-    // 服务进程拥有防火墙可识别的身份，系统代理模式也能在保护期间完成连通性验证。
+    // The service process has an identity the firewall recognises, which is what lets system
+    // proxy mode finish its connectivity check while the protection is up.
     core.service_core = true;
     core.auto_reconnect = false;
     core.recovery.reset();
@@ -67,14 +72,16 @@ pub(super) fn switch(
     })();
     if let Err(error) = result {
         if core.phase == Phase::Connected {
-            // 新代理已可用，仅提交应答失败时状态可能不确定：保留它，不能再拆掉已生效的通路。
+            // The new proxy is usable and only the commit's reply failed, which leaves the state
+            // uncertain: keep it, and do not tear down a path that is already in effect.
             core.auto_reconnect = true;
             core.record_recovery_intent(true);
             core.message = error.clone();
             guard_notice(core);
             return Err(core.message.clone());
         }
-        // 回滚也处于同一保护区，绝不能调用会释放防火墙的 stop_core。
+        // The rollback is inside the same protected region, so stop_core - which would release
+        // the firewall - must never be called here.
         let rollback = (|| {
             stop_child(core)?;
             restore_active_proxy(core)?;
@@ -87,14 +94,16 @@ pub(super) fn switch(
         core.mode = previous;
         if let Err(rollback_error) = rollback {
             if core.phase == Phase::Connected {
-                // 回滚已就绪但解除保护的应答不确定时，同样不能拆除已验证的连接。
+                // When the rollback is ready but the reply that lifted the protection is
+                // uncertain, a verified connection must not be torn down either.
                 core.auto_reconnect = true;
                 core.record_recovery_intent(true);
                 core.message = rollback_error;
                 guard_notice(core);
                 return Err(core.message.clone());
             }
-            // 两种模式都启动失败时保持阻断，等待重试或用户明确断开。
+            // With both modes failing to start, stay blocked and wait for a retry or for the user
+            // to disconnect explicitly.
             let _ = stop_child(core);
             core.traffic_endpoint = None;
             core.phase = Phase::Failed;
@@ -116,8 +125,10 @@ pub(super) fn switch(
 #[cfg(test)]
 mod tests {
     use super::*;
-    // 同模式在线重载（规则/全局、代理链、规则集开关）走同一条事务：预检失败时旧连接
-    // 和旧配置原样保留，不能像旧实现那样先断开、把用户暴露在直连上。
+    // A live reload within the same mode - rule/global, the proxy chain, the rule-set switches -
+    // goes through the same transaction: a failed pre-check leaves the old connection and the old
+    // config untouched, instead of disconnecting first and exposing the user to a direct
+    // connection the way the old implementation did.
     #[test]
     fn same_mode_reload_preflight_failure_keeps_the_connection() {
         let dir = tempfile::tempdir().unwrap();

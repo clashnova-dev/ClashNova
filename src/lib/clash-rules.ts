@@ -1,7 +1,8 @@
 import { encode, msg } from "../i18n/index.ts";
 
 type Rule = Record<string, unknown>;
-// 仅此标记启用 Clash 的解析失败继续匹配语义，原生 resolve 行为保持不变。
+// This marker alone turns on Clash's keep-matching-after-a-failed-lookup semantics; the native
+// resolve behaviour is untouched.
 export const CLASH_RESOLVE_INBOUND = "clashnova-clash-resolve";
 export const clashResolveRule = () => ({ action: "resolve", inbound: [CLASH_RESOLVE_INBOUND] });
 export const unsupportedClash = (detail: string) =>
@@ -44,11 +45,13 @@ function portMatch(field: string, value: string): Rule {
     if (start === end) ports.push(start);
     else ranges.push(`${start}:${end}`);
   }
-  // 同一类端口字段在 sing-box 中是 OR；不能拆成多个规则改变其他条件的作用域。
+  // In sing-box the port fields of one kind are OR'd together, so splitting them across several
+  // rules would change the scope of the other conditions.
   return { ...(ports.length ? { [field]: ports } : {}), ...(ranges.length ? { [`${field}_range`]: ranges } : {}) };
 }
 
-// 组合规则的逗号属于子表达式，不能使用普通 split 拆散；保留正则中的转义和字符类。
+// A comma inside a composite rule belongs to a sub-expression, so a plain split would break it.
+// Escapes and character classes inside a regex are preserved.
 function logicalCondition(expression: string, depth = 0, noResolve = false): { condition: Rule; resolve: boolean } {
   if (depth > 32 || expression.length > 65536) throw unsupportedClash("logical rule too complex");
   const match = /^(AND|OR|NOT),\s*\((.*)\)$/s.exec(expression.trim());
@@ -137,8 +140,9 @@ export function clashRules(texts: unknown, destination: (name: string) => string
       const policy = expression.slice(separator + 1).trim();
       if (!policy) throw unsupportedClash(text);
       const { condition, resolve } = logicalCondition(expression.slice(0, separator), 0, noResolve);
-      // Clash 组合规则按短路顺序触发 DNS。提前解析会改变同组 no-resolve 的结果，
-      // sing-box 无法等价表达这种有副作用的条件，必须拒绝而不是悄悄改变分流。
+      // A Clash composite rule triggers DNS in short-circuit order. Resolving early would change
+      // what no-resolve means for the rest of the group, and sing-box cannot express a condition
+      // with that side effect - so this is refused rather than quietly rerouting traffic.
       if (resolve) throw unsupportedClash("logical destination-IP rules require explicit no-resolve");
       const action = clashRules([`MATCH,${policy}`], destination)[0];
       rules.push({ ...condition, ...action });
@@ -156,7 +160,7 @@ export function clashRules(texts: unknown, destination: (name: string) => string
     }
     const policy = parts.pop();
     let field = fields[kind];
-    // 正则中的逗号（例如 {1,3}）属于表达式，不能当作策略分隔符。
+    // A comma inside a regex, {1,3} say, is part of the expression and not a policy separator.
     const value = parts.join(",");
     if (!policy || (isFinal ? parts.length !== 0 : !field || !value || (!kind.endsWith("REGEX") && parts.length !== 1)))
       throw unsupportedClash(text);
@@ -192,7 +196,8 @@ export function clashRules(texts: unknown, destination: (name: string) => string
       condition = {
         [field]: [["DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD"].includes(kind) ? value.toLowerCase() : value],
       };
-    // IP 匹配本身不触发 DNS；仅在原订阅首次需要解析时插入解析动作。
+    // An IP match triggers no DNS by itself; a resolve action is inserted only where the original
+    // subscription first needed one.
     if (destinationIp && !options.has("src") && !options.has("no-resolve") && !resolved) {
       rules.push(clashResolveRule());
       resolved = true;

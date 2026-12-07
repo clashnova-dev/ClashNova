@@ -116,7 +116,7 @@ test("折叠旧 fakeip 配置，rcode 服务器迁移后不再保留旧服务器
   assert.deepEqual(dns.servers, [
     { type: "udp", tag: "dns-local", server: "223.5.5.5" },
     { type: "fakeip", tag: "fakeip", inet4_range: "198.18.0.0/15", inet6_range: "2001:2::/48" },
-    // rcode 的响应语义由规则迁移，此处只检查服务器列表。
+    // What an rcode answers is migrated by the rules, so this only checks the server list.
   ]);
 });
 
@@ -171,7 +171,8 @@ test("移除 1.13 已删除的 dns 出站:规则迁移为 hijack-dns,组引用�
   assert.deepEqual(route.rules[0], { protocol: "dns", action: "hijack-dns" });
   assert.deepEqual(route.rules[1], { port: [53], action: "hijack-dns" });
   assert.deepEqual(route.rules[2], { domain_suffix: ["a.com"], outbound: "N1" });
-  // 带 legacy outbound 项的 DNS 规则没有等价迁移,被丢弃;其余保留。
+  // A DNS rule carrying a legacy outbound entry has no equivalent to migrate to and is dropped;
+  // the rest are kept.
   const dns = config.dns as { rules: any[] };
   assert.deepEqual(dns.rules, [{ domain_suffix: ["b.com"], server: "d" }]);
 });

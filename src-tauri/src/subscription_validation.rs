@@ -1,4 +1,5 @@
-//! 在保存订阅之前使用同一打包内核校验，不监听端口、不触碰当前代理会话。
+//! Validates with the same bundled core before a subscription is saved, listening on no port and
+//! touching no part of the current proxy session.
 use std::{io::Write, path::Path, process::Command, time::Duration};
 
 pub fn validate(binary: &Path, raw: &str) -> Result<(), String> {
@@ -7,7 +8,8 @@ pub fn validate(binary: &Path, raw: &str) -> Result<(), String> {
     }
     let mut config: serde_json::Value = serde_json::from_str(raw).map_err(|_| "native.configInvalid")?;
     let object = config.as_object_mut().ok_or("native.configNotObject")?;
-    // 与运行配置一致：订阅不能决定客户端监听器、日志文件及控制 API。
+    // The same rule as for the running config: a subscription does not get to decide the client's
+    // listeners, its log file or its control API.
     object.remove("experimental");
     object.remove("services");
     object.insert("inbounds".into(), serde_json::json!([]));

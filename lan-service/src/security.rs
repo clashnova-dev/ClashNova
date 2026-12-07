@@ -1,15 +1,17 @@
-//! 身份、配对与输入校验（LAN-007）。
+//! Identity, pairing and input validation (LAN-007).
 //!
-//! 骨架阶段实现两类纯逻辑的安全边界：证书指纹计算、文件名/路径校验。
-//! TLS 证书生成、TOFU 配对持久化在实现阶段补齐（见设计文档第 5 节）。
+//! The scaffolding stage covers the two security boundaries that are pure logic: computing a
+//! certificate fingerprint, and validating file names and paths. Certificate generation and
+//! persisting TOFU pairings land later (see section 5 of the design doc).
 
 use crate::error::{LanError, Result};
 use sha2::{Digest, Sha256};
 use std::path::{Component, Path, PathBuf};
 
-/// 计算证书指纹：对 DER 字节做 SHA-256，输出小写 hex。
+/// A certificate's fingerprint: SHA-256 over the DER bytes, as lowercase hex.
 ///
-/// HTTPS 模式下 LocalSend 的 `fingerprint` 即证书的 SHA-256，用于 TOFU 记忆与 pin。
+/// In HTTPS mode LocalSend's `fingerprint` is exactly that SHA-256, which is what TOFU
+/// remembers and pins against.
 pub fn fingerprint_of(cert_der: &[u8]) -> String {
     hex_lower(&Sha256::digest(cert_der))
 }
@@ -22,14 +24,15 @@ fn hex_lower(bytes: &[u8]) -> String {
     s
 }
 
-/// Windows 保留设备名（忽略扩展名、大小写）。
+/// Device names Windows reserves, matched ignoring the extension and the case.
 const RESERVED_NAMES: [&str; 22] = [
     "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
     "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
-/// 清洗对端提供的文件名：仅保留单一名字分量，拒绝空、`.`/`..`、路径分隔符、
-/// 控制字符与 Windows 保留名。防止目录穿越与非法写入（见设计文档第 5 节）。
+/// Sanitizes a file name supplied by a peer down to a single name component, refusing an empty
+/// name, `.`/`..`, path separators, control characters and the Windows reserved names. This is
+/// what stops directory traversal and writes outside the target (see section 5 of the design doc).
 pub fn sanitize_file_name(raw: &str) -> Result<String> {
     let name = raw.trim();
     if name.is_empty() || name == "." || name == ".." {
@@ -48,13 +51,15 @@ pub fn sanitize_file_name(raw: &str) -> Result<String> {
     Ok(name.to_string())
 }
 
-/// 将清洗后的文件名安全拼接到目标目录内，并确认最终路径未逃出 `base`。
+/// Joins the sanitized file name inside the target directory and confirms the result has not
+/// escaped `base`.
 ///
-/// Rust 层负责一切目标路径拼接，前端不得直接拼接（见设计文档第 9 节约束）。
+/// Every destination path is joined here in Rust; the frontend must never join one itself
+/// (the constraint in section 9 of the design doc).
 pub fn resolve_within(base: &Path, file_name: &str) -> Result<PathBuf> {
     let clean = sanitize_file_name(file_name)?;
     let candidate = base.join(&clean);
-    // 不允许最终路径包含任何上溯分量。
+    // The final path may not contain a parent component of any kind.
     if candidate
         .components()
         .any(|c| matches!(c, Component::ParentDir))

@@ -11,7 +11,8 @@ export type QualityResult = {
   error?: string;
 };
 
-// 延迟是隔离内核访问测试端点的 HTTP 时间；失败率不是 ICMP 丢包率。
+// The latency is the HTTP time for the isolated core to reach the test endpoint, and the failure
+// rate is not an ICMP packet-loss rate.
 export function latencyStats(samples: readonly (number | null)[]) {
   const valid = samples.filter((v): v is number => v !== null && Number.isFinite(v) && v >= 0);
   const changes: number[] = [];
@@ -39,7 +40,8 @@ export function qualityScores(result: QualityResult | undefined) {
     0
   );
   const availability = observed.length ? Math.round((100 * available) / observed.length) : null;
-  // 固定三次样本，未完成的轮次不发布连接分；抖动未知时不补满分。
+  // Three samples, fixed. A round that did not finish publishes no connection score, and an
+  // unknown jitter is not rounded up to full marks.
   const connection =
     stats.count < 3
       ? null
@@ -51,8 +53,10 @@ export function qualityScores(result: QualityResult | undefined) {
                 30 +
                 0.2 * (stats.jitter === null ? 0 : Math.max(0, 100 - stats.jitter / 2)))
           );
-  // 网络质量只使用本轮连接观测；单独运行的解锁检测不能改变分数或阻止出分。
-  // 成功率缩放整个分数，避免少数快速响应掩盖大量失败；缺少抖动证据时不补分。
+  // The network quality uses this round's connection observations and nothing else: an unlock
+  // check running on its own must not change the score or hold it back.
+  // The success rate scales the whole score, so a handful of fast responses cannot mask a great
+  // many failures, and missing jitter evidence earns no points.
   const overall = connection;
   return { connection, availability, overall, observed: observed.length };
 }

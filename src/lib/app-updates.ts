@@ -54,7 +54,8 @@ export function validUpdateResume(value: unknown, now = Date.now()): value is Up
     now - x.at < 86400000
   );
 }
-// 下载和签名校验完成前不触碰连接；安装失败必须恢复，恢复失败不能伪装成功。
+// The connection is left alone until the download and the signature check are both done. A failed
+// install has to be rolled back, and a rollback that fails must not be reported as a success.
 export async function installPreparedUpdate(actions: {
   download: () => Promise<void>;
   prepare: () => Promise<void>;

@@ -94,15 +94,14 @@ pub fn configure(config: &mut Value, enabled: bool, settings: &TunSettings) -> R
         3,
         json!({"inbound":["tun-in"],"protocol":"stun","action":"route","outbound":outbound}),
     );
-    // An IPv6 handshake succeeds inside the tunnel before the server can fail it, so the
-    // system never falls back to IPv4. Reset those connections unless the user asked for
-    // IPv6, which makes the OS fall back to IPv4 at once. `no_drop` keeps every reset a
-    // reset: the core otherwise silences a burst of rejects into a timeout, and a probing
-    // system can open far more than that burst in a second, which would stall as if offline.
+    // Reject ordinary IPv6 requests fast so the system falls back to IPv4. The
+    // kernel's own protection (frequent rejects degrade into drops) is deliberately
+    // left on: without it an app retries the instant it is rejected, which turns
+    // into a request storm. The protection does not affect IPv4 routing.
     if !settings.ipv6 {
         config["route"]["rules"].as_array_mut().unwrap().insert(
             3,
-            json!({"inbound":["tun-in"],"ip_version":6,"action":"reject","no_drop":true}),
+            json!({"inbound":["tun-in"],"ip_version":6,"action":"reject"}),
         );
     }
     // Mirror direct-route domain suffixes (including the compact domestic list) into DNS so
@@ -117,7 +116,7 @@ pub fn configure(config: &mut Value, enabled: bool, settings: &TunSettings) -> R
         .flatten()
         .cloned()
         .collect();
-    // DNS 覆写 (reference: clash-verge-rev). Fake-IP (default) answers a name with a fake
+    // DNS override (reference: clash-verge-rev). Fake-IP (default) answers a name with a fake
     // address and lets the exit resolve it — robust, since no lookup has to reach an external
     // resolver through the node. Remote mode resolves foreign names for real via the node's DoH
     // instead, for the apps that need a real address up front.
@@ -132,8 +131,10 @@ pub fn configure(config: &mut Value, enabled: bool, settings: &TunSettings) -> R
     if !direct_domains.is_empty() {
         dns_rules.push(json!({"domain_suffix":direct_domains,"server":LOCAL_TAG}));
     }
-    // 若启用了 geosite:cn 直连规则集,把它也镜像进 DNS:国内域名走国内解析器拿真实地址,
-    // 而非 fake-IP——否则直连出口去拨 fake 地址会失败。规则集定义由前端注入 route.rule_set。
+    // When the geosite:cn direct rule set is on, mirror it into DNS as well, so a domestic name
+    // is resolved by the domestic resolver and gets a real address rather than a fake-IP one:
+    // otherwise the direct exit would dial the fake address and fail. The rule-set definitions are
+    // injected by the frontend into route.rule_set.
     let china_sets: Vec<Value> = config["route"]["rule_set"]
         .as_array().into_iter().flatten()
         .filter(|set| set["url"].as_str().is_some_and(|url| url.ends_with("/geosite-cn.srs")))
@@ -142,7 +143,8 @@ pub fn configure(config: &mut Value, enabled: bool, settings: &TunSettings) -> R
                 || rule["rule_set"].as_array().is_some_and(|tags| tags.contains(&set["tag"])))
         }))
         .map(|set| set["tag"].clone()).collect();
-    // 合并订阅后内置标签可能改名；DNS 必须跟随实际直连引用，全局模式不注入。
+    // Merging a subscription can rename the built-in tags, so DNS has to follow whichever direct
+    // reference actually exists. Nothing is injected in global mode.
     if !china_sets.is_empty() {
         dns_rules.push(json!({"rule_set":china_sets,"server":LOCAL_TAG}));
     }
@@ -268,10 +270,12 @@ mod tests {
         assert_eq!(config["route"]["rules"][2]["port"], 53);
         assert_eq!(config["route"]["rules"][2]["action"], "hijack-dns");
         // Applying twice (a reconnect) must not stack the rules.
+        // A no_drop left behind by an older version must not survive a reconnect.
+        config["route"]["rules"][3]["no_drop"] = json!(true);
         configure(&mut config, true, &settings).unwrap();
         assert_eq!(config["route"]["rules"][3]["ip_version"], 6);
         assert_eq!(config["route"]["rules"][3]["action"], "reject");
-        assert_eq!(config["route"]["rules"][3]["no_drop"], true);
+        assert!(config["route"]["rules"][3].get("no_drop").is_none());
         assert_eq!(config["route"]["rules"][4]["protocol"], "stun");
         assert_eq!(config["route"]["rules"][4]["outbound"], "select");
         assert_eq!(config["route"]["rules"].as_array().unwrap().len(), 6);
@@ -419,7 +423,7 @@ mod tests {
     }
     #[test]
     #[ignore = "requires the core sidecar built by scripts/prepare-sidecars.py; uses only loopback sockets"]
-    fn stun_routes_before_direct_rules_without_changing_system_network() {
+    fn reject_flood_keeps_ipv4_stun_working_without_changing_system_network() {
         use std::io::{Read, Write};
         use std::net::{TcpListener, TcpStream, UdpSocket};
         use std::process::{Command, Stdio};
@@ -504,7 +508,61 @@ mod tests {
         assert_eq!(&buffer[..size], &stun);
         udp.send_to(&buffer[..size], source).unwrap();
         assert!(client.recv_from(&mut buffer).unwrap().0 >= stun.len());
+        // Drive a real core so the IPv6 rejects trip the adaptive drop, then confirm
+        // IPv4 UDP still travels both ways. Every inbound and every destination is
+        // loopback: no TUN, no change to the system proxy.
+        for destination_port in 10000u16..10064 {
+            // SOCKS UDP routes per association, so each one needs a fresh session;
+            // reusing the IPv4 session that was already allowed proves nothing.
+            let mut control = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            control.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+            control.write_all(&[5, 1, 0]).unwrap();
+            control.read_exact(&mut auth).unwrap();
+            control.write_all(&[5, 3, 0, 1, 0, 0, 0, 0, 0, 0]).unwrap();
+            control.read_exact(&mut association).unwrap();
+            assert_eq!(association[1], 0);
+            let rejected_port = u16::from_be_bytes([association[8], association[9]]);
+            let rejected_client = UdpSocket::bind("127.0.0.1:0").unwrap();
+            rejected_client.set_read_timeout(Some(Duration::from_millis(20))).unwrap();
+            let mut rejected = vec![0, 0, 0, 4]; // SOCKS5 UDP, IPv6 address
+            rejected.extend([0; 15]);
+            rejected.push(1);
+            rejected.extend(destination_port.to_be_bytes());
+            rejected.extend(stun);
+            rejected_client.send_to(&rejected, ("127.0.0.1", rejected_port)).unwrap();
+            let _ = rejected_client.recv_from(&mut buffer);
+        }
+        let mut udp_protected = false;
+        for _ in 0..100 {
+            if std::fs::read_to_string(&log_path).unwrap().contains("dropped due to flooding") {
+                udp_protected = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(udp_protected, "UDP reject flood did not trigger protection: {}",
+            std::fs::read_to_string(&log_path).unwrap());
+        for _ in 0..64 {
+            let mut request = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            request.set_read_timeout(Some(Duration::from_millis(100))).unwrap();
+            request.write_all(&[5, 1, 0]).unwrap();
+            request.read_exact(&mut auth).unwrap();
+            let mut connect = vec![5, 1, 0, 4];
+            connect.extend([0; 15]);
+            connect.push(1); // ::1
+            connect.extend(target_port.to_be_bytes());
+            request.write_all(&connect).unwrap();
+            let _ = request.read(&mut buffer);
+            let _ = request.write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            let _ = request.read(&mut buffer);
+        }
+        client.send_to(&packet, ("127.0.0.1", relay_port)).unwrap();
+        let (size, source) = udp.recv_from(&mut buffer).unwrap();
+        assert_eq!(&buffer[..size], &stun);
+        udp.send_to(&buffer[..size], source).unwrap();
+        assert!(client.recv_from(&mut buffer).unwrap().0 >= stun.len());
         let logs = std::fs::read_to_string(log_path).unwrap();
+        assert!(logs.contains("dropped due to flooding"), "flood protection was not exercised: {logs}");
         assert!(logs.contains("outbound/direct[proxy-test]"), "{logs}");
         assert!(!logs.contains("outbound/direct[direct]"), "{logs}");
     }

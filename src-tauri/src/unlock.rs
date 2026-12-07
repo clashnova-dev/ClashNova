@@ -1254,7 +1254,8 @@ pub async fn unlock_check(
     })
 }
 
-/// 批量质量评估复用服务判定器，但不复用当前代理的缓存和取消开关。
+/// The batch quality assessment reuses the service detectors, but not the current proxy's cache
+/// or its cancellation switch.
 #[tauri::command]
 pub async fn probe_unlock(
     session: String,

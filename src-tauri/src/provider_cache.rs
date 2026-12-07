@@ -1,4 +1,5 @@
-//! provider 原文独立缓存：订阅里的 path 不作为本地路径，避免覆盖任意文件。
+//! A provider's original text is cached on its own: a path inside a subscription is never used as
+//! a local path, so it cannot overwrite an arbitrary file.
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, path::Path, time::Duration};

@@ -40,7 +40,8 @@
     if (rowTop < element.scrollTop) element.scrollTop = rowTop;
     else if (rowTop + props.itemHeight > element.scrollTop + element.clientHeight)
       element.scrollTop = rowTop + props.itemHeight - element.clientHeight;
-    // 先让滚动窗口提交，再寻找尚未渲染的键盘目标。
+    // Let the scroll window commit first, then look for the keyboard target that has not rendered
+    // yet.
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     await nextTick();
     const target = element.querySelector<HTMLElement>(`[data-virtual-index="${next}"]`);

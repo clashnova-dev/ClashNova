@@ -1,7 +1,8 @@
-// 浏览器预览 Mock 的独立状态管理。
+// State management for the browser-preview Mock, on its own.
 //
-// 这里集中管理「模拟连接相位 / 模拟网络设置 / 模拟日志」，与各领域 mock 实现解耦；
-// 日志采用有界缓存，禁止无限增长。Mock 的状态完全独立于真实传输层。
+// The simulated connection phase, the simulated network settings and the simulated logs all live
+// here, apart from each domain's mock implementation. The log buffer is bounded and must never
+// grow without limit. The Mock's state is entirely independent of the real transport layer.
 
 import { DEFAULT_PROXY_PORT, defaultTunSettings, type NetworkSettings } from "../../lib/network-settings";
 import type { Phase } from "../../lib/connection";
@@ -9,19 +10,21 @@ import type { AppPolicy } from "../../lib/app-policies";
 import type { Snapshot } from "../generated/bindings";
 import type { CommandName, CommandArgs, CommandResult } from "../contracts/commands";
 
-/** 单个命令的 Mock 处理器：入参/返回类型由 CommandMap 约束，强类型且无 any。 */
+/** One command's Mock handler. CommandMap constrains the argument and return types, so this is
+ * fully typed with no any. */
 export type MockHandler<C extends CommandName> = (args: CommandArgs<C>) => Promise<CommandResult<C>> | CommandResult<C>;
 
-/** 命令 → Mock 处理器 的（部分）映射；每个领域 mock 只填自己负责的命令。 */
+/** A partial map of command to Mock handler: each domain's mock fills in only its own commands. */
 export type MockHandlers = { [C in CommandName]?: MockHandler<C> };
 
-/** Mock 工厂所需的宿主依赖：读取应用策略、生成带时间戳的日志行。 */
+/** What the Mock factory needs from the host: reading the app policies, and producing a log line
+ * with a timestamp. */
 export interface MockDeps {
   appPolicies(): Record<string, AppPolicy>;
   logLine(value: string): string;
 }
 
-/** 有界日志缓存：超出上限时丢弃最旧的行，保证内存占用恒定。 */
+/** A bounded log buffer: past the limit the oldest line goes, which keeps memory use constant. */
 export class BoundedLog {
   private lines: string[] = [];
   constructor(private readonly limit = 500) {}
@@ -40,7 +43,7 @@ export class BoundedLog {
   }
 }
 
-/** 可变的 Mock 运行状态。 */
+/** The Mock's mutable runtime state. */
 export interface MockState {
   phase: Phase;
   note: string;
@@ -57,7 +60,7 @@ export function createMockState(): MockState {
   };
 }
 
-/** 由当前 Mock 状态生成一个连接快照。 */
+/** Builds a connection snapshot from the Mock's current state. */
 export function mockSnapshot(state: MockState): Snapshot {
   return { phase: state.phase, message: state.note, logs: state.logs.snapshot() };
 }

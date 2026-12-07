@@ -17,12 +17,16 @@ static SESSION: Mutex<Option<Arc<Session>>> = Mutex::new(None);
 static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
 static ACTIVE: AtomicUsize = AtomicUsize::new(0);
 static STOPPING: AtomicBool = AtomicBool::new(false);
-/// 并发探测上限，与 UI「测速并发」上限一致（见 src/lib/preferences.ts 的 1–64 clamp）。
-/// 作为后端兜底：前端 worker 数已 clamp 到同值，二者对齐可避免高并发时节点被误判为失败。
+/// The ceiling on concurrent probes, the same as the UI's speed-test concurrency limit (the 1-64
+/// clamp in src/lib/preferences.ts). It is the backend's backstop: the frontend already clamps its
+/// worker count to the same value, and keeping the two aligned is what stops a node from being
+/// written off as failed under heavy concurrency.
 const MAX_ACTIVE_PROBES: usize = 64;
-/// 测速计时窗口 10s(下载/上传共用):消耗随实测网速放大 ≈ 网速 × 10s(如 100Mbps≈125MB、
-/// 1Gbps≈1.25GB),据此在测速弹窗向用户提示流量。MAX_BYTES 仅作安全上限,防计时异常时跑飞
-/// (约 1.7Gbps 以内均由窗口主导)。下载进度回报间隔 250ms；上传仅在服务端确认接收后回报。
+/// The 10s timing window, shared by download and upload. What it costs scales with the measured
+/// speed, roughly speed x 10s (100Mbps is about 125MB, 1Gbps about 1.25GB), and that is the figure
+/// the speed-test dialog warns the user about. MAX_BYTES is only a safety ceiling against a timer
+/// going wrong; up to around 1.7Gbps the window is what governs. Download progress is reported
+/// every 250ms, upload only once the server has confirmed receipt.
 const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const WINDOW: Duration = Duration::from_secs(10);
 const EMIT_EVERY: Duration = Duration::from_millis(250);
@@ -62,7 +66,8 @@ impl Session {
     }
 }
 
-/// 持有会话引用，检测全程只走对应节点的隔离入站，绝不回退直连。
+/// Holds the session reference, so the whole probe goes through that node's isolated inbound and
+/// never falls back to a direct connection.
 pub struct ProbeTarget {
     session: Arc<Session>,
     pub port: u16,
@@ -309,7 +314,8 @@ fn measure_delay_any(
         if primary_error.is_some() && left < Duration::from_millis(500) {
             break;
         }
-        // 为尚未尝试的地址预留预算；主地址静默超时不能吃掉备用地址的全部时间。
+        // Reserve budget for the addresses not tried yet: a primary address timing out silently
+        // must not eat the whole allowance of the fallbacks.
         let attempt_budget = left / (urls.len() - index) as u32;
         match measure_delay(
             client,
@@ -346,7 +352,8 @@ fn measure_delay(
     }
     drop(first);
     let cold_delay = started.elapsed().as_millis().clamp(1, u32::MAX as u128) as u32;
-    // 热请求也计入同一个预算，不能在首个请求结束后再额外等待完整 warm 时长。
+    // The warm-up request draws on the same budget: once the first request is done there must be
+    // no further wait for a full warm-up period on top.
     let remaining = budget.saturating_sub(started.elapsed());
     if remaining.is_zero() {
         return Ok(DelayResult {
@@ -436,13 +443,13 @@ pub fn delay(id: String, tag: String) -> Result<DelayResult, String> {
 #[derive(serde::Serialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct SpeedResult {
-    /// 实测平均下载速率（Mbps）。
+    /// The measured average download rate, in Mbps.
     mbps: f64,
-    /// 测速窗口内的峰值瞬时速率（Mbps）。
+    /// The peak instantaneous rate within the window, in Mbps.
     peak_mbps: f64,
-    /// 累计下载字节数。
+    /// How many bytes were downloaded in total.
     bytes: u64,
-    /// 实际计时时长（毫秒）。
+    /// How long it was actually timed for, in milliseconds.
     millis: u64,
 }
 
@@ -461,11 +468,14 @@ fn valid_download(response: &reqwest::blocking::Response) -> bool {
             })
 }
 
-/// 单节点下载测速。复用隔离测试核中该节点的本地端口，经代理流式拉取一段数据并计时，
-/// 期间按固定间隔通过 `on_progress(瞬时Mbps, 累计字节)` 回报进度以驱动前端仪表盘。
+/// Measures one node's download speed. It reuses that node's local port in the isolated test
+/// core, streams a stretch of data through the proxy and times it, reporting progress at a fixed
+/// interval through `on_progress(instantaneous Mbps, bytes so far)` to drive the frontend's gauge.
 ///
-/// 下载源为一组免鉴权的公开大文件,按序回退。计时窗口 10s,消耗随实测网速放大 ≈ 网速 × 10s
-/// (见测速弹窗的消耗表);MAX_BYTES(2GiB)仅作安全上限,约 1.7Gbps 以内均由窗口主导。
+/// The sources are a set of public large files that need no authentication, tried in order. The
+/// window is 10s and the cost scales with the measured speed, roughly speed x 10s (the table in
+/// the speed-test dialog); MAX_BYTES (2GiB) is only a safety ceiling, and up to around 1.7Gbps the
+/// window is what governs.
 pub fn speed<F: Fn(f64, u64)>(
     id: String,
     tag: String,
@@ -479,7 +489,8 @@ pub fn speed<F: Fn(f64, u64)>(
         "https://proof.ovh.net/files/1Gb.dat",
         "https://ash-speed.hetzner.com/1GB.bin",
     ];
-    // 常见浏览器 UA,降低被 CDN 以「疑似脚本」为由直接拒绝(403)的概率。
+    // A common browser UA, which makes it less likely a CDN refuses us outright with a 403 for
+    // looking like a script.
     const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
 
     let session = SESSION
@@ -495,20 +506,25 @@ pub fn speed<F: Fn(f64, u64)>(
     let port = session.ports.get(&tag).ok_or("native.probeNodeNotFound")?;
     let client = reqwest::blocking::Client::builder()
         .proxy(reqwest::Proxy::all(format!("http://127.0.0.1:{port}")).map_err(|e| e.to_string())?)
-        // 通用大文件镜像常带跨区/HTTPS 跳转,允许有限次重定向;上限防重定向环。
+        // The general-purpose large-file mirrors often redirect across regions or to HTTPS, so a
+        // few redirects are allowed; the cap is there to stop a redirect loop.
         .redirect(reqwest::redirect::Policy::limited(3))
         .user_agent(UA)
-        // 整个请求（含读取）的超时兜底；正常测速窗口由下方 10s 控制。
+        // The backstop timeout for the whole request, reading included. In the normal case the
+        // 10s window below is what governs.
         .timeout(Duration::from_secs(25))
-        // 连接(含代理 CONNECT)阶段单独限时,让失效源快速失败、尽快回退到下一个。
+        // The connect phase, the proxy CONNECT included, gets its own limit so a dead source
+        // fails fast and the next one is tried sooner.
         .connect_timeout(Duration::from_secs(8))
         .build()
         .map_err(|e| e.to_string())?;
-    // 依次尝试各源,记录最后一次失败原因;首个返回 2xx 的即用于测速,全部失败才整体报错。
+    // Try the sources in turn, keeping the last failure's reason. The first one that answers 2xx
+    // is the one measured, and only all of them failing makes the whole call an error.
     let mut response: Option<(reqwest::blocking::Response, Instant)> = None;
     let mut last_error: Option<String> = None;
     for url in SOURCES {
-        // 用户关闭弹窗会 end 掉测试核,逐源重试前先感知,避免无谓拉起下一个源。
+        // Closing the dialog ends the test core, so notice that before retrying the next source
+        // rather than starting one for nothing.
         if session.cancelled.load(Ordering::SeqCst) {
             return Err("native.probeStopped".into());
         }
@@ -535,7 +551,8 @@ pub fn speed<F: Fn(f64, u64)>(
             Err(error) => last_error = Some(describe_request_error(&error)),
         }
     }
-    // SOURCES 非空,循环至少跑一轮,未命中时 last_error 必有值;兜底键仅为类型完整,不会触达。
+    // SOURCES is not empty, so the loop runs at least once and last_error is always set when
+    // nothing matched. The fallback arm exists only to make the types complete; it is unreachable.
     let (response, started) = match response {
         Some(resp) => resp,
         None => return Err(last_error.unwrap_or_else(|| "native.probeTimedOut".into())),
@@ -561,7 +578,8 @@ fn read_download<F: Fn(f64, u64), C: Fn() -> bool>(
     let mut window_bytes: u64 = 0;
     let mut buf = [0u8; 65536];
     loop {
-        // 用户关闭弹窗会 end 掉测试核，此处提前感知以尽快退出下载循环。
+        // Closing the dialog ends the test core; noticing it here gets us out of the download loop
+        // sooner.
         if cancelled() {
             return Err("native.probeStopped".into());
         }
@@ -926,7 +944,7 @@ mod tests {
 
     #[test]
     fn a_silent_primary_reserves_time_for_the_healthy_fallback() {
-        // 不 accept 的监听器仍会完成 TCP 握手，但不会返回 HTTP 响应。
+        // A listener that never accepts still completes the TCP handshake, but it answers no HTTP.
         let silent = TcpListener::bind("127.0.0.1:0").unwrap();
         let primary = format!("http://{}/generate_204", silent.local_addr().unwrap());
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -1118,8 +1136,10 @@ mod tests {
         assert!(isolated_config(r#"{"outbounds":[]}"#, &[]).is_err());
     }
 
-    // 导入配置的出站可能指名原 dns 段里的解析器；隔离配置换掉了 dns 段，留着就是悬空引用，
-    // 内核会整单拒绝。endpoints 一并带上，detour 到端点的出站不丢引用（issue #5）。
+    // An outbound from the imported config may name a resolver from the original dns section.
+    // The isolated config replaces that section, so keeping the reference would leave it dangling
+    // and the core refuses the whole config. endpoints come along too, so an outbound that detours
+    // to an endpoint keeps its reference (issue #5).
     #[test]
     fn strips_dangling_domain_resolvers_and_keeps_endpoints() {
         let cfg = isolated_config(
@@ -1135,7 +1155,8 @@ mod tests {
         assert_eq!(cfg["outbounds"][0]["detour"], "wg");
         assert_eq!(cfg["endpoints"][0]["tag"], "wg");
         assert!(cfg["endpoints"][0].get("domain_resolver").is_none());
-        // 原配置的 dns 段不进隔离配置，探测统一走 probe-dns。
+        // The original config's dns section is left out of the isolated config: every probe goes
+        // through probe-dns.
         assert_eq!(cfg["dns"]["servers"][0]["tag"], "probe-dns");
     }
 

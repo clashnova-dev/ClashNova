@@ -44,7 +44,8 @@ mod tests {
 
     #[test]
     fn targets_skip_self_and_cover_host_range() {
-        // 纯函数：对任意网卡枚举出的目标都不含本机、端口正确、主机号在 1..=254。
+        // A pure function: whatever interface it enumerates, the targets never include this
+        // machine, always carry the right port, and keep the host number within 1..=254.
         let targets = scan_targets(53317);
         for t in &targets {
             assert_eq!(t.port(), 53317);

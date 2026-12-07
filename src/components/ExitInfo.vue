@@ -145,7 +145,8 @@
     try {
       const value = await refreshExitInfo(key, async () => {
         const result = await invoke<Info>("get_exit_info", { viaProxy });
-        // 切换期间收到的旧网络结果不能进入当前路径的缓存。
+        // A result from the old network that arrives during a switch must not enter the current
+        // path's cache.
         if (run !== generation || props.pending || result.viaProxy !== viaProxy || key !== props.networkKey) {
           throw new Error("native.networkChangedRecheckExit");
         }
@@ -171,7 +172,8 @@
       clearTimeout(timer);
       loading.value = false;
       error.value = "";
-      // 重连中的 IDLE 不是用户主动断开；保留已显示的信息，也不能读取直连缓存。
+      // An IDLE while reconnecting is not the user disconnecting, so what is on screen stays and
+      // the direct-connection cache is not read either.
       if (props.pending) return;
       data.value = cachedExitInfo(props.networkKey) ?? (data.value?.viaProxy === props.connected ? data.value : null);
       void refresh();

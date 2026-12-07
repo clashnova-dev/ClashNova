@@ -63,7 +63,8 @@ export const useUpdateStore = defineStore("update", () => {
         updateStatus.value = "settings.updateDesktopOnly";
         return;
       }
-      // 选择代理下载时，不因代理暂不可用而偷偷退回直连。
+      // When the download is set to go through the proxy, a proxy that is momentarily unavailable
+      // must not quietly send it direct.
       if (silent && settings.value.viaProxy && !core.connected) return;
       const { invoke } = await import("@tauri-apps/api/core");
       const { Update } = await import("@tauri-apps/plugin-updater");
@@ -90,7 +91,8 @@ export const useUpdateStore = defineStore("update", () => {
       if (!silent)
         core.showError((error instanceof Error ? error.message : String(error)) || "error.updateCheckFailed");
     } finally {
-      // 退出后才返回的原生更新句柄也必须释放，不能重新显示已失效的更新。
+      // A native update handle that only comes back after the exit still has to be released, and
+      // an update that is no longer valid must not be shown again.
       if (incoming) await incoming.close().catch(() => {});
       checkingUpdates.value = false;
     }
@@ -130,7 +132,8 @@ export const useUpdateStore = defineStore("update", () => {
           core.busy = true;
           prepared = true;
           wasConnected = core.connected;
-          // 恢复意图先落盘；Windows 安装器成功启动后会直接退出当前进程。
+          // The intent to restore is written to disk first: once the Windows installer starts it
+          // exits this process outright.
           await writeClientSetting("appUpdateResume", {
             connected: wasConnected,
             version: update.version,
@@ -186,7 +189,8 @@ export const useUpdateStore = defineStore("update", () => {
       await load();
       const resume = await readClientSetting<unknown>("appUpdateResume", null, value => value);
       if (resume != null) {
-        // 单次消费，避免失败后每次启动无限重连；节点/模式由原有持久化恢复。
+        // Consumed once, so a failure does not reconnect endlessly on every start. The node and
+        // the mode come back from the existing persistence.
         await writeClientSetting("appUpdateResume", null);
         if (validUpdateResume(resume) && resume.connected && !core.connected) {
           const { useConnectionStore } = await import("./connection");

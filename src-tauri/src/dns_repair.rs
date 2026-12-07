@@ -1,4 +1,5 @@
-//! 仅提供固定的 DNS 缓存清理操作；IPC 不接收命令、路径或脚本。
+//! This offers one fixed operation, flushing the DNS cache. The IPC takes no command, path or
+//! script.
 use crate::message::{msg, text};
 use std::{
     io::{Read, Seek, SeekFrom},
@@ -48,7 +49,8 @@ fn platform_command() -> Result<Command, String> {
 }
 
 fn execute(mut command: Command, timeout: Duration) -> Result<(), String> {
-    // 输出写入临时文件，避免授权程序的管道输出堵塞；仅将有限错误文本返回 UI。
+    // The output goes to a temporary file, or the authorising program's pipe would block. Only a
+    // bounded amount of error text goes back to the UI.
     let mut output = tempfile::tempfile().map_err(|error| error.to_string())?;
     let mut child = command
         .stdin(Stdio::null())
@@ -90,7 +92,8 @@ fn execute(mut command: Command, timeout: Duration) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn flush_dns_cache() -> Result<(), String> {
-    // 授权可能需要用户输入密码，不持有连接锁，TUN 心跳仍可继续。
+    // Authorising may ask the user for a password, so the connection lock is not held and the TUN
+    // heartbeat keeps going.
     tauri::async_runtime::spawn_blocking(|| {
         let _guard = REPAIR_LOCK
             .try_lock()

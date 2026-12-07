@@ -1,4 +1,5 @@
-// 用与服务端同一套实现（airport-tun-service crate）调 Status，排除我 JS 客户端的实现差异
+// Calls Status through the same implementation the service uses (the airport-tun-service
+// crate), which rules out differences coming from the JS client's own implementation.
 use airport_tun_service::{Action, Credentials};
 
 fn main() {

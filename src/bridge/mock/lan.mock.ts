@@ -1,8 +1,10 @@
-// 局域网领域 Mock。
+// The LAN domain Mock.
 //
-// 浏览器预览不具备真实局域网能力：查询类返回空态（合法的「预览无数据」），
-// 真正需要核心网络栈的转换/传输类（发送文本、拉取同步）明确返回 Unsupported。
-// 其余动作类在预览环境下入口均不可达（设备列表为空、无事件推送），保留为安全空操作。
+// The browser preview has no real LAN capability, so the queries return an empty state, which is a
+// legitimate "nothing to preview". Anything that genuinely needs the core network stack - sending
+// text, pulling a sync - returns Unsupported outright.
+// The remaining actions cannot be reached at all in the preview, where the device list is empty and
+// no event is pushed, so they stay as safe no-ops.
 
 import { unsupported } from "../contracts/errors";
 import { DEFAULT_LAN_PORT } from "../../lib/lan-transfer";

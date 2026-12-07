@@ -1,4 +1,5 @@
-//! 用户主动导入的规则集：原文件私有缓存，内核校验后才返回给前端提交。
+//! Rule sets the user imported themselves: the original file is cached privately, and it only
+//! goes back to the frontend to be submitted once the core has validated it.
 use crate::{Core, Phase};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -72,8 +73,9 @@ fn decode(binary: &std::path::Path, bytes: &[u8]) -> Result<Value, String> {
     Ok(rules)
 }
 
-// 二进制在受限子进程中解码；Clash 文本交给与订阅共用的前端转换器，
-// 转换后的完整内联配置仍须通过 validate_subscription 才能保存、应用。
+// Binary content is decoded in a restricted child process. Clash text goes to the same frontend
+// converter the subscriptions use, and the full inline config that comes out still has to pass
+// validate_subscription before it can be saved or applied.
 fn read_source(binary: &std::path::Path, bytes: &[u8]) -> Result<Value, String> {
     if bytes.is_empty() || bytes.len() > LIMIT {
         return Err("customRules.tooLarge".into());
@@ -109,7 +111,8 @@ fn read_source(binary: &std::path::Path, bytes: &[u8]) -> Result<Value, String> 
         .ok()
         .is_some_and(|v| v.get("payload").is_some());
     if !payload && (text.starts_with('{') || text.starts_with("//") || text.starts_with("/*")) {
-        // 注释开头也可能是纯文本规则；只有成功解码的 JSON 才返回原生规则。
+        // Something starting with a comment may still be a plain-text rule, so only JSON that
+        // decoded successfully comes back as a native rule.
         if text.starts_with('{') {
             return decode(binary, text.as_bytes()).map(|rules| json!({"rules": rules}));
         }

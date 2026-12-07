@@ -1,11 +1,13 @@
-//! lan-service：ClashNova 局域网文件传输核心。
+//! lan-service: the core of ClashNova's LAN file transfer.
 //!
-//! 不依赖 Tauri，便于桌面端（src-tauri 适配层）与移动端（FFI）复用。
-//! 完整设计见 `docs/desktop/局域网文件传输设计.md`。
+//! It depends on no Tauri, so the desktop (through the src-tauri adapter layer) and mobile
+//! (through FFI) both reuse it. The full design is in `docs/desktop/局域网文件传输设计.md`.
 //!
-//! 已实现：LocalSend 兼容的 HTTP 收发（transport）、流式 SHA-256、临时文件原子
-//! 重命名、文件名防穿越、设备注册表与手动添加、UDP 组播发现（discovery）、
-//! 交互式接收审批。未实现：TLS、断点续传、进度事件节流、暂停/取消在途任务。
+//! In place: LocalSend-compatible HTTP send and receive (transport), streaming SHA-256, the
+//! atomic rename of the temporary file, file names checked against traversal, the device registry
+//! and adding one by hand, UDP multicast discovery (discovery), and interactive receive approval.
+//! Not yet: TLS, resuming a transfer, throttling the progress events, and pausing or cancelling a
+//! transfer in flight.
 
 pub mod bonjour;
 pub mod checksum;
@@ -35,7 +37,7 @@ use uuid::Uuid;
 use protocol::{DeviceInfo, DeviceType, FileDto, TransportProtocol};
 use transfer::{Direction, Progress, TransferSink, TransferState, TransferTask, TransferUpdate};
 
-/// 本机设备信息（对外展示与组播广播用）。
+/// This machine's device details, as shown to others and broadcast over multicast.
 #[derive(Debug, Clone)]
 pub struct LocalDevice {
     pub alias: String,
@@ -45,7 +47,7 @@ pub struct LocalDevice {
     pub protocol: TransportProtocol,
 }
 
-/// 发现到的对端设备。
+/// A peer device as discovered.
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DiscoveredDevice {
@@ -54,29 +56,32 @@ pub struct DiscoveredDevice {
     pub address: IpAddr,
     pub port: u16,
     pub device_type: Option<DeviceType>,
-    /// 是否为已配对的可信设备。
+    /// Whether this is a paired, trusted device.
     pub trusted: bool,
 }
 
-/// 运行期配置。接收服务按此启停，生命周期独立于代理连接（设计文档第 6 节）。
+/// The runtime configuration. The receiving service starts and stops by it, and its lifetime is
+/// independent of the proxy connection (section 6 of the design doc).
 #[derive(Debug, Clone)]
 pub struct LanConfig {
     pub alias: String,
-    /// 应用数据目录（放置 SQLite、证书等）。
+    /// The app's data directory, which holds the SQLite database, the certificate and the rest.
     pub data_dir: PathBuf,
     pub listen_port: u16,
-    /// 是否对外可发现（广播 announce 并响应 register）。
+    /// Whether we are discoverable: broadcasting an announce and answering register.
     pub discoverable: bool,
-    /// 是否接收入站传输。
+    /// Whether inbound transfers are accepted.
     pub accept_incoming: bool,
-    /// 对可信设备是否自动接收（默认关，见 LAN-007）。
+    /// Whether a trusted device is accepted automatically. Off by default (LAN-007).
     pub auto_accept_trusted: bool,
     pub default_save_dir: PathBuf,
-    /// 最大并发任务数，默认 2。
+    /// How many tasks may run at once; 2 by default.
     pub max_concurrent: usize,
-    /// 是否启用 TLS（自签证书 + 指纹 pin）。默认开；测试可关走明文 HTTP。
+    /// Whether TLS is on, with a self-signed certificate pinned by fingerprint. On by default;
+    /// a test may turn it off and use cleartext HTTP.
     pub use_tls: bool,
-    /// 本机设备类型（由调用方按平台探测后注入；默认 Desktop）。
+    /// This machine's device type. The caller detects it per platform and injects it; the default
+    /// is Desktop.
     pub device_type: protocol::DeviceType,
 }
 
@@ -97,32 +102,32 @@ impl LanConfig {
     }
 }
 
-/// 向上层（src-tauri → 前端）推送的事件。对应 `lan://*` Tauri 事件。
+/// The events pushed up to src-tauri and on to the frontend. These are the `lan://*` Tauri events.
 #[derive(Debug, Clone)]
 pub enum LanEvent {
-    /// 设备列表变化。
+    /// The device list changed.
     DevicesChanged(Vec<DiscoveredDevice>),
-    /// 收到待确认的接收请求。
+    /// An incoming request arrived and is waiting to be confirmed.
     IncomingRequest {
         task_id: String,
         peer_alias: String,
-        /// (文件名, 大小) 列表。
+        /// The (file name, size) pairs.
         files: Vec<(String, u64)>,
         total_size: u64,
         text: Option<String>,
     },
-    /// 任务状态变更。
+    /// A task changed state.
     TransferChanged(TransferTask),
-    /// 节流后的进度更新。
+    /// A progress update, after throttling.
     Progress(Progress),
     TextReceived(storage::HistoryRow),
-    /// 收到对端的配对请求，待本机用户确认（LAN-007）。
+    /// A peer asked to pair, and the user here has to confirm it (LAN-007).
     PairRequest {
         request_id: String,
         peer_alias: String,
         peer_fingerprint: String,
     },
-    /// 收到对端的「拉取同步」请求，待本机用户确认是否把配置发给对方。
+    /// A peer asked to pull our config, and the user here has to decide whether to send it.
     SyncRequest {
         request_id: String,
         peer_alias: String,
@@ -130,30 +135,34 @@ pub enum LanEvent {
     },
 }
 
-/// 接收请求的处置。
+/// What is done with an incoming request.
 #[derive(Debug, Clone)]
 pub enum IncomingDecision {
     Accept {
-        /// 覆盖默认保存目录；`None` 用配置里的 `default_save_dir`。
+        /// Overrides the save directory; `None` uses `default_save_dir` from the configuration.
         save_dir: Option<PathBuf>,
     },
     Reject,
 }
 
-/// 交互式接收审批策略：收到 prepare-upload 时推送 [`LanEvent::IncomingRequest`]，
-/// 阻塞等待上层经 [`LanService::respond_incoming`] 作出决定（带超时）。
+/// The interactive receive-approval policy: a prepare-upload pushes
+/// [`LanEvent::IncomingRequest`] and then blocks until the layer above decides through
+/// [`LanService::respond_incoming`], with a timeout.
 struct InteractiveApprover {
     events_tx: broadcast::Sender<LanEvent>,
     pending: Mutex<HashMap<String, oneshot::Sender<transport::AcceptDecision>>>,
-    /// 待确认的配对请求：request_id → 决定回传通道。
+    /// Pairing requests awaiting confirmation: request_id to the channel the decision comes back on.
     pending_pairs: Mutex<HashMap<String, oneshot::Sender<bool>>>,
-    /// 待确认的拉取同步请求：request_id → 决定回传通道（Some(payload)=接受并发送，None=拒绝）。
+    /// Config-pull requests awaiting confirmation: request_id to the channel the decision comes
+    /// back on, where Some(payload) accepts and sends and None refuses.
     pending_syncs: Mutex<HashMap<String, oneshot::Sender<Option<String>>>>,
-    /// 是否接收入站传输（关则一律拒绝）。可运行时切换、持久化。
+    /// Whether inbound transfers are accepted; off refuses everything. Switchable at runtime
+    /// and persisted.
     accept_incoming: std::sync::atomic::AtomicBool,
-    /// 已配对设备是否自动接收（关则仍逐次弹窗确认）。可运行时切换、持久化。
+    /// Whether a paired device is accepted automatically; off still asks every time. Switchable
+    /// at runtime and persisted.
     auto_accept_trusted: std::sync::atomic::AtomicBool,
-    /// 自动接收（已配对设备）时使用的默认保存目录。
+    /// The save directory used when a paired device is accepted automatically.
     default_save_dir: Mutex<PathBuf>,
     storage: Arc<storage::Storage>,
 }
@@ -169,7 +178,7 @@ impl Drop for ApprovalGuard<'_> {
     }
 }
 
-// 配对请求被取消/超时时，移除其待确认槽位。
+// Frees the pending slot when a pairing request is cancelled or times out.
 struct PairGuard<'a> {
     pending: &'a Mutex<HashMap<String, oneshot::Sender<bool>>>,
     id: String,
@@ -183,7 +192,7 @@ impl Drop for PairGuard<'_> {
     }
 }
 
-// 同步拉取请求被取消/超时时，移除其待确认槽位。
+// Frees the pending slot when a config-pull request is cancelled or times out.
 struct SyncGuard<'a> {
     pending: &'a Mutex<HashMap<String, oneshot::Sender<Option<String>>>>,
     id: String,
@@ -209,8 +218,9 @@ impl transport::AcceptPolicy for InteractiveApprover {
         if !self.accept_incoming.load(Ordering::SeqCst) {
             return transport::AcceptDecision::Reject;
         }
-        // 文本消息风险低：已配对（指纹经 mTLS 验证）的对端直接接收，不逐次确认，
-        // 不受「自动接收文件」开关影响。
+        // A text message carries little risk: from a paired peer, whose fingerprint mTLS has
+        // verified, it is taken straight away with no per-message confirmation, and the
+        // auto-accept-files switch does not apply to it.
         let is_text = files.len() == 1
             && files
                 .values()
@@ -232,7 +242,8 @@ impl transport::AcceptPolicy for InteractiveApprover {
                     .clone(),
             };
         }
-        // 已配对 + 自动接收开启：直接收，不弹窗。关闭自动接收则仍逐次确认。
+        // Paired with auto-accept on: taken straight away, no prompt. With auto-accept off it
+        // still asks every time.
         if self.auto_accept_trusted.load(Ordering::SeqCst)
             && !sender.fingerprint.is_empty()
             && self
@@ -248,7 +259,8 @@ impl transport::AcceptPolicy for InteractiveApprover {
                     .clone(),
             };
         }
-        // 未配对（如三方 LocalSend）：回退到交互式逐次确认，接受后记为可信。
+        // Unpaired, a third-party LocalSend say: fall back to asking every time, and record the
+        // peer as trusted once accepted.
         let (tx, rx) = oneshot::channel();
         self.pending
             .lock()
@@ -276,10 +288,10 @@ impl transport::AcceptPolicy for InteractiveApprover {
                 .and_then(|f| f.preview.clone()),
         });
 
-        // 等待用户决定，超时则视为拒绝并清理。
+        // Wait for the user's decision; a timeout counts as a refusal and is cleaned up.
         match tokio::time::timeout(Duration::from_secs(120), rx).await {
             Ok(Ok(decision)) => {
-                // 用户接受即记住该设备为可信（TOFU 配对）。
+                // The user's acceptance is what makes the device trusted (a TOFU pairing).
                 if matches!(decision, transport::AcceptDecision::Accept { .. })
                     && !sender.fingerprint.is_empty()
                 {
@@ -299,8 +311,9 @@ impl transport::AcceptPolicy for InteractiveApprover {
         }
     }
 
-    /// 配对请求审批：推送 [`LanEvent::PairRequest`]，阻塞等待用户确认（带超时）。
-    /// 接受则把对端记为可信（配对即信任，自动接收）。
+    /// Pairing approval: pushes [`LanEvent::PairRequest`] and blocks until the user confirms,
+    /// with a timeout. Acceptance records the peer as trusted, because pairing is trust and
+    /// brings auto-accept with it.
     async fn decide_pair(&self, sender: &DeviceInfo) -> bool {
         if sender.fingerprint.is_empty() {
             return false;
@@ -320,7 +333,8 @@ impl transport::AcceptPolicy for InteractiveApprover {
             peer_alias: sender.alias.clone(),
             peer_fingerprint: sender.fingerprint.clone(),
         });
-        // 配对确认 30s 过期：超时视为拒绝（两端一致）。
+        // A pairing confirmation expires after 30s, and a timeout counts as a refusal. Both ends
+        // use the same window.
         match tokio::time::timeout(Duration::from_secs(30), rx).await {
             Ok(Ok(true)) => {
                 let _ = self
@@ -332,8 +346,9 @@ impl transport::AcceptPolicy for InteractiveApprover {
         }
     }
 
-    /// 拉取同步审批：推送 [`LanEvent::SyncRequest`]，阻塞等待用户确认（30s 过期）。
-    /// 接受则由上层经 [`LanService::respond_sync`] 回传配置 payload。
+    /// Config-pull approval: pushes [`LanEvent::SyncRequest`] and blocks until the user confirms,
+    /// expiring after 30s. On acceptance the layer above returns the config payload through
+    /// [`LanService::respond_sync`].
     async fn decide_sync(&self, sender: &DeviceInfo) -> Option<String> {
         if sender.fingerprint.is_empty() {
             return None;
@@ -353,7 +368,7 @@ impl transport::AcceptPolicy for InteractiveApprover {
             peer_alias: sender.alias.clone(),
             peer_fingerprint: sender.fingerprint.clone(),
         });
-        // 同步确认 30s 过期：超时视为拒绝。
+        // A config-pull confirmation expires after 30s, and a timeout counts as a refusal.
         match tokio::time::timeout(Duration::from_secs(30), rx).await {
             Ok(Ok(decision)) => decision,
             _ => None,
@@ -361,42 +376,49 @@ impl transport::AcceptPolicy for InteractiveApprover {
     }
 }
 
-/// 局域网传输服务门面。
+/// The facade of the LAN transfer service.
 ///
-/// 持有存储、事件通道、设备注册表与接收审批，统筹发现与传输子系统。
-/// 由上层按"可发现性/接收开关"启停，生命周期与代理连接解耦（设计文档第 2、6 节）。
+/// It holds the storage, the event channel, the device registry and the receive approval, and it
+/// drives the discovery and transport subsystems. The layer above starts and stops it from the
+/// discoverability and receive switches, and its lifetime is decoupled from the proxy connection
+/// (sections 2 and 6 of the design doc).
 pub struct LanService {
     config: LanConfig,
-    /// 本机设备指纹 = 自签证书的 SHA-256（LocalSend https 模式）。
+    /// This machine's device fingerprint: the SHA-256 of the self-signed certificate, as
+    /// LocalSend's https mode defines it.
     fingerprint: String,
     identity: tls::Identity,
     events_tx: broadcast::Sender<LanEvent>,
     storage: Arc<storage::Storage>,
     approver: Arc<InteractiveApprover>,
     devices: Arc<Mutex<HashMap<String, DiscoveredDevice>>>,
-    /// 各对端最近被发现的时刻，用于 TTL 剔除（超时未刷新 → 自动下线）。
+    /// When each peer was last discovered, which is what the TTL eviction runs on: one that is
+    /// not refreshed in time goes offline by itself.
     last_seen: Arc<Mutex<HashMap<String, std::time::Instant>>>,
     tasks: Arc<Mutex<HashMap<String, TransferTask>>>,
     transfer_tx: Mutex<Option<TransferSink>>,
     cancels: transport::CancelRegistry,
-    /// 正在暂停的发送任务 id（send_one 据此把取消识别为暂停）。
+    /// The ids of send tasks being paused: this is how send_one tells a pause from a cancel.
     pausing: Mutex<HashSet<String>>,
-    /// 已暂停的发送任务 → (对端, 文件路径)，供恢复时续发。
+    /// A paused send task to its (peer, file path), which is what resuming sends on from.
     paused: Mutex<HashMap<String, (DiscoveredDevice, PathBuf)>>,
     receiver: tokio::sync::Mutex<Option<transport::Receiver>>,
     beacon: tokio::sync::Mutex<Option<discovery::Beacon>>,
-    /// Bonjour/DNS-SD 发现（全平台主发现）：注册本机服务 + 浏览对端。
+    /// Bonjour/DNS-SD discovery, the primary one on every platform: it registers our service and
+    /// browses for peers.
     bonjour: Mutex<Option<bonjour::Bonjour>>,
-    /// 可运行时修改的本机别名（设备名）；持久化于 lan_settings。
+    /// This machine's alias, its device name, changeable at runtime and persisted in lan_settings.
     alias: Mutex<String>,
-    /// 是否对外可发现（广播信标）；可运行时切换，持久化于 lan_settings。
+    /// Whether we are discoverable, which is the beacon broadcast. Switchable at runtime and
+    /// persisted in lan_settings.
     discoverable: std::sync::atomic::AtomicBool,
-    /// 发现回填通道（start 时存入），供运行时重启信标复用。
+    /// The discovery channel, stored at start so restarting the beacon at runtime can reuse it.
     disc_tx: Mutex<Option<transport::DiscoverySink>>,
 }
 
 impl LanService {
-    /// 创建服务：打开本地数据库、建立事件通道与接收审批。尚未开始监听（见 [`start`](Self::start)）。
+    /// Creates the service: opens the local database and sets up the event channel and the
+    /// receive approval. Nothing is listening yet (see [`start`](Self::start)).
     pub fn new(mut config: LanConfig) -> Result<Self> {
         let db_path = config.data_dir.join("lan-transfer.sqlite3");
         let storage = Arc::new(storage::Storage::open(&db_path)?);
@@ -406,7 +428,8 @@ impl LanService {
             }
             config.default_save_dir = PathBuf::from(saved);
         }
-        // 读回持久化的设备名与可发现开关（设置页改过则覆盖默认机器名/默认开关）。
+        // Read back the persisted device name and discoverability switch: what the settings page
+        // changed wins over the default machine name and the default switch.
         if let Some(saved) = storage.setting("alias")? {
             let saved = saved.trim();
             if !saved.is_empty() {
@@ -419,8 +442,9 @@ impl LanService {
         if let Some(saved) = storage.setting("accept_incoming")? {
             config.accept_incoming = saved != "0";
         }
-        // 自动接收默认关闭：即便对端已配对/可信，首次仍逐次弹窗确认（纵深防御；
-        // mTLS 已把信任绑定到已验证证书，这里再降一档默认值）。显式开启持久化为 "1"。
+        // Auto-accept is off by default: even a paired, trusted peer is confirmed every time to
+        // begin with. Defence in depth - mTLS already binds trust to a verified certificate, and
+        // this takes the default down one notch further. Turning it on persists "1".
         config.auto_accept_trusted = match storage.setting("auto_accept")? {
             Some(v) => v != "0",
             None => false,
@@ -461,7 +485,7 @@ impl LanService {
         })
     }
 
-    /// 订阅事件流；上层据此向前端 emit `lan://*`。
+    /// Subscribes to the event stream, which is what the layer above emits `lan://*` from.
     pub fn subscribe(&self) -> broadcast::Receiver<LanEvent> {
         self.events_tx.subscribe()
     }
@@ -474,7 +498,7 @@ impl LanService {
         &self.storage
     }
 
-    /// 本机设备指纹（自签证书 SHA-256）。
+    /// This machine's device fingerprint, the self-signed certificate's SHA-256.
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
     }
@@ -516,17 +540,18 @@ impl LanService {
         Ok(directory)
     }
 
-    /// 当前本机别名（设备名）。
+    /// This machine's current alias, its device name.
     pub fn alias(&self) -> String {
         self.alias.lock().expect("alias lock").clone()
     }
 
-    /// 是否对外可发现。
+    /// Whether we are discoverable.
     pub fn discoverable(&self) -> bool {
         self.discoverable.load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// 修改设备名：校验、持久化、立即对外重播（重启信标，对端 5s 内刷新到新名）。
+    /// Changes the device name: validated, persisted, and announced again at once by restarting
+    /// the beacon, so peers pick the new name up within 5s.
     pub async fn set_alias(&self, alias: &str) -> Result<()> {
         let alias = alias.trim();
         if alias.is_empty() || alias.chars().count() > 64 {
@@ -538,7 +563,7 @@ impl LanService {
         Ok(())
     }
 
-    /// 切换是否可被发现：持久化并即时启停信标。
+    /// Toggles discoverability: persisted, and the beacon starts or stops immediately.
     pub async fn set_discoverable(&self, on: bool) -> Result<()> {
         self.storage
             .save_setting("discoverable", if on { "1" } else { "0" })?;
@@ -548,21 +573,22 @@ impl LanService {
         Ok(())
     }
 
-    /// 是否接收入站传输。
+    /// Whether inbound transfers are accepted.
     pub fn accept_incoming(&self) -> bool {
         self.approver
             .accept_incoming
             .load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// 已配对设备是否自动接收。
+    /// Whether a paired device is accepted automatically.
     pub fn auto_accept_trusted(&self) -> bool {
         self.approver
             .auto_accept_trusted
             .load(std::sync::atomic::Ordering::SeqCst)
     }
 
-    /// 切换是否接收入站：持久化并即时作用到审批器。
+    /// Toggles whether inbound transfers are accepted: persisted, and applied to the approver
+    /// immediately.
     pub fn set_accept_incoming(&self, on: bool) -> Result<()> {
         self.storage
             .save_setting("accept_incoming", if on { "1" } else { "0" })?;
@@ -572,7 +598,7 @@ impl LanService {
         Ok(())
     }
 
-    /// 切换已配对设备是否自动接收：持久化并即时作用到审批器。
+    /// Toggles auto-accept for paired devices: persisted, and applied to the approver immediately.
     pub fn set_auto_accept(&self, on: bool) -> Result<()> {
         self.storage
             .save_setting("auto_accept", if on { "1" } else { "0" })?;
@@ -582,8 +608,9 @@ impl LanService {
         Ok(())
     }
 
-    /// 按当前别名/可发现状态重启发现（Bonjour + 组播信标）：停旧的；若可发现且
-    /// 接收端在运行则按新别名重起，对端很快刷新到新名。
+    /// Restarts discovery - Bonjour and the multicast beacon - against the current alias and
+    /// discoverability: the old one stops, and if we are discoverable and the receiver is running
+    /// it comes back up under the new alias, which peers pick up shortly.
     async fn refresh_beacon(&self) {
         if let Some(b) = self.bonjour.lock().expect("bonjour lock").take() {
             b.stop();
@@ -630,7 +657,7 @@ impl LanService {
         }
     }
 
-    /// 当前已知设备快照。
+    /// A snapshot of the devices known right now.
     pub fn devices(&self) -> Vec<DiscoveredDevice> {
         self.devices
             .lock()
@@ -640,12 +667,12 @@ impl LanService {
             .collect()
     }
 
-    /// 接收端已绑定的本地地址（未启动则为 None）。
+    /// The local address the receiver bound, or None when it is not running.
     pub async fn local_addr(&self) -> Option<SocketAddr> {
         self.receiver.lock().await.as_ref().map(|r| r.local_addr())
     }
 
-    /// 当前进行中的任务快照（非终态）。
+    /// A snapshot of the tasks in flight, meaning the ones not in a terminal state.
     pub fn transfers(&self) -> Vec<TransferTask> {
         self.tasks
             .lock()
@@ -656,39 +683,41 @@ impl LanService {
             .collect()
     }
 
-    /// 历史记录（最近在前）。
+    /// The history, most recent first.
     pub fn history(&self) -> Vec<storage::HistoryRow> {
         self.storage.list_history(200).unwrap_or_default()
     }
 
-    /// 清空历史记录。
+    /// Empties the history.
     pub fn clear_history(&self) -> Result<()> {
         self.storage.clear_history()
     }
 
-    /// 删除一条历史记录（按 id，文件或文本）。
+    /// Deletes one history record by id, file or text.
     pub fn remove_history(&self, id: &str) -> Result<()> {
         self.storage.remove_history(id).map(|_| ())
     }
 
-    /// 可信设备列表（TOFU 配对）。
+    /// The trusted devices, as paired through TOFU.
     pub fn trusted_devices(&self) -> Vec<storage::TrustedRow> {
         self.storage.list_trusted().unwrap_or_default()
     }
 
-    /// 解除某设备配对（从可信列表移除）。
+    /// Unpairs a device by removing it from the trusted list.
     pub fn unpair(&self, fingerprint: &str) -> Result<()> {
         self.storage.remove_trusted(fingerprint)
     }
 
-    /// 启动接收端（HTTP，明文）与组播发现。幂等：已启动则直接返回。
+    /// Starts the receiver, cleartext HTTP, and multicast discovery. Idempotent: already running
+    /// means it returns straight away.
     pub async fn start(&self) -> Result<()> {
         let mut guard = self.receiver.lock().await;
         if guard.is_some() {
             return Ok(());
         }
 
-        // 发现管道：接收端/组播把发现到的对端推进来，由此任务落入注册表并广播。
+        // The discovery pipe: the receiver and multicast push the peers they find in here, and
+        // this task is what records them in the registry and broadcasts the change.
         let (disc_tx, mut disc_rx) = mpsc::unbounded_channel::<transport::Discovered>();
         *self.disc_tx.lock().expect("disc_tx lock") = Some(disc_tx.clone());
         {
@@ -723,7 +752,8 @@ impl LanService {
             });
         }
 
-        // TTL 剔除任务：周期清理超时未再被任一发现源刷新的对端 → 前端自动显示离线。
+        // The TTL eviction task: a peer that no discovery source has refreshed in time is dropped
+        // periodically, which is how the frontend comes to show it offline on its own.
         {
             let devices = self.devices.clone();
             let last_seen = self.last_seen.clone();
@@ -757,10 +787,13 @@ impl LanService {
             });
         }
 
-        // 保活任务：被动发现是边沿触发（Bonjour 仅在服务列表变化时回调；组播可能
-        // 被路由挡），持续在线的设备不会被重复上报，光靠 TTL 会把仍在线的设备误删
-        // （表现为"偶尔掉线"）。周期（< TTL）对已知设备做轻量 TCP 探活，通则续期
-        // last_seen，不通才交给 TTL 剔除。只探已知设备，开销很小。
+        // The keep-alive task. Passive discovery is edge-triggered: Bonjour calls back only when
+        // the service list changes, and multicast may be blocked by a router, so a device that
+        // simply stays online is never reported again. On TTL alone that device would be evicted
+        // while it is still there, which users see as "it drops out now and then". So every period
+        // (shorter than the TTL) the known devices get a light TCP liveness probe: one that answers
+        // has its last_seen renewed, and only one that does not is left to the TTL. Probing known
+        // devices only keeps the cost down.
         {
             let devices = self.devices.clone();
             let last_seen = self.last_seen.clone();
@@ -786,7 +819,8 @@ impl LanService {
             });
         }
 
-        // 传输更新管道：接收端上报进度/状态，由此任务维护任务表、广播事件、落历史。
+        // The transfer-update pipe: the receiver reports progress and state, and this task is what
+        // keeps the task table current, broadcasts the events and writes the history.
         let (transfer_tx, mut transfer_rx) = mpsc::unbounded_channel::<TransferUpdate>();
         *self.transfer_tx.lock().expect("transfer tx lock") = Some(transfer_tx.clone());
         {
@@ -824,9 +858,11 @@ impl LanService {
         .await?;
         *guard = Some(receiver);
 
-        // Bonjour + 组播发现（均 best-effort）：失败不影响接收端运行。
+        // Bonjour and multicast discovery, both best-effort: a failure in either leaves the
+        // receiver running.
         if self.discoverable() {
-            // Bonjour/DNS-SD：全平台主发现（含 iOS，免组播权限）。
+            // Bonjour/DNS-SD, the primary discovery everywhere, iOS included, where it needs no
+            // multicast entitlement.
             match bonjour::Bonjour::start(
                 &device.alias,
                 self.config.device_type,
@@ -837,7 +873,7 @@ impl LanService {
                 Ok(b) => *self.bonjour.lock().expect("bonjour lock") = Some(b),
                 Err(e) => log::warn!("Bonjour 发现启动失败: {e}"),
             }
-            // UDP 组播：兼容原版 LocalSend。
+            // UDP multicast, for compatibility with LocalSend proper.
             match discovery::Beacon::start(device, disc_tx).await {
                 Ok(beacon) => {
                     *self.beacon.lock().await = Some(beacon);
@@ -850,7 +886,7 @@ impl LanService {
         Ok(())
     }
 
-    /// 停止接收端与组播发现，释放端口与后台任务。
+    /// Stops the receiver and multicast discovery, releasing the port and the background tasks.
     pub async fn stop(&self) -> Result<()> {
         if let Some(b) = self.bonjour.lock().expect("bonjour lock").take() {
             b.stop();
@@ -864,7 +900,8 @@ impl LanService {
         Ok(())
     }
 
-    /// 触发一次主动发现：重新广播 announce，并重发当前设备列表。
+    /// Kicks off one active discovery: the announce goes out again and the current device list is
+    /// re-emitted.
     pub async fn refresh_devices(&self) -> Result<()> {
         if let Some(beacon) = self.beacon.lock().await.as_ref() {
             let _ = beacon.announce().await;
@@ -874,12 +911,14 @@ impl LanService {
         Ok(())
     }
 
-    /// 手动按地址添加设备（LAN-001 手动连接）：拉取对端 /info 并登记。
+    /// Adds a device by address (the manual connection of LAN-001): fetches the peer's /info and
+    /// records it.
     pub async fn add_manual_device(&self, addr: SocketAddr) -> Result<DiscoveredDevice> {
         let addr = connect_addr(addr);
         let scheme = if self.config.use_tls { "https" } else { "http" };
         let url = format!("{scheme}://{addr}{}/info", protocol::API_PREFIX);
-        // 首次探测：https 下接受任意自签证书以读取对端指纹（TOFU）。
+        // The first probe: over https any self-signed certificate is accepted, because reading the
+        // peer's fingerprint is the whole point (TOFU).
         let info: DeviceInfo = tls::client(self.config.use_tls, None, Some(&self.identity))?
             .get(url)
             .send()
@@ -912,9 +951,11 @@ impl LanService {
         Ok(dd)
     }
 
-    /// TCP 单播扫描兜底：探活本机各 /24 内 `:DEFAULT_PORT` 开放的主机并拉 `/info`
-    /// 登记。组播被网络/路由挡住、或对端无组播权限（iOS）时用它发现对端——纯单播，
-    /// 不依赖组播。开放的主机复用 [`add_manual_device`]（含 mTLS 客户端证书）。
+    /// The unicast TCP scan backstop: it probes the hosts in each of our /24s that have
+    /// `:DEFAULT_PORT` open, then fetches `/info` and records them. This is how peers are found when
+    /// multicast is blocked by the network or a router, or when the peer has no multicast
+    /// entitlement (iOS) - it is pure unicast and leans on no multicast at all. An open host goes
+    /// through [`add_manual_device`], mTLS client certificate included.
     pub async fn scan_subnet(&self) -> Result<()> {
         use futures_util::stream::{self, StreamExt};
         let targets = scan::scan_targets(protocol::DEFAULT_PORT);
@@ -928,7 +969,8 @@ impl LanService {
         Ok(())
     }
 
-    /// 向指定指纹的对端发送文件，返回各任务 id。地址由注册表解析，过程上报任务状态。
+    /// Sends files to the peer with a given fingerprint and returns a task id per file. The
+    /// address comes from the registry, and the task state is reported as it goes.
     pub async fn send_files(&self, fingerprint: &str, paths: Vec<PathBuf>) -> Result<Vec<String>> {
         let device = {
             let reg = self.devices.lock().expect("devices lock");
@@ -942,8 +984,10 @@ impl LanService {
             let task_id = Uuid::new_v4().to_string();
             match self.send_one(task_id.clone(), &device, &path).await {
                 Ok(()) => ids.push(task_id),
-                // 用户取消：任务状态已通过 Finished(Canceled) 事件上报（气泡显示「已取消」），
-                // 不作为错误上抛，否则前端会把取消弹成「局域网传输出错」。跳过该文件、继续剩余。
+                // The user cancelled. The state already went out as a Finished(Canceled) event,
+                // which the bubble shows as cancelled, so it must not be raised as an error too:
+                // the frontend would turn a cancellation into "the LAN transfer failed". Skip this
+                // file and carry on with the rest.
                 Err(LanError::Canceled) => continue,
                 Err(e) => return Err(e),
             }
@@ -951,7 +995,8 @@ impl LanService {
         Ok(ids)
     }
 
-    /// 发送单个文件任务：可被取消/暂停。暂停时保留 (对端, 路径) 供恢复续发。
+    /// One file-sending task, which can be cancelled or paused. A pause keeps the (peer, path) so
+    /// resuming can send on from there.
     async fn send_one(
         &self,
         task_id: String,
@@ -1006,7 +1051,8 @@ impl LanService {
         };
         self.cancels.lock().expect("cancels lock").remove(&task_id);
 
-        // 取消源于暂停则记作 Paused 并保留续传信息。
+        // A cancellation that came from a pause is recorded as Paused, and what resuming needs is
+        // kept.
         let paused = matches!(outcome, Err(LanError::Canceled))
             && self.pausing.lock().expect("pausing lock").remove(&task_id);
         let state = match &outcome {
@@ -1058,7 +1104,8 @@ impl LanService {
         Ok(row)
     }
 
-    /// 处置一个待确认的接收请求（由前端在 IncomingRequest 后调用）。
+    /// Disposes of an incoming request awaiting confirmation. The frontend calls this after an
+    /// IncomingRequest.
     pub async fn respond_incoming(&self, task_id: &str, decision: IncomingDecision) -> Result<()> {
         let tx = self
             .approver
@@ -1079,7 +1126,8 @@ impl LanService {
         Ok(())
     }
 
-    /// 主动向某设备发起配对（LAN-007）：POST /pair 带本机信息，对端用户接受则互记可信。
+    /// Starts a pairing with a device (LAN-007): POST /pair carries our details, and if the user
+    /// on the other side accepts, the two record each other as trusted.
     pub async fn pair(&self, fingerprint: &str) -> Result<()> {
         let device = {
             let reg = self.devices.lock().expect("devices lock");
@@ -1123,7 +1171,8 @@ impl LanService {
         }
     }
 
-    /// 响应一个收到的配对请求（前端在 PairRequest 后调用）。接受即把对端记为可信。
+    /// Answers a pairing request we received; the frontend calls this after a PairRequest.
+    /// Accepting is what records the peer as trusted.
     pub async fn respond_pair(&self, request_id: &str, accept: bool) -> Result<()> {
         let tx = self
             .approver
@@ -1138,8 +1187,9 @@ impl LanService {
         Ok(())
     }
 
-    /// 响应一个收到的拉取同步请求（前端在 SyncRequest 后调用）。接受时上层把采集好的
-    /// 配置 payload 一并传入，由此完成被阻塞的 /sync 响应；拒绝则传空（会回 403）。
+    /// Answers a config-pull request we received; the frontend calls this after a SyncRequest. To
+    /// accept, the layer above passes the config payload it has collected, which completes the
+    /// blocked /sync response; to refuse it passes nothing, and /sync answers 403.
     pub async fn respond_sync(
         &self,
         request_id: &str,
@@ -1159,8 +1209,9 @@ impl LanService {
         Ok(())
     }
 
-    /// 主动从某设备「拉取」配置：POST /sync 带本机信息，对端用户确认后在响应体返回
-    /// 配置 payload（不透明字符串，由前端采集/应用）。不建立配对。
+    /// Pulls the config from a device: POST /sync carries our details, and once the user over
+    /// there confirms, the config payload comes back in the response body - an opaque string the
+    /// frontend collects and applies. No pairing is established.
     pub async fn sync_pull(&self, fingerprint: &str) -> Result<String> {
         let device = {
             let reg = self.devices.lock().expect("devices lock");
@@ -1182,7 +1233,8 @@ impl LanService {
             .json(&messages::SyncRequest {
                 info: self.local_device_info(),
             })
-            // 客户端超时 > 对端 30s 确认窗，避免确认前就断开。
+            // The client timeout is longer than the peer's 30s confirmation window, or we would
+            // hang up before the user over there got to confirm.
             .timeout(Duration::from_secs(45))
             .send()
             .await?;
@@ -1199,14 +1251,16 @@ impl LanService {
         }
     }
 
-    /// 与某设备（指纹）的会话时间线（文本+文件合并，按时间正序）。
+    /// The conversation timeline with one device, by fingerprint: text and files merged, oldest
+    /// first.
     pub fn conversation(&self, fingerprint: &str) -> Vec<storage::HistoryRow> {
         self.storage
             .list_conversation(fingerprint, 500)
             .unwrap_or_default()
     }
 
-    /// 暂停进行中的发送（保留接收端 .part，之后可 [`resume`](Self::resume) 续传）。
+    /// Pauses a send in flight. The receiver's .part file is kept, so
+    /// [`resume`](Self::resume) can carry on from it later.
     pub async fn pause(&self, task_id: &str) -> Result<()> {
         self.pausing
             .lock()
@@ -1230,7 +1284,7 @@ impl LanService {
         }
     }
 
-    /// 恢复已暂停的发送：从接收端已收偏移续发（断点续传）。
+    /// Resumes a paused send, carrying on from the offset the receiver already holds.
     pub async fn resume(&self, task_id: &str) -> Result<()> {
         let entry = self.paused.lock().expect("paused lock").remove(task_id);
         let Some((device, path)) = entry else {
@@ -1239,7 +1293,8 @@ impl LanService {
         self.send_one(task_id.to_string(), &device, &path).await
     }
 
-    /// 取消进行中的传输（发送或接收）。幂等：无此在途任务则无操作。
+    /// Cancels a transfer in flight, sending or receiving. Idempotent: with no such task in
+    /// flight it does nothing.
     pub async fn cancel(&self, task_id: &str) -> Result<()> {
         if let Some(token) = self.cancels.lock().expect("cancels lock").get(task_id) {
             token.cancel();
@@ -1248,7 +1303,8 @@ impl LanService {
     }
 }
 
-/// 把未指定地址（0.0.0.0 / ::）归一到回环，便于连接本机绑定的接收端。
+/// Normalises an unspecified address (0.0.0.0 or ::) to loopback, so the receiver bound on this
+/// machine can be connected to.
 fn connect_addr(addr: SocketAddr) -> SocketAddr {
     if addr.ip().is_unspecified() {
         SocketAddr::new(std::net::Ipv4Addr::LOCALHOST.into(), addr.port())
@@ -1257,7 +1313,8 @@ fn connect_addr(addr: SocketAddr) -> SocketAddr {
     }
 }
 
-/// 处理一条传输更新：维护任务表、广播事件，结束时落历史。
+/// Handles one transfer update: keeps the task table current, broadcasts the event, and writes
+/// the history once it ends.
 fn drain_transfer_update(
     tasks: &Arc<Mutex<HashMap<String, TransferTask>>>,
     events: &broadcast::Sender<LanEvent>,
@@ -1286,7 +1343,8 @@ fn drain_transfer_update(
             }));
         }
         TransferUpdate::Finished(task) if task.state == TransferState::Paused => {
-            // 暂停：保留在任务表（可恢复），不落历史。
+            // Paused: it stays in the task table so it can resume, and nothing is written to the
+            // history.
             tasks
                 .lock()
                 .expect("tasks lock")
@@ -1342,22 +1400,23 @@ mod tests {
         let mut config = LanConfig::new(name, dir.join("data"), dir.join("save"));
         std::fs::create_dir_all(&config.data_dir).unwrap();
         std::fs::create_dir_all(&config.default_save_dir).unwrap();
-        config.listen_port = 0; // 临时端口，避免占用 53317
-        config.discoverable = false; // 测试不起组播，规避环境依赖
-        config.use_tls = false; // 测试走明文 HTTP
+        config.listen_port = 0; // an ephemeral port, so 53317 stays free
+        config.discoverable = false; // no multicast in tests: it would depend on the environment
+        config.use_tls = false; // tests run over cleartext HTTP
         Arc::new(LanService::new(config).unwrap())
     }
 
-    /// 走真实 HTTPS + 强制 mTLS 的服务（信任/自动接收/配对类测试用）。
-    /// 明文模式下对端无客户端证书 => 已验证指纹为空 => 不可能命中信任，
-    /// 因此凡依赖"可信对端"的测试都必须经此走 TLS，并用对方的**真实**证书指纹建立信任。
+    /// A service over real HTTPS with mTLS required, for the trust, auto-accept and pairing tests.
+    /// In cleartext a peer presents no client certificate, so the verified fingerprint is empty and
+    /// trust can never match. Every test that leans on a trusted peer therefore has to come through
+    /// here, over TLS, and establish trust with the peer's **real** certificate fingerprint.
     fn make_service_tls(dir: &std::path::Path, name: &str) -> Arc<LanService> {
         let mut config = LanConfig::new(name, dir.join("data"), dir.join("save"));
         std::fs::create_dir_all(&config.data_dir).unwrap();
         std::fs::create_dir_all(&config.default_save_dir).unwrap();
         config.listen_port = 0;
         config.discoverable = false;
-        // use_tls 保持默认 true。
+        // use_tls stays at its default, true.
         Arc::new(LanService::new(config).unwrap())
     }
 
@@ -1396,7 +1455,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let receiver_dir = dir.path().join("receiver");
         let sender_dir = dir.path().join("sender");
-        // mTLS 下文本消息携带已验证指纹，走真实 HTTPS。
+        // Under mTLS a text message carries a verified fingerprint, so this runs over real HTTPS.
         let receiver = make_service_tls(&receiver_dir, "receiver");
         let sender = make_service_tls(&sender_dir, "sender");
         receiver.start().await.unwrap();
@@ -1458,7 +1517,8 @@ mod tests {
             .is_err());
         assert_eq!(service.save_directory(), next.canonicalize().unwrap());
 
-        // mTLS 下接收端以"已验证证书指纹"判断信任：须信任发送端的真实身份指纹，而非自报字符串。
+        // Under mTLS the receiver decides trust on the verified certificate fingerprint, so what
+        // has to be trusted is the sender's real identity fingerprint, not a string it claims.
         let sender = make_service_tls(&dir.path().join("send"), "sender");
         sender.start().await.unwrap();
         service
@@ -1502,7 +1562,7 @@ mod tests {
         let save_dir = service.config().default_save_dir.clone();
         service.start().await.unwrap();
 
-        // 收到 IncomingRequest 后 accept。
+        // Accept once the IncomingRequest arrives.
         let mut events = service.subscribe();
         let svc = service.clone();
         let approver = tokio::spawn(async move {
@@ -1534,7 +1594,8 @@ mod tests {
         let got = tokio::fs::read(save_dir.join("f.bin")).await.unwrap();
         assert_eq!(got, payload);
 
-        // 历史应记录一条已完成的接收记录（drain 为异步，轮询等待）。
+        // The history must end up with one completed receive record. The drain is async, so poll
+        // for it.
         let mut rows = Vec::new();
         for _ in 0..50 {
             rows = service.history();
@@ -1547,7 +1608,8 @@ mod tests {
         assert_eq!(rows[0].direction, "receive");
         assert_eq!(rows[0].state, "COMPLETED");
 
-        // 接受后发送方应被记为可信设备（按已验证证书指纹 TOFU）。
+        // After acceptance the sender must be recorded as trusted, TOFU on the verified
+        // certificate fingerprint.
         assert!(service
             .trusted_devices()
             .iter()
@@ -1561,7 +1623,7 @@ mod tests {
     async fn send_files_resolves_manually_added_device() {
         let dir = tempfile::tempdir().unwrap();
 
-        // 对端：AcceptAll 接收端。
+        // The peer: a receiver that accepts everything.
         let peer_save = dir.path().join("peer-save");
         tokio::fs::create_dir_all(&peer_save).await.unwrap();
         let peer = transport::Receiver::start(
@@ -1577,7 +1639,7 @@ mod tests {
         .unwrap();
         let peer_addr = peer.local_addr();
 
-        // 发送端 LanService：手动添加对端后按指纹发送。
+        // The sending LanService: add the peer by hand, then send by fingerprint.
         let service = make_service(dir.path(), "sender");
         service.start().await.unwrap();
         let dd = service.add_manual_device(peer_addr).await.unwrap();
@@ -1617,7 +1679,7 @@ mod tests {
         std::fs::create_dir_all(&config.default_save_dir).unwrap();
         config.listen_port = 0;
         config.discoverable = false;
-        // use_tls 保持默认 true：真正走 HTTPS。
+        // use_tls stays at its default, true: this really does run over HTTPS.
         let service = Arc::new(LanService::new(config).unwrap());
         let save_dir = service.config().default_save_dir.clone();
         let fingerprint = service.fingerprint().to_string();
@@ -1641,10 +1703,10 @@ mod tests {
         let payload = vec![5u8; 300 * 1024];
         tokio::fs::write(&src, &payload).await.unwrap();
 
-        // mTLS：发送端需出示自己的客户端证书。
+        // mTLS: the sender has to present its own client certificate.
         let sender_id = tls::Identity::load_or_create(&dir.path().join("sender-id")).unwrap();
 
-        // 正确指纹：HTTPS 传输成功。
+        // The right fingerprint: the HTTPS transfer succeeds.
         transport::send_file(
             &format!("https://127.0.0.1:{port}"),
             &peer_info("sender", "s-fp"),
@@ -1660,7 +1722,8 @@ mod tests {
             payload
         );
 
-        // 错误指纹：TLS 握手阶段即被拒（证明确实在做 pinning，而非仅加密）。
+        // The wrong fingerprint is refused in the TLS handshake itself, which is what proves the
+        // pinning is real and not just encryption.
         let mismatch = transport::send_file(
             &format!("https://127.0.0.1:{port}"),
             &peer_info("sender", "s-fp"),
@@ -1674,9 +1737,11 @@ mod tests {
         service.stop().await.unwrap();
     }
 
-    /// 修复验证：接收端只认 mTLS 握手验证过的客户端证书指纹，不认请求体自报的指纹。
-    /// 冒充者即便在 info.fingerprint 里填上可信设备的指纹，只要出示的是自己的证书，
-    /// 就不会被自动接收（落回交互审批），而真正可信的对端照常自动接收。
+    /// Verifies the fix: the receiver trusts only the client certificate fingerprint the mTLS
+    /// handshake verified, never the one the request body claims. An impostor that writes a trusted
+    /// device's fingerprint into info.fingerprint but presents its own certificate is not accepted
+    /// automatically - it falls back to interactive approval - while a genuinely trusted peer is
+    /// accepted automatically as before.
     #[tokio::test]
     async fn tls_rejects_body_asserted_trusted_fingerprint_from_untrusted_cert() {
         let dir = tempfile::tempdir().unwrap();
@@ -1685,7 +1750,8 @@ mod tests {
         let save_dir = recv.config().default_save_dir.clone();
         let port = recv.local_addr().await.unwrap().port();
 
-        // 真正可信的发送端：recv 信任其**真实证书指纹**并开启自动接收。
+        // The genuinely trusted sender: recv trusts its **real certificate fingerprint** and has
+        // auto-accept on.
         let trusted = make_service_tls(&dir.path().join("trusted"), "trusted");
         trusted.start().await.unwrap();
         recv.storage
@@ -1693,7 +1759,7 @@ mod tests {
             .unwrap();
         recv.set_auto_accept(true).unwrap();
 
-        // 控制组：可信端发送 => 自动接收、落盘，无需审批。
+        // The control: the trusted peer sends, and it is accepted and written out with no approval.
         let ok = dir.path().join("ok.bin");
         std::fs::write(&ok, b"from the real trusted peer").unwrap();
         let dd = trusted
@@ -1712,28 +1778,31 @@ mod tests {
         .await
         .expect("可信端应被自动接收");
 
-        // 冒充者：出示自己的证书，却在请求体里自报可信端的指纹。
+        // The impostor: it presents its own certificate but claims the trusted peer's fingerprint
+        // in the request body.
         let attacker_id = tls::Identity::load_or_create(&dir.path().join("attacker")).unwrap();
         assert_ne!(attacker_id.fingerprint, trusted.fingerprint());
         let evil = dir.path().join("evil.bin");
         std::fs::write(&evil, b"malware from impostor").unwrap();
 
-        // 订阅事件：冒充者若被弹到 IncomingRequest，即证明"未被当作可信自动接收"。
+        // Subscribe to the events: an IncomingRequest for the impostor is exactly the proof that
+        // it was not taken as trusted and accepted automatically.
         let mut events = recv.subscribe();
         let spoofed_fp = trusted.fingerprint().to_string();
         let recv_fp = recv.fingerprint().to_string();
         let attacker = tokio::spawn(async move {
             transport::send_file(
                 &format!("https://127.0.0.1:{port}"),
-                &peer_info("trusted", &spoofed_fp), // 自报可信指纹
+                &peer_info("trusted", &spoofed_fp), // claims the trusted fingerprint
                 &evil,
                 Some(recv_fp),
-                Some(&attacker_id), // 实际出示的是冒充者自己的证书
+                Some(&attacker_id), // but presents the impostor's own certificate
             )
             .await
         });
 
-        // 必须落到交互审批（即未自动接收），否则漏洞仍在。
+        // It has to land in interactive approval, meaning it was not auto-accepted; otherwise the
+        // hole is still open.
         let task_id = tokio::time::timeout(Duration::from_secs(5), async {
             loop {
                 if let Ok(LanEvent::IncomingRequest { task_id, .. }) = events.recv().await {
@@ -1744,7 +1813,8 @@ mod tests {
         .await
         .expect("冒充者绝不能被自动接收，必须落回人工审批");
 
-        // 拒绝之：冒充文件不得落盘，冒充发送以错误结束。
+        // Refuse it: the impostor's file must not reach the disk, and its send has to end in an
+        // error.
         recv.respond_incoming(&task_id, IncomingDecision::Reject)
             .await
             .unwrap();
@@ -1758,7 +1828,8 @@ mod tests {
     #[tokio::test]
     async fn cancel_aborts_in_flight_send() {
         let dir = tempfile::tempdir().unwrap();
-        // 接收端：审批不应答，使发送端 prepare-upload 一直阻塞。
+        // The receiver never answers the approval, which leaves the sender's prepare-upload
+        // blocked.
         let recv = make_service(&dir.path().join("r"), "recv");
         recv.start().await.unwrap();
         let recv_port = recv.local_addr().await.unwrap().port();
@@ -1778,7 +1849,7 @@ mod tests {
         let fp = dd.fingerprint.clone();
         let handle = tokio::spawn(async move { sender.send_files(&fp, vec![src]).await });
 
-        // 等 Started 事件拿到 task id 后取消在途发送。
+        // Wait for the Started event to get the task id, then cancel the send in flight.
         let task_id = loop {
             if let Ok(LanEvent::TransferChanged(t)) = events.recv().await {
                 if !t.state.is_terminal() {
@@ -1788,8 +1859,8 @@ mod tests {
         };
         send.cancel(&task_id).await.unwrap();
 
-        // 用户取消是干净返回（不作为错误上抛，避免前端弹「传输出错」），
-        // 但仍落一条 CANCELED 历史。
+        // A user's cancellation returns cleanly and is not raised as an error, so the frontend
+        // does not report a failed transfer - but a CANCELED history record is still written.
         assert!(handle.await.unwrap().is_ok());
         let mut rows = Vec::new();
         for _ in 0..50 {
@@ -1816,7 +1887,7 @@ mod tests {
         let recv_port = recv.local_addr().await.unwrap().port();
         let save_dir = recv.config().default_save_dir.clone();
 
-        // 接收端审批：仅当 accepting=true（即恢复阶段）时接受。
+        // The receiver's approval accepts only while accepting=true, which is the resume phase.
         let accepting = Arc::new(AtomicBool::new(false));
         let acc = accepting.clone();
         let mut recv_events = recv.subscribe();
@@ -1844,7 +1915,7 @@ mod tests {
         let payload = vec![4u8; 256 * 1024];
         tokio::fs::write(&src, &payload).await.unwrap();
 
-        // 启动发送，拿到 task id 后暂停。
+        // Start the send, then pause it once the task id is in hand.
         let mut send_events = send.subscribe();
         let sender = send.clone();
         let fp = dd.fingerprint.clone();
@@ -1858,9 +1929,9 @@ mod tests {
             }
         };
         send.pause(&task_id).await.unwrap();
-        handle.await.unwrap().unwrap(); // 暂停不算错误
+        handle.await.unwrap().unwrap(); // a pause is not an error
 
-        // 任务应标记 PAUSED 并保留在任务表（drain 异步，轮询）。
+        // The task must be marked PAUSED and stay in the task table. The drain is async, so poll.
         let mut paused_seen = false;
         for _ in 0..50 {
             if send
@@ -1875,7 +1946,7 @@ mod tests {
         }
         assert!(paused_seen);
 
-        // 恢复 → 完成。
+        // Resume, and it completes.
         accepting.store(true, Ordering::SeqCst);
         send.resume(&task_id).await.unwrap();
         approver.await.unwrap();
@@ -1888,7 +1959,8 @@ mod tests {
     #[tokio::test]
     async fn pairing_then_auto_accepts_and_threads_conversation() {
         let dir = tempfile::tempdir().unwrap();
-        // 配对与配对后自动接收都依赖"可信对端"，必须走真实 mTLS。
+        // Pairing, and auto-accept after pairing, both lean on a trusted peer, so this has to run
+        // over real mTLS.
         let recv = make_service_tls(&dir.path().join("r"), "recv");
         recv.start().await.unwrap();
         let recv_port = recv.local_addr().await.unwrap().port();
@@ -1902,7 +1974,7 @@ mod tests {
             .unwrap();
         assert!(!peer.trusted);
 
-        // recv 收到配对请求后接受。
+        // recv accepts the pairing request when it arrives.
         let mut recv_events = recv.subscribe();
         let recv2 = recv.clone();
         let pair_approver = tokio::spawn(async move {
@@ -1916,7 +1988,7 @@ mod tests {
         send.pair(&peer.fingerprint).await.unwrap();
         pair_approver.await.unwrap();
 
-        // 双方互为可信。
+        // Each side now trusts the other.
         assert!(send
             .trusted_devices()
             .iter()
@@ -1926,8 +1998,9 @@ mod tests {
             .iter()
             .any(|t| t.fingerprint == send.fingerprint()));
 
-        // 配对后发文件：接收端自动接收，无需 respond_incoming。
-        // auto_accept 默认已关，显式开启以验证"配对即自动接收"。
+        // Sending a file after pairing: the receiver takes it automatically, with no
+        // respond_incoming. auto_accept is off by default, so it is turned on explicitly here to
+        // check that pairing does bring auto-accept with it.
         recv.set_auto_accept(true).unwrap();
         let src = dir.path().join("paired.bin");
         let payload = vec![8u8; 100 * 1024];
@@ -1950,7 +2023,8 @@ mod tests {
             payload
         );
 
-        // 会话按设备分线：send 侧该会话有一条发送记录。
+        // Conversations are threaded per device: on the send side that conversation holds one
+        // send record.
         let mut conv = Vec::new();
         for _ in 0..100 {
             conv = send.conversation(&peer.fingerprint);
@@ -1962,7 +2036,8 @@ mod tests {
         assert!(conv
             .iter()
             .any(|r| r.file_name == "paired.bin" && r.direction == "send"));
-        // recv 侧会话（按 send 指纹）有一条接收记录，且带本地保存路径。
+        // On the recv side the conversation, keyed by send's fingerprint, holds one receive record,
+        // and it carries the local save path.
         let rconv = recv.conversation(send.fingerprint());
         assert!(rconv
             .iter()

@@ -71,7 +71,8 @@ test("八类订阅使用打包转换器，并由实际 sing-box 内核检查生�
       const config = JSON.parse(await normalizeSubscription(source, convert));
       assert(config.outbounds.some((o: any) => o.tag === "Node"));
       if (source.includes("Proxy")) assert(config.route.rules.length > 0);
-      // 桌面运行配置会补 direct，导入文件只保存用户提供的出站。
+      // The desktop's running config adds direct itself; the imported file keeps only the
+      // outbounds the user supplied.
       if (!config.outbounds.some((o: any) => o.tag === "direct"))
         config.outbounds.push({ type: "direct", tag: "direct" });
       const dir = await mkdtemp(join(tmpdir(), "clashnova-check-"));
@@ -153,7 +154,8 @@ test("常见 INI 协议和混淆参数由实际核心校验，Base64 包装不�
   assert.equal(await normalizeSubscription(Buffer.from(cases.Surge).toString("base64"), convert), plain);
 });
 
-// 通过独立的本地 SS 服务验证实际代理路径；不启动 TUN，不改系统代理或用户订阅。
+// Verifies the real proxy path through a local SS server of its own: no TUN is started, and
+// neither the system proxy nor the user's subscriptions are touched.
 test("八类订阅实际启动内核，传输经代理到达目标且拒绝规则生效", { timeout: 30000 }, async t => {
   try {
     await access(core);

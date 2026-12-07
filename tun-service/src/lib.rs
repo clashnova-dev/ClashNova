@@ -2,6 +2,7 @@
 pub mod message;
 pub mod rule_cache;
 pub mod runtime_log;
+pub mod log_rate;
 use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
     Aes256Gcm, Nonce,
@@ -20,7 +21,7 @@ pub const PORT: u16 = 47653;
 /// instead of sending a config the installed service would reject.
 /// 2: device options (stack, route exclusions, Linux auto_redirect), binary digests in responses,
 ///    and the kill switch (`Arm`, `Release`, `blocking`).
-// 3: 受保护的模式交接，以及只含 mixed 入站的服务进程。
+// 3: the protected mode handover, and a service process with a mixed inbound only.
 pub const PROTOCOL: u32 = 3;
 /// The virtual device's own addresses. They are fixed because the kill switch recognises
 /// traffic that is already inside the tunnel by them.
@@ -108,7 +109,8 @@ impl Credentials {
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     Status,
-    /// 交接前先阻断直连；必须明确完成或取消，不能因启动较慢而超时放行。
+    /// Blocks direct traffic before the handover. It has to be finished or cancelled
+    /// explicitly: a slow start must never time out into letting traffic through.
     ProtectSwitch,
     FinishSwitch {
         session: String,
@@ -334,10 +336,12 @@ pub fn validate_profile_options(config: &Value) -> Result<()> {
         match value {
             Value::Object(map) => {
                 for (key, value) in map {
-                    // 标签引用和内联规则不访问文件；内联内容仍接受下面的递归安全检查。
-                    // 远程规则集走 https 拉取、仅驻内存（cache_file 被剥除），不触碰本地文件，
-                    // 因此任意 https 来源放行（issue #5）；本地规则集仍禁止特权核心读取，
-                    // 非 https 来源一律拒绝。
+                    // Tag references and inline rules touch no file; inline content still goes
+                    // through the recursive safety check below. A remote rule set is fetched over
+                    // https and kept in memory only (cache_file is stripped), so it never reaches
+                    // the local filesystem: that is why any https source is allowed (issue #5).
+                    // A local rule set would have the privileged core read a local file, and a
+                    // non-https source is refused outright.
                     if key == "rule_set"
                         && !(value.is_string() || value.as_array().is_some_and(|items| {
                             items.iter().all(|item| {
@@ -591,7 +595,8 @@ mod tests {
     }
     #[test]
     fn allows_https_remote_rule_sets_and_rejects_local_ones() {
-        // 规则里的标签引用(字符串)放行,配套定义为远程 https 源。
+        // A tag reference in a rule (a bare string) is allowed when its definition is a
+        // remote https source.
         let mut c = config();
         c["route"]["rule_set"] = serde_json::json!([
             {"type":"remote","tag":"geosite-cn","format":"binary","url":"https://cdn.jsdelivr.net/gh/SagerNet/sing-geosite@rule-set/geosite-cn.srs"}
@@ -605,20 +610,21 @@ mod tests {
         assert!(validate_profile_options(&untrusted_cache).is_err());
         let sanitized = safe_config(untrusted_cache).unwrap();
         assert!(sanitized["experimental"]["cache_file"].is_null());
-        // 任意 https 远程来源放行:只走网络、驻内存,不触碰本地文件(issue #5)。
+        // Any https remote source is allowed: network only, memory only, no local file
+        // is touched (issue #5).
         c["route"]["rule_set"] = serde_json::json!([{"type":"remote","tag":"x","format":"binary","url":"https://raw.githubusercontent.com/SagerNet/sing-geosite/rule-set/geosite-cn.srs"}]);
         assert!(safe_config(c.clone()).is_ok());
-        // local 规则集(root 读本地文件)拒绝。
+        // A local rule set would make root read a local file, so it is refused.
         c["route"]["rule_set"] =
             serde_json::json!([{"type":"local","tag":"x","format":"binary","path":"/etc/shadow"}]);
         assert!(safe_config(c.clone()).is_err());
-        // 非 https 拒绝。
+        // Anything but https is refused.
         c["route"]["rule_set"] = serde_json::json!([{"type":"remote","tag":"x","format":"binary","url":"http://cdn.jsdelivr.net/x.srs"}]);
         assert!(safe_config(c.clone()).is_err());
-        // url 缺失/非字符串的远程定义拒绝。
+        // A remote definition whose url is missing or not a string is refused.
         c["route"]["rule_set"] = serde_json::json!([{"type":"remote","tag":"x","format":"binary"}]);
         assert!(safe_config(c.clone()).is_err());
-        // 规则 matcher 里混入对象想夹带 local path,拒绝。
+        // An object smuggled into a rule matcher to sneak in a local path is refused.
         c["route"]["rule_set"] = serde_json::json!([]);
         c["route"]["rules"] = serde_json::json!([{"rule_set":[{"type":"local","path":"/etc/shadow"}],"outbound":"direct"}]);
         assert!(safe_config(c).is_err());

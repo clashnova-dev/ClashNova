@@ -1,9 +1,10 @@
-//! Tauri 适配层：把 lan-service 的 `LanService` 暴露为 Tauri 命令。
+//! The Tauri adapter layer: it exposes lan-service's `LanService` as Tauri commands.
 //!
 //! Files and approved text messages share device discovery and the LAN listener.
 //!
-//! 约定：命令参数用单字名（`task`/`dir`/`paths`…），规避前端 camelCase 与
-//! Rust snake_case 的映射歧义，与项目既有命令风格一致。
+//! By convention a command's arguments are single words (`task`, `dir`, `paths` and so on),
+//! which keeps the frontend's camelCase from mapping ambiguously onto Rust's snake_case and
+//! matches the command style the project already uses.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -16,14 +17,15 @@ use lan_service::protocol::DeviceType;
 use lan_service::transfer::TransferTask;
 use lan_service::{IncomingDecision, LanConfig, LanError, LanEvent, LanService};
 
-/// 会话历史单次拉取上限。
+/// How much conversation history one fetch may return.
 const HISTORY_LIMIT: u32 = 200;
 
-/// Managed state：持有配置与惰性创建的服务（创建会打开本地 SQLite）。
+/// The managed state: it holds the configuration and the lazily created service, whose creation
+/// opens the local SQLite database.
 pub struct LanTransferState {
     config: Mutex<LanConfig>,
     service: Mutex<Option<Arc<LanService>>>,
-    /// 事件转发器是否已挂上（只挂一次）。
+    /// Whether the event forwarder is attached. It is attached once and no more.
     started: Mutex<bool>,
 }
 
@@ -36,7 +38,8 @@ impl LanTransferState {
         }
     }
 
-    /// 惰性获取（或创建）服务。锁在本函数内释放，调用方可安全 `.await`。
+    /// Gets the service, creating it on first use. The lock is released inside this function, so
+    /// the caller can `.await` safely.
     fn service(&self) -> Result<Arc<LanService>, LanError> {
         let mut guard = self.service.lock().expect("lan service lock");
         if let Some(svc) = guard.as_ref() {
@@ -49,11 +52,12 @@ impl LanTransferState {
     }
 }
 
-/// 探测本机设备类型：桌面端区分笔记本/台式（按是否有电池），其它情况默认 Desktop。
+/// Detects this machine's device type. On the desktop a laptop is told from a tower by whether
+/// there is a battery; anything else falls back to Desktop.
 pub fn detect_device_type() -> DeviceType {
     #[cfg(target_os = "macos")]
     {
-        // Mac 机型名含 "Book" 即笔记本（MacBook / MacBook Pro / MacBook Air）。
+        // A Mac model name containing "Book" is a laptop: MacBook, MacBook Pro, MacBook Air.
         if let Ok(out) = std::process::Command::new("sysctl")
             .args(["-n", "hw.model"])
             .output()
@@ -66,7 +70,7 @@ pub fn detect_device_type() -> DeviceType {
     }
     #[cfg(target_os = "linux")]
     {
-        // 存在电池设备即视为笔记本。
+        // A battery device present means a laptop.
         let has_battery = std::fs::read_dir("/sys/class/power_supply")
             .map(|dir| {
                 dir.flatten().any(|e| {
@@ -95,7 +99,8 @@ pub fn detect_device_type() -> DeviceType {
 #[cfg(target_os = "windows")]
 fn detect_windows_device_type() -> DeviceType {
     use windows_sys::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
-    // BatteryFlag == 128 表示「无系统电池」→ 台式；否则视为笔记本。
+    // BatteryFlag == 128 means there is no system battery, so this is a tower; anything else is
+    // taken for a laptop.
     let mut status: SYSTEM_POWER_STATUS = unsafe { std::mem::zeroed() };
     if unsafe { GetSystemPowerStatus(&mut status) } != 0 {
         if status.BatteryFlag == 128 {
@@ -106,7 +111,7 @@ fn detect_windows_device_type() -> DeviceType {
     DeviceType::Desktop
 }
 
-/// 把核心错误映射为前端可翻译的 i18n key。
+/// Maps a core error onto an i18n key the frontend can translate.
 fn map_err(err: LanError) -> String {
     match err {
         LanError::Unimplemented(_) => "native.lanNotImplemented",
@@ -135,7 +140,7 @@ struct IncomingRequestView {
     text: Option<String>,
 }
 
-/// 把核心事件转发为前端 `lan://*` 事件。
+/// Forwards the core's events to the frontend as `lan://*` events.
 fn emit_event(app: &AppHandle, event: LanEvent) {
     match event {
         LanEvent::DevicesChanged(devices) => {
@@ -215,7 +220,8 @@ pub struct LocalDeviceView {
     pub fingerprint: String,
     pub device_type: DeviceType,
     pub port: u16,
-    /// 本机物理网卡私网 IPv4（供二维码直连）；无合适网卡时为 None。
+    /// The private IPv4 of a physical interface on this machine, which the QR code points at.
+    /// None when no interface fits.
     pub ip: Option<String>,
 }
 
@@ -230,7 +236,8 @@ pub struct LanSettingsView {
     pub max_concurrent: u32,
 }
 
-// 历史记录直接复用 lan_service::storage::HistoryRow（已是 camelCase 可序列化）。
+// History records reuse lan_service::storage::HistoryRow as they are: it already serializes in
+// camelCase.
 
 fn settings_view(config: &LanConfig) -> LanSettingsView {
     LanSettingsView {
@@ -265,7 +272,8 @@ pub async fn lan_get_local_device(
     })
 }
 
-/// 手动按地址添加设备（LAN-001 手动连接）：接受 `IP` 或 `IP:端口`，拉取 /info 并登记。
+/// Adds a device by address (the manual connection of LAN-001). It takes `IP` or `IP:port`,
+/// fetches /info and records it.
 #[tauri::command]
 pub async fn lan_add_manual_device(
     state: State<'_, LanTransferState>,
@@ -296,7 +304,8 @@ pub async fn lan_get_settings(
         let config = state.config.lock().expect("lan config lock");
         settings_view(&config)
     };
-    // 别名/可发现/保存目录以运行中的服务为准（持久化后的实时值）。
+    // The alias, the discoverability and the save directory come from the running service, which
+    // holds the live values as persisted.
     let service = state.service().map_err(map_err)?;
     view.alias = service.alias();
     view.discoverable = service.discoverable();
@@ -319,7 +328,8 @@ pub async fn lan_update_settings(
             .set_save_directory(std::path::Path::new(&settings.default_save_dir))
             .map_err(|_| "native.lanSaveDirectoryFailed".to_string())?
     };
-    // 设备名 / 可被发现：持久化并即时作用到运行中的服务（信标重播新名、启停发现）。
+    // The device name and discoverability are persisted and applied to the running service at
+    // once: the beacon re-announces the new name, and discovery starts or stops.
     service.set_alias(&settings.alias).await.map_err(map_err)?;
     service
         .set_discoverable(settings.discoverable)
@@ -338,7 +348,8 @@ pub async fn lan_update_settings(
         config.accept_incoming = settings.accept_incoming;
         config.auto_accept_trusted = settings.auto_accept_trusted;
         config.default_save_dir = directory;
-        // 注意：核心层暂无运行时 setter，并发数仅对下次新建服务生效（UI 当前未暴露该项）。
+        // The core has no runtime setter for this yet, so the concurrency only takes effect the
+        // next time the service is created. The UI does not expose it at the moment.
         config.max_concurrent = settings.max_concurrent.max(1) as usize;
         settings_view(&config)
     };
@@ -351,7 +362,8 @@ pub async fn lan_refresh_devices(state: State<'_, LanTransferState>) -> Result<(
     svc.refresh_devices().await.map_err(map_err)
 }
 
-/// TCP 单播扫描本机子网，发现组播到不了的对端（路由挡组播 / 对端无组播权限）。
+/// Scans this machine's subnets over unicast TCP to find the peers multicast cannot reach,
+/// because a router blocks it or because the peer has no multicast entitlement.
 #[tauri::command]
 pub async fn lan_scan_subnet(state: State<'_, LanTransferState>) -> Result<(), String> {
     let svc = state.service().map_err(map_err)?;
@@ -408,7 +420,8 @@ pub async fn lan_respond_incoming(
     svc.respond_incoming(&task, decision).await.map_err(map_err)
 }
 
-/// 向某设备发起配对（LAN-007）。配对成功后双方互信、自动接收。
+/// Starts a pairing with a device (LAN-007). Once it succeeds the two trust each other and
+/// accept automatically.
 #[tauri::command]
 pub async fn lan_pair(
     state: State<'_, LanTransferState>,
@@ -422,7 +435,7 @@ pub async fn lan_pair(
         .map_err(map_err)
 }
 
-/// 响应收到的配对请求（接受即把对端记为可信）。
+/// Answers a pairing request we received; accepting records the peer as trusted.
 #[tauri::command]
 pub async fn lan_respond_pair(
     state: State<'_, LanTransferState>,
@@ -437,7 +450,8 @@ pub async fn lan_respond_pair(
         .map_err(map_err)
 }
 
-/// 从某设备拉取配置同步：对端用户确认后返回其配置 payload（不透明字符串）。
+/// Pulls a config sync from a device: once the user over there confirms, its config payload
+/// comes back as an opaque string.
 #[tauri::command]
 pub async fn lan_sync_pull(
     state: State<'_, LanTransferState>,
@@ -451,7 +465,8 @@ pub async fn lan_sync_pull(
         .map_err(map_err)
 }
 
-/// 响应收到的拉取同步请求：接受时把采集好的本机配置 payload 传回（完成对端的 /sync 响应）。
+/// Answers a config-pull request we received. Accepting passes back the config payload we have
+/// collected, which completes the peer's /sync response.
 #[tauri::command]
 pub async fn lan_respond_sync(
     state: State<'_, LanTransferState>,
@@ -467,7 +482,7 @@ pub async fn lan_respond_sync(
         .map_err(map_err)
 }
 
-/// 取某设备的会话时间线（文本+文件，按时间正序）。
+/// Reads a device's conversation timeline: text and files, oldest first.
 #[tauri::command]
 pub async fn lan_get_conversation(
     state: State<'_, LanTransferState>,
@@ -543,7 +558,7 @@ pub async fn lan_reveal_path(
     .map_err(|e| e.to_string())?
 }
 
-/// 删除原文件并移除该条历史记录（右键菜单“删除”）。
+/// Deletes the file itself and removes its history record. This is Delete in the context menu.
 #[tauri::command]
 pub async fn lan_delete_file(
     state: State<'_, LanTransferState>,
@@ -552,9 +567,10 @@ pub async fn lan_delete_file(
 ) -> Result<(), String> {
     let service = state.service().map_err(map_err)?;
     if let Some(raw) = path.as_ref() {
-        // 仅允许删除传输历史登记过的绝对路径（纵深防御，与 open/reveal 一致）。
+        // Only an absolute path the transfer history recorded may be deleted. Defence in depth,
+        // the same rule as open and reveal.
         let file = recorded_file_path(service.storage(), raw)?;
-        // 文件已不在不算失败（可能被手动删过）。
+        // A file that is already gone is not a failure: someone may have deleted it by hand.
         if file.exists() {
             std::fs::remove_file(&file).map_err(|e| e.to_string())?;
         }
@@ -562,8 +578,9 @@ pub async fn lan_delete_file(
     service.remove_history(&id).map_err(map_err)
 }
 
-/// 把文件放入系统剪贴板（右键“复制”）：可在访达/资源管理器直接粘贴该文件。
-/// 仅允许复制传输历史登记过的绝对路径（纵深防御，与 open/reveal 一致）。
+/// Puts files on the system clipboard, which is Copy in the context menu, so they can be pasted
+/// straight into Finder or Explorer. Only an absolute path the transfer history recorded may be
+/// copied. Defence in depth, the same rule as open and reveal.
 #[tauri::command]
 pub async fn lan_copy_file_to_clipboard(
     state: State<'_, LanTransferState>,
@@ -580,7 +597,8 @@ pub async fn lan_copy_file_to_clipboard(
     .await
 }
 
-/// 读取系统剪贴板中的文件路径（右键“粘贴”即把这些文件发给对方）。
+/// Reads the file paths on the system clipboard. Paste in the context menu sends those files to
+/// the peer.
 #[tauri::command]
 pub async fn lan_clipboard_files() -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(clipboard_files)
@@ -598,7 +616,7 @@ fn run_ok(cmd: &mut std::process::Command) -> std::io::Result<()> {
     }
 }
 
-/// 把文件写入系统剪贴板（跨平台）。
+/// Writes files to the system clipboard, on every platform.
 fn copy_file_clipboard(path: &str) -> std::io::Result<()> {
     #[cfg(target_os = "macos")]
     {
@@ -627,7 +645,8 @@ fn copy_file_clipboard(path: &str) -> std::io::Result<()> {
     Ok(())
 }
 
-/// 读取系统剪贴板里的文件路径（跨平台，best-effort；非文件内容返回空）。
+/// Reads the file paths on the system clipboard, on every platform and best-effort: anything
+/// that is not file content comes back empty.
 fn clipboard_files() -> std::io::Result<Vec<String>> {
     #[cfg(target_os = "macos")]
     {
@@ -755,7 +774,7 @@ pub async fn lan_clear_history(state: State<'_, LanTransferState>) -> Result<(),
         .map_err(map_err)
 }
 
-/// 可信设备列表（TOFU 配对）。
+/// The trusted devices, as paired through TOFU.
 #[tauri::command]
 pub async fn lan_list_trusted(
     state: State<'_, LanTransferState>,
@@ -763,7 +782,7 @@ pub async fn lan_list_trusted(
     Ok(state.service().map_err(map_err)?.trusted_devices())
 }
 
-/// 解除某设备配对（从可信列表移除）。
+/// Unpairs a device by removing it from the trusted list.
 #[tauri::command]
 pub async fn lan_unpair(
     state: State<'_, LanTransferState>,
@@ -776,10 +795,12 @@ pub async fn lan_unpair(
         .map_err(map_err)
 }
 
-/// 启动接收端与发现，并把核心事件转发到前端（转发器只挂一次）。幂等。
+/// Starts the receiver and discovery and forwards the core's events to the frontend, attaching
+/// the forwarder once and no more. Idempotent.
 ///
-/// 既由 App 启动时常驻拉起（[`autostart`]），也由前端进入局域网页面时调用，
-/// 两者幂等叠加：服务只会真正启动一次，事件转发器也只挂一次。
+/// Both the app's own startup ([`autostart`]) and the frontend entering the LAN page call this,
+/// and the two stack idempotently: the service really starts once, and the event forwarder is
+/// attached once.
 pub async fn ensure_started(app: &AppHandle, state: &LanTransferState) -> Result<(), String> {
     log::info!("[lan] ensure_started: begin");
     let service = state.service().map_err(|e| {
@@ -825,8 +846,9 @@ pub async fn ensure_started(app: &AppHandle, state: &LanTransferState) -> Result
     }
 }
 
-/// App 启动即常驻拉起局域网服务：接收端与组播发现不再依赖打开「局域网」页面。
-/// 失败仅告警，不阻断 App 启动（用户之后进页面会再次尝试）。
+/// Brings the LAN service up with the app and keeps it there, so the receiver and multicast
+/// discovery no longer wait for the LAN page to be opened. A failure only warns and never holds
+/// up the app's start: entering the page later tries again.
 pub fn autostart(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -838,13 +860,14 @@ pub fn autostart(app: &AppHandle) {
     });
 }
 
-/// 前端进入局域网页面时调用（常驻已起时为幂等空操作）。
+/// Called when the frontend enters the LAN page. With the resident service already up this does
+/// nothing.
 #[tauri::command]
 pub async fn lan_start(app: AppHandle, state: State<'_, LanTransferState>) -> Result<(), String> {
     ensure_started(&app, state.inner()).await
 }
 
-/// 停止接收端与发现。
+/// Stops the receiver and discovery.
 #[tauri::command]
 pub async fn lan_stop(state: State<'_, LanTransferState>) -> Result<(), String> {
     state
@@ -855,7 +878,7 @@ pub async fn lan_stop(state: State<'_, LanTransferState>) -> Result<(), String> 
         .map_err(map_err)
 }
 
-/// 弹出系统文件选择框，返回所选文件的绝对路径（用于发送）。
+/// Opens the system file picker and returns the absolute paths chosen, which is what gets sent.
 #[tauri::command]
 pub async fn lan_pick_files(app: AppHandle) -> Result<Vec<String>, String> {
     use tauri_plugin_dialog::DialogExt;
