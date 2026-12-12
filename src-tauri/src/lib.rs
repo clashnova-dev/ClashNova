@@ -90,14 +90,12 @@ struct Core {
     traffic_endpoint: Option<tray_speed::Endpoint>,
     proxy_backup: Option<ProxyBackup>,
     proxy_backup_path: Option<PathBuf>,
-    /// The kill switch was armed for this connection. While it is set and no core runs, the
-    /// service may be blocking the network: the block is kept alive, shown, and must be released.
+    /// Requested protection and the last confirmed firewall installation are separate.
     tun_guard: bool,
+    guard_confirmed: bool,
     switch_guard: bool,
     service_core: bool,
     guard_checked: Option<Instant>,
-    /// Boot-time kill-switch release. TUN connect waits so that release cannot disarm a new session.
-    startup_gate: Option<tun_service::StartupGate>,
     /// Cancels the connect in flight. Shared with `ConnectInterrupt` (managed state) so a
     /// disconnect can set it WITHOUT the Core lock — the whole point: the connect holds that
     /// lock through waits of up to ~30 s, and this flag is how those waits are cut short.
@@ -188,10 +186,10 @@ impl Core {
             proxy_backup: None,
             proxy_backup_path: None,
             tun_guard: false,
+            guard_confirmed: false,
             switch_guard: false,
             service_core: false,
             guard_checked: None,
-            startup_gate: None,
             interrupt: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -220,8 +218,8 @@ impl Core {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clone(),
-            blocked: self.switch_guard || (self.tun_guard && self.child.is_none()),
-            guarded: self.tun_guard,
+            blocked: self.guard_confirmed && (self.switch_guard || self.child.is_none()),
+            guarded: self.guard_confirmed && self.tun_guard,
         }
     }
 
@@ -474,6 +472,10 @@ async fn save_network_settings(
             &path,
             &serde_json::to_vec(&settings).map_err(|error| error.to_string())?,
         )?;
+        if core.network.tun.kill_switch && !settings.tun.kill_switch {
+            // 只有明确保存“关闭保护”才发送 Release；恢复连接不能代替用户做此决定。
+            release_tun_guard(&mut core)?;
+        }
         core.network = settings.clone();
         core.push_log(msg(
             "log.networkSettingsSaved",
@@ -1008,14 +1010,12 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
     // connect on an extra launch each time.
     startup_progress(core, app, "startup.starting", started);
     let process = if core.mode == "tun" || core.service_core {
-        if let Some(gate) = core.startup_gate.clone() {
-            gate.wait();
-        }
         tun_service::ServiceProcess::start(
             core.tun_credentials
                 .as_deref()
                 .ok_or("native.tunServiceNotInitialized")?,
             config,
+            core.mode == "tun" && core.network.tun.kill_switch,
             core.logs.clone(),
             &core.interrupt,
         )
@@ -1137,24 +1137,24 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                     }
                 }
             }
-            // The kill switch goes on once the core and the tunnel are up: a failed probe of an
-            // external site must not keep the protection from taking effect.
-            if !core.switch_guard && core.mode == "tun" && (core.network.tun.kill_switch || core.tun_guard) {
-                let wanted = core.network.tun.kill_switch;
+            // 启动/恢复只能确认保护，不能根据旧配置或默认值清除服务保留的保护。
+            if !core.switch_guard && core.mode == "tun" {
+                let wanted = core.network.tun.kill_switch || matches!(
+                    core.child.as_ref(), Some(CoreProcess::Service(service)) if service.protection_requested()
+                );
                 let armed = match core.child.as_ref() {
                     Some(CoreProcess::Service(service)) if wanted => service.arm(),
-                    // The setting was turned off after a drop: lift what is left, protect nothing.
-                    Some(CoreProcess::Service(_)) => core
-                        .tun_credentials
-                        .as_deref()
-                        .map_or(Ok(()), tun_service::release_guard),
-                    _ => Ok(()),
+                    Some(CoreProcess::Service(_)) => Ok(()),
+                    _ => Err("native.tunCoreStopped".into()),
                 };
                 match armed {
-                    Ok(()) => core.tun_guard = wanted,
-                    // After a drop the service may still be blocking, and arming is what lifts
-                    // that: reporting a working connection over a closed network would be a lie.
-                    Err(error) if core.tun_guard => {
+                    Ok(()) => {
+                        core.tun_guard = wanted;
+                        core.guard_confirmed = wanted;
+                    }
+                    // 未确认保护就不能报告连接成功；原有系统规则保持不动。
+                    Err(error) => {
+                        core.guard_confirmed = false;
                         // A failed stop keeps the handle: a prior failed stop cannot be
                         // treated as a free port (see stop_child below).
                         if let Some(mut child) = core.child.take() {
@@ -1167,9 +1167,6 @@ fn spawn_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
                         core.message = error;
                         core.push_log(core.message.clone());
                         return Err(core.message.clone());
-                    }
-                    Err(error) => {
-                        core.push_log(msg("log.tunGuardArmFailed", &[("error", text(error))]))
                     }
                 }
             }
@@ -1327,10 +1324,17 @@ fn start_core(core: &mut Core, app: Option<&AppHandle>) -> Result<(), String> {
     restore_saved_proxy(core)?;
     core.auto_reconnect = true;
     core.recovery.reset();
-    // A block left by a dropped tunnel is only lifted by a tunnel coming back. Connecting any
-    // other way is choosing to go without one.
+    // 断线后改用系统代理也要先建立新连接，再提交切换；不能在启动前解除旧保护。
     if core.mode != "tun" && !core.switch_guard {
-        release_tun_guard(core);
+        if let Some(path) = core.tun_credentials.as_deref().filter(|path| path.exists()) {
+            let status = tun_service::guard_status(path)?;
+            if status.protection_requested || status.blocking {
+                tun_service::protect_switch(path)?;
+                core.switch_guard = true;
+                core.guard_confirmed = true;
+                core.service_core = true;
+            }
+        }
     }
     core.message = "status.preparing".into();
     if let Some(app) = app {
@@ -1454,49 +1458,51 @@ fn terminate_local_child(child: &mut Child) -> Result<(), String> {
 
 /// Lifts the kill switch. Disconnecting is the user's decision to be without the tunnel, so
 /// it must also end whatever the tunnel's absence was blocking.
-fn release_tun_guard(core: &mut Core) {
-    if !std::mem::take(&mut core.tun_guard) {
-        return;
+fn release_tun_guard(core: &mut Core) -> Result<(), String> {
+    // 即使当前进程尚未读到保护状态，明确断开也能解除上次运行留下的保护。
+    if let Some(path) = core.tun_credentials.as_deref().filter(|path| path.exists()) {
+        if let Err(error) = tun_service::release_guard(path) {
+            core.guard_confirmed = false;
+            core.push_log(msg("log.tunGuardReleaseFailed", &[("error", text(&error))]));
+            return Err(error);
+        }
+    } else if core.tun_guard || core.switch_guard {
+        return Err("native.tunServiceNotInitialized".into());
     }
     core.guard_checked = None;
-    if let Some(path) = core.tun_credentials.clone() {
-        if let Err(error) = tun_service::release_guard(&path) {
-            core.push_log(msg("log.tunGuardReleaseFailed", &[("error", text(error))]));
-        }
-    }
+    core.tun_guard = false;
+    core.guard_confirmed = false;
+    core.switch_guard = false;
+    Ok(())
 }
 
 /// Words a failure for a user whose network is being held closed by the kill switch.
 fn guard_notice(core: &mut Core) {
-    if core.switch_guard || (core.tun_guard && core.child.is_none()) {
+    if core.guard_confirmed && (core.switch_guard || core.child.is_none()) {
         core.message = msg("native.tunGuardBlocking", &[("error", text(&core.message))]);
     }
 }
 
 fn stop_core(core: &mut Core) -> Result<(), String> {
+    stop_core_with_guard(core, true)
+}
+
+/// 内部故障清理不是用户解除保护，规则回滚失败等路径不能借此放行。
+fn stop_core_preserving_guard(core: &mut Core) -> Result<(), String> {
+    stop_core_with_guard(core, false)
+}
+
+fn stop_core_with_guard(core: &mut Core, release: bool) -> Result<(), String> {
     core.record_recovery_intent(false);
     core.recovery.reset();
     core.traffic_endpoint = None;
     core.auto_reconnect = false;
-    // Only a deliberate disconnect may lift the handover protection; on failure the flag stays
-    // set for a retry. A failed release must NOT abort the stop: the core would keep running
-    // and on quit the system proxy would stay pointed at a dead port. The service lifts its
-    // block by itself once the app stops answering (lease expiry), so the stop proceeds and
-    // the release error is reported afterwards.
-    let guard_release = if core.switch_guard {
-        let released = core
-            .tun_credentials
-            .as_deref()
-            .ok_or_else(|| String::from("native.tunServiceNotInitialized"))
-            .and_then(tun_service::release_guard);
-        if released.is_ok() {
-            core.switch_guard = false;
-        }
-        released
+    // 主动断开才解除；失败保留保护并报告，不能依赖心跳超时自动放行。
+    let guard_release = if release {
+        release_tun_guard(core)
     } else {
         Ok(())
     };
-    release_tun_guard(core);
     core.service_core = false;
     let recovery = restore_active_proxy(core);
     if core.phase == Phase::Idle && core.child.is_none() {
@@ -1639,16 +1645,29 @@ fn watch_child(app: AppHandle, state: Arc<Mutex<Core>>) {
         if core.child.is_some() && core.phase == Phase::Connected {
             core.recovery.healthy(Instant::now());
         }
-        if core.child.is_none()
-            && core.tun_guard
-            && core
-                .guard_checked
-                .is_none_or(|at| at.elapsed() >= Duration::from_secs(2))
+        if core
+            .guard_checked
+            .is_none_or(|at| at.elapsed() >= Duration::from_secs(2))
         {
             core.guard_checked = Some(Instant::now());
-            if let Some(path) = core.tun_credentials.clone() {
-                if matches!(tun_service::guard_keepalive(&path), Ok(false)) {
-                    core.tun_guard = false;
+            if let Some(path) = core.tun_credentials.clone().filter(|path| path.exists()) {
+                let previous = (core.tun_guard, core.guard_confirmed);
+                match tun_service::guard_status(&path) {
+                    Ok(response) => {
+                        core.tun_guard = response.protection_requested;
+                        core.guard_confirmed = response.blocking && response.error.is_none();
+                        if let Some(error) = response.protection_error {
+                            if previous.1 || !previous.0 {
+                                core.push_log(msg(
+                                    "log.tunGuardArmFailed",
+                                    &[("error", text(error))],
+                                ));
+                            }
+                        }
+                    }
+                    Err(_) => core.guard_confirmed = false,
+                }
+                if previous != (core.tun_guard, core.guard_confirmed) {
                     emit_state(&app, &core);
                 }
             }
@@ -1917,9 +1936,7 @@ pub fn run() {
                 guard.proxy_backup_path = Some(dir.join("proxy-backup.json"));
                 let credentials = dir.join("tun-service.json");
                 guard.tun_credentials = Some(credentials.clone());
-                // A previous run may have left the kill switch blocking. Release that block, but
-                // keep the completion gate: a TUN connect waits so this Release cannot disarm it.
-                guard.startup_gate = Some(tun_service::StartupGate::start(credentials));
+                // 启动只恢复本地状态，保护由只读状态轮询确认，绝不自动 Release。
                 if let Err(error) = restore_saved_proxy(&mut guard) {
                     guard.push_log(error);
                 }
@@ -1961,14 +1978,15 @@ pub fn run() {
                 // A quit during an in-flight connect must not wait out its 30 s listener timeout.
                 app.state::<ConnectInterrupt>().0.store(true, Ordering::SeqCst);
                 let state = app.state::<Arc<Mutex<Core>>>();
-                // Run cleanup even if the Core lock was poisoned by an earlier panic — skipping it
-                // would strand the system proxy / TUN device and leave the user with no network after
-                // quit. Recover the guard and stop the core regardless.
-                let mut core = match state.lock() {
-                    Ok(core) => core,
-                    Err(poisoned) => poisoned.into_inner(),
+                // 正常退出解除保护；发生过 panic 时仍清理内核与代理，但保留防火墙。
+                match state.lock() {
+                    Ok(mut core) => {
+                        let _ = stop_core(&mut core);
+                    }
+                    Err(poisoned) => {
+                        let _ = stop_core_preserving_guard(&mut poisoned.into_inner());
+                    }
                 };
-                let _ = stop_core(&mut core);
             }
             #[cfg(target_os = "macos")]
             if matches!(event, tauri::RunEvent::Reopen { .. }) {
@@ -2014,6 +2032,28 @@ mod runtime_tests {
         fn drop(&mut self) {
             let _ = stop_core(&mut self.0);
         }
+    }
+
+    #[test]
+    fn requested_guard_without_confirmation_is_never_shown_as_blocking() {
+        let mut core = Core::new();
+        core.tun_guard = true;
+        core.switch_guard = true;
+        assert!(!core.snapshot().guarded && !core.snapshot().blocked);
+        core.guard_confirmed = true;
+        assert!(core.snapshot().guarded && core.snapshot().blocked);
+        core.guard_confirmed = false;
+        guard_notice(&mut core);
+        assert!(!core.message.contains("native.tunGuardBlocking"));
+    }
+    #[test]
+    fn internal_failure_cleanup_keeps_guard_intent_and_confirmation() {
+        let mut core = Core::new();
+        core.tun_guard = true;
+        core.guard_confirmed = true;
+        core.phase = Phase::Failed;
+        stop_core_preserving_guard(&mut core).unwrap();
+        assert!(core.tun_guard && core.snapshot().blocked);
     }
 
     #[test]

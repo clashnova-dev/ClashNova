@@ -21,6 +21,7 @@ fn main() {
     println!("session={session} hold={hold}s");
     match cred.exchange(
         Action::Start {
+            kill_switch: false,
             config,
             session: session.clone(),
         },

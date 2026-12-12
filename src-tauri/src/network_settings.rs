@@ -300,6 +300,7 @@ mod tests {
                     id: "0".repeat(32),
                     time: 1,
                     action: airport_tun_service::Action::Start {
+                        kill_switch: false,
                         config: runtime.clone(),
                         session: "1".repeat(32),
                     },

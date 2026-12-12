@@ -186,7 +186,7 @@ fn set_policy(
     if let Err(error) = store.set("appPolicies", json!(next)) {
         if let Some((path, old, _)) = &saved {
             if crate::storage::write_private(path, old).is_err() {
-                let _ = crate::stop_core(core);
+                let _ = crate::stop_core_preserving_guard(core);
                 return Err("native.appPolicyRestoreFailed".into());
             }
         }
@@ -210,7 +210,7 @@ fn set_policy(
                 // snapshot as well; if its state cannot be established, stop safely.
                 let runtime_ok = apply_runtime(&endpoint, &previous).is_ok();
                 if !file_ok || !store_ok || !runtime_ok {
-                    let _ = crate::stop_core(core);
+                    let _ = crate::stop_core_preserving_guard(core);
                 }
                 if !file_ok || !store_ok {
                     return Err("native.appPolicyRestoreFailed".into());

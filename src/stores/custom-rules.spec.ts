@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
+import { nextTick } from "vue";
 import { createPinia, setActivePinia, disposePinia, getActivePinia } from "pinia";
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -236,4 +237,26 @@ it("a failed reload blocks profile generation and never overwrites the saved rul
   expect(() => useConnectionStore().buildProfileConfig()).toThrow("error.preferencesNotSaved");
   expect(fixture.invoke.mock.calls.some(([command]) => command === "set_client_setting")).toBe(false);
   expect(fixture.client.profile.save).not.toHaveBeenCalled();
+});
+
+it("a late tray IPC reply cannot retry after its store is disposed", async () => {
+  vi.useFakeTimers();
+  let complete!: (applied: boolean) => void;
+  fixture.invoke.mockImplementation(command =>
+    command === "sync_tray" ? new Promise(resolve => (complete = resolve)) : Promise.resolve()
+  );
+  useConnectionStore();
+  useCoreStore().phase = "CONNECTED";
+  await nextTick();
+  await vi.waitFor(() => expect(complete).toBeTypeOf("function"));
+  const calls = fixture.invoke.mock.calls.filter(([command]) => command === "sync_tray").length;
+  disposePinia(getActivePinia()!);
+  try {
+    complete(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fixture.invoke.mock.calls.filter(([command]) => command === "sync_tray")).toHaveLength(calls);
+  } finally {
+    vi.useRealTimers();
+    setActivePinia(createPinia());
+  }
 });

@@ -1021,7 +1021,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "native.tunDeviceOptionInvalid": "Option de périphérique TUN invalide : {option}",
   "native.tunGuardBlocking": "{error} (le kill switch bloque l'accès réseau)",
   "native.tunGuardReleaseFailed":
-    "Le kill switch n'a pas pu rétablir le réseau. Le service continue de réessayer ; vous pouvez aussi réparer le service TUN.",
+    "Impossible de désactiver le kill switch. Réessayez de vous déconnecter ; la protection n’expire pas automatiquement.",
   "native.tunAuthFailed": "L'authentification du service TUN a échoué. Réparez le service.",
   "native.tunCredentialsInvalid": "Identifiants de service invalides",
   "native.tunRequestTooLarge": "La requête TUN est trop volumineuse",

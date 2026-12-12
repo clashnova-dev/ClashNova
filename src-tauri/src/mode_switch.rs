@@ -18,6 +18,7 @@ pub(super) fn finish(core: &mut Core) -> Result<(), String> {
     }
     core.switch_guard = false;
     core.tun_guard = armed;
+    core.guard_confirmed = armed;
     Ok(())
 }
 
@@ -42,15 +43,13 @@ pub(super) fn switch(
     // connection that still works.
     tray_speed::Endpoint::new()?.configure(&mut candidate);
     airport_tun_service::safe_config(candidate)?;
-    if let Some(gate) = &core.startup_gate {
-        gate.wait();
-    }
     tun_service::protect_switch(
         core.tun_credentials
             .as_deref()
             .ok_or("native.tunServiceNotInitialized")?,
     )?;
     core.switch_guard = true;
+    core.guard_confirmed = true;
     // The service process has an identity the firewall recognises, which is what lets system
     // proxy mode finish its connectivity check while the protection is up.
     core.service_core = true;

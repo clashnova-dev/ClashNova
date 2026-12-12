@@ -1018,7 +1018,7 @@ const de: Record<keyof typeof zhCN, string> = {
   "native.tunDeviceOptionInvalid": "Ungültige TUN-Geräteoption: {option}",
   "native.tunGuardBlocking": "{error} (der Kill-Switch blockiert den Netzwerkzugriff)",
   "native.tunGuardReleaseFailed":
-    "Der Kill-Switch konnte das Netzwerk nicht wiederherstellen. Der Dienst versucht es weiter; du kannst auch den TUN-Dienst reparieren.",
+    "Der Kill Switch konnte nicht aufgehoben werden. Versuche erneut, die Verbindung zu trennen; der Schutz läuft nicht automatisch ab.",
   "native.tunAuthFailed": "Die Authentifizierung des TUN-Diensts ist fehlgeschlagen. Repariere den Dienst.",
   "native.tunCredentialsInvalid": "Ungültige Dienst-Anmeldedaten",
   "native.tunRequestTooLarge": "Die TUN-Anfrage ist zu groß",

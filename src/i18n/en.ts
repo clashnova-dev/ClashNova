@@ -1001,7 +1001,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "native.tunDeviceOptionInvalid": "Invalid TUN device option: {option}",
   "native.tunGuardBlocking": "{error} (the kill switch is blocking network access)",
   "native.tunGuardReleaseFailed":
-    "The kill switch could not restore the network. The service keeps retrying; you can also repair the TUN service.",
+    "Could not release the kill switch. Retry disconnecting; protection will not expire automatically.",
   "native.tunAuthFailed": "TUN service authentication failed. Repair the service.",
   "native.tunCredentialsInvalid": "Invalid service credentials",
   "native.tunRequestTooLarge": "The TUN request is too large",

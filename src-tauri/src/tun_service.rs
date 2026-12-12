@@ -10,7 +10,7 @@ use std::{
     process::Command,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Condvar, Mutex, OnceLock,
+        Arc, Mutex, OnceLock,
     },
     thread,
     time::{Duration, Instant},
@@ -268,6 +268,7 @@ pub struct ServiceProcess {
     polled: Option<Instant>,
     answered: Instant,
     ready: bool,
+    protection_requested: bool,
     /// The installed service runs a core/helper older than the ones this app ships. Such a core
     /// predates the readiness marker and never writes it, so the readiness wait must not hang on
     /// it (see `wait_ready`).
@@ -277,6 +278,7 @@ impl ServiceProcess {
     pub fn start(
         path: &Path,
         config: serde_json::Value,
+        kill_switch: bool,
         logs: Arc<Mutex<Vec<String>>>,
         cancel: &AtomicBool,
     ) -> Result<Self> {
@@ -290,12 +292,14 @@ impl ServiceProcess {
             polled: None,
             answered: Instant::now(),
             ready: false,
+            protection_requested: false,
             outdated: false,
         };
         let start = |process: &Self, config| {
             process.credentials.call(Action::Start {
                 config,
                 session: process.session.clone(),
+                kill_switch,
             })
         };
         let response = match start(&process, config.clone()) {
@@ -311,7 +315,11 @@ impl ServiceProcess {
         if !response.running {
             return Err("native.tunCoreNotStarted".into());
         }
+        if kill_switch && (!response.blocking || !response.protection_requested) {
+            return Err("native.tunServiceOperationIncomplete".into());
+        }
         process.outdated = outdated(&response);
+        process.protection_requested = response.protection_requested;
         process.poll()?;
         Ok(process)
     }
@@ -355,6 +363,7 @@ impl ServiceProcess {
         };
         self.answered = Instant::now();
         self.ready = response.ready;
+        self.protection_requested = response.protection_requested;
         // The service answered, and its answer is final: the session is gone or was replaced.
         if let Some(error) = response.error {
             return Ok(Some(error));
@@ -421,6 +430,9 @@ impl ServiceProcess {
         if let Some(error) = response.error {
             return Err(error);
         }
+        if response.blocking != arm || response.protection_requested != arm {
+            return Err("native.tunServiceOperationIncomplete".into());
+        }
         Ok(())
     }
     pub fn stop(&mut self) -> Result<()> {
@@ -430,14 +442,23 @@ impl ServiceProcess {
             })
             .map(|_| ())
     }
-    /// Tells the service the tunnel has been verified: a block left by an earlier drop is lifted,
-    /// and from here on an unexpected exit of the core blocks the network.
+    /// Confirms readiness without removing the firewall installed before Start.
+    pub fn protection_requested(&self) -> bool {
+        self.protection_requested
+    }
+
     pub fn arm(&self) -> Result<()> {
         self.credentials
             .call(Action::Arm {
                 session: self.session.clone(),
             })
-            .map(|_| ())
+            .and_then(|response| {
+                if response.blocking && response.protection_requested {
+                    Ok(())
+                } else {
+                    Err("native.tunServiceOperationIncomplete".into())
+                }
+            })
     }
 }
 /// This has to succeed before the old connection is stopped: an old protocol, an old service or
@@ -458,47 +479,6 @@ pub fn release_guard(path: &Path) -> Result<()> {
     credentials(path)?.call(Action::Release).map(|_| ())
 }
 
-/// Opened after the boot-time Release has been applied. `Action::Release` disarms whatever
-/// session is current, so a TUN connect has to wait: otherwise a slow boot Release can land
-/// after this process has already armed the kill switch and silently turn protection off.
-#[derive(Clone)]
-pub struct StartupGate {
-    done: Arc<(Mutex<bool>, Condvar)>,
-}
-struct GateSignal(Arc<(Mutex<bool>, Condvar)>);
-impl Drop for GateSignal {
-    fn drop(&mut self) {
-        let (lock, cv) = &*self.0;
-        let mut done = lock.lock().unwrap_or_else(|poison| poison.into_inner());
-        *done = true;
-        cv.notify_all();
-    }
-}
-impl StartupGate {
-    fn pair() -> (Self, GateSignal) {
-        let done = Arc::new((Mutex::new(false), Condvar::new()));
-        (Self { done: done.clone() }, GateSignal(done))
-    }
-    pub fn start(path: PathBuf) -> Self {
-        let (gate, signal) = Self::pair();
-        // If the thread cannot be spawned, dropping the closure drops the signal and the gate
-        // opens. Connecting must not wait forever for a release that never started.
-        let _ = thread::Builder::new()
-            .name("tun-startup-release".into())
-            .spawn(move || {
-                let _signal = signal;
-                let _ = release_guard(&path);
-            });
-        gate
-    }
-    pub fn wait(&self) {
-        let (lock, cv) = &*self.done;
-        let mut done = lock.lock().unwrap_or_else(|poison| poison.into_inner());
-        while !*done {
-            done = cv.wait(done).unwrap_or_else(|poison| poison.into_inner());
-        }
-    }
-}
 /// Before restoring a connection after a GUI crash, let the orphaned session's lease expire.
 /// Missing/offline helpers cannot own a session; the normal connect path still validates them.
 pub fn await_previous_session(path: &Path) -> Result<()> {
@@ -515,12 +495,9 @@ pub fn await_previous_session(path: &Path) -> Result<()> {
         thread::sleep(Duration::from_millis(500));
     }
 }
-/// Renews the lease on a block while no core runs, and reports whether the service is still
-/// blocking. Without this the service would lift the block as if the app had gone away.
-pub fn guard_keepalive(path: &Path) -> Result<bool> {
-    credentials(path)?
-        .exchange(Action::Status, Timeouts::HEARTBEAT)
-        .map(|response| response.blocking)
+/// Read-only: app startup and status polling must never release persistent protection.
+pub fn guard_status(path: &Path) -> Result<Response> {
+    credentials(path)?.exchange(Action::Status, Timeouts::HEARTBEAT)
 }
 impl Drop for ServiceProcess {
     fn drop(&mut self) {
@@ -531,11 +508,11 @@ impl Drop for ServiceProcess {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::AtomicBool;
     #[test]
     fn service_compatibility_requires_both_binary_digests() {
         let mut response: Response = serde_json::from_value(serde_json::json!({
-            "id":"fixture", "protocol":3, "running":false, "session":null,
+            "id":"fixture", "protocol":airport_tun_service::PROTOCOL, "running":false, "session":null,
             "error":null, "core_sha256":"new-core", "helper_sha256":"new-helper"
         })).unwrap();
         assert!(same_binaries(&response, "new-core", "new-helper"));
@@ -555,6 +532,7 @@ mod tests {
             polled: None,
             answered: Instant::now(),
             ready: false,
+            protection_requested: false,
             outdated: false,
         };
         let cancel = AtomicBool::new(true);
@@ -571,26 +549,5 @@ mod tests {
     fn installer_quotes_paths() {
         assert_eq!(shell_quote("a'b $(whoami)").unwrap(), "'a'\\''b $(whoami)'");
         assert!(shell_quote("x\ny").is_err());
-    }
-    #[test]
-    fn startup_release_gate_blocks_until_the_release_finishes_and_then_stays_open() {
-        let (gate, signal) = StartupGate::pair();
-        let waiting = gate.clone();
-        let entered = Arc::new(AtomicBool::new(false));
-        let flag = entered.clone();
-        let blocked = thread::spawn(move || {
-            flag.store(true, Ordering::SeqCst);
-            waiting.wait();
-        });
-        while !entered.load(Ordering::SeqCst) {
-            thread::sleep(Duration::from_millis(1));
-        }
-        thread::sleep(Duration::from_millis(20));
-        assert!(!blocked.is_finished());
-        drop(signal);
-        blocked.join().unwrap();
-        let started = Instant::now();
-        gate.wait();
-        assert!(started.elapsed() < Duration::from_millis(50));
     }
 }

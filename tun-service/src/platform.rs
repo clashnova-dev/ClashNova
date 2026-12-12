@@ -207,6 +207,7 @@ pub fn register() -> Result<()> {
 pub fn uninstall() -> Result<()> {
     prepare_root()?;
     stop_existing()?;
+    system_guard(&root()).release()?;
     if Path::new(PLIST).exists() {
         std::fs::remove_file(PLIST).map_err(|e| e.to_string())?;
     }
@@ -321,6 +322,7 @@ depend() {
 pub fn uninstall() -> Result<()> {
     prepare_root()?;
     stop_existing()?;
+    system_guard(&root()).release()?;
     match init_system()? {
         Init::Systemd => {
             run(Command::new("/usr/bin/systemctl").args(["disable", "airport-tun.service"]))?;
@@ -596,6 +598,7 @@ pub fn uninstall() -> Result<()> {
     };
     prepare_root()?;
     stop_existing()?;
+    system_guard(&root()).release()?;
     let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)
         .map_err(|e| e.to_string())?;
     let service = manager
@@ -603,9 +606,14 @@ pub fn uninstall() -> Result<()> {
         .map_err(|e| e.to_string())?;
     service.delete().map_err(|e| e.to_string())?;
     // The running uninstaller cannot delete its own executable on Windows. Remove secrets now.
-    for name in ["credentials.json", "runtime.json", core_name()]
-        .into_iter()
-        .chain(LEGACY_FILES)
+    for name in [
+        "credentials.json",
+        "runtime.json",
+        "protection.json",
+        core_name(),
+    ]
+    .into_iter()
+    .chain(LEGACY_FILES)
     {
         let path = root().join(name);
         if path.exists() {
@@ -617,16 +625,14 @@ pub fn uninstall() -> Result<()> {
 
 // ---- Kill switch -------------------------------------------------------------------------
 //
-// When armed and the core exits unexpectedly, everything leaving the machine is blocked except:
+// Protection is installed before the core starts and stays installed until explicit release:
 //   - loopback;
-//   - traffic already inside the tunnel, recognised by the device's fixed source addresses,
-//     so it flows again the moment a new core brings the device up;
+//   - traffic on the dedicated tunnel interface with its fixed source addresses;
 //   - the core itself (its group on Unix, its executable on Windows), so a reconnect can
 //     reach the proxy servers through the block;
 //   - address assignment (DHCP, IPv6 neighbour discovery), so the machine keeps its lease;
 //   - destinations the user keeps off the tunnel.
-// The rules live in one named anchor/table/session, so releasing is removing that one object,
-// and none of them survives a reboot.
+// Rules belong only to our anchor/table/sublayer. Service termination does not remove them.
 
 #[cfg(any(unix, test))]
 fn split_families(bypass: &[String]) -> (Vec<&str>, Vec<&str>) {
@@ -644,13 +650,20 @@ pub(crate) fn pf_rules(bypass: &[String]) -> String {
     let (v4, v6) = split_families(bypass);
     let mut rules = vec![
         "pass out quick on lo0 all".to_owned(),
-        format!("pass out quick inet from {TUN_ADDRESS_V4} to any"),
-        format!("pass out quick inet6 from {TUN_ADDRESS_V6} to any"),
+        format!(
+            "pass out quick on {} inet from {TUN_ADDRESS_V4} to any",
+            airport_tun_service::MAC_TUN_INTERFACE
+        ),
+        format!(
+            "pass out quick on {} inet6 from {TUN_ADDRESS_V6} to any",
+            airport_tun_service::MAC_TUN_INTERFACE
+        ),
         format!("pass out quick proto tcp all group {CORE_GID}"),
         format!("pass out quick proto udp all group {CORE_GID}"),
         "pass out quick inet proto udp from any port 68 to any port 67".to_owned(),
         "pass out quick inet6 proto udp from any port 546 to any port 547".to_owned(),
-        "pass out quick inet6 proto icmp6 all".to_owned(),
+        // 仅保留 IPv6 邻居发现，禁止借 Echo 等报文绕过保护。
+        "pass out quick inet6 proto icmp6 all icmp6-type { 133, 135, 136 }".to_owned(),
     ];
     rules.extend(
         v4.iter()
@@ -660,6 +673,10 @@ pub(crate) fn pf_rules(bypass: &[String]) -> String {
         v6.iter()
             .map(|prefix| format!("pass out quick inet6 from any to {prefix}")),
     );
+    // 不为放行规则留下跨接口复用的状态；断线后的每个包都重新检查。
+    for rule in &mut rules {
+        rule.push_str(" no state");
+    }
     rules.push("block drop out quick all".to_owned());
     rules.join("\n") + "\n"
 }
@@ -672,12 +689,12 @@ pub(crate) fn nft_rules(bypass: &[String]) -> String {
     let (v4, v6) = split_families(bypass);
     let mut rules = vec![
         "oifname \"lo\" accept".to_owned(),
-        format!("ip saddr {TUN_ADDRESS_V4} accept"),
-        format!("ip6 saddr {TUN_ADDRESS_V6} accept"),
+        format!("oifname \"{}\" ip saddr {TUN_ADDRESS_V4} accept", airport_tun_service::LINUX_TUN_INTERFACE),
+        format!("oifname \"{}\" ip6 saddr {TUN_ADDRESS_V6} accept", airport_tun_service::LINUX_TUN_INTERFACE),
         format!("meta skgid {CORE_GID} accept"),
         "udp sport 68 udp dport 67 accept".to_owned(),
         "udp sport 546 udp dport 547 accept".to_owned(),
-        "meta l4proto ipv6-icmp accept".to_owned(),
+        "icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } ip6 hoplimit 255 accept".to_owned(),
     ];
     if !v4.is_empty() {
         rules.push(format!("ip daddr {{ {} }} accept", v4.join(", ")));
@@ -705,13 +722,18 @@ mod guard {
     const PFCTL: &str = "/sbin/pfctl";
     pub struct SystemGuard {
         rules: PathBuf,
+        token_path: PathBuf,
         /// pf is enabled by reference; this is our reference, returned on release.
         token: Option<String>,
     }
     pub fn new(root: &Path) -> SystemGuard {
+        let token_path = root.join("guard.pf-token");
         SystemGuard {
             rules: root.join("guard.pf"),
-            token: None,
+            token: std::fs::read_to_string(&token_path)
+                .ok()
+                .filter(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit())),
+            token_path,
         }
     }
     // pfctl reports warnings on stderr even when it succeeds; the exit status decides.
@@ -742,6 +764,13 @@ mod guard {
             crate::secure_write(&self.rules, pf_rules(bypass).as_bytes(), 0o600)?;
             let rules = self.rules.to_string_lossy().into_owned();
             pfctl(&["-a", ANCHOR, "-f", &rules])?;
+            // 磁盘令牌不等于 PF 当前已启用（例如系统重启后），必须读取内核状态。
+            if !pfctl(&["-s", "info"])?
+                .lines()
+                .any(|line| line.starts_with("Status: Enabled"))
+            {
+                self.token = None;
+            }
             if self.token.is_none() {
                 let enabled = pfctl(&["-E"])?;
                 self.token = enabled
@@ -749,7 +778,15 @@ mod guard {
                     .find_map(|line| line.trim().strip_prefix("Token : "))
                     .map(|token| token.trim().to_owned())
                     .filter(|token| !token.is_empty() && token.bytes().all(|c| c.is_ascii_digit()));
+                if let Some(token) = &self.token {
+                    crate::secure_write(&self.token_path, token.as_bytes(), 0o600)?;
+                } else {
+                    return Err("pfctl did not return an enable token".into());
+                }
             }
+            // PF 已有状态优先于规则。必须先加载阻断，再清除旧状态，才可报告保护生效。
+            // 这会使已有直连连接重新受规则约束，不能仅刷新 anchor。
+            pfctl(&["-F", "states"])?;
             Ok(())
         }
         fn release(&mut self) -> Result<()> {
@@ -766,6 +803,7 @@ mod guard {
             if let Some(token) = self.token.take() {
                 let _ = pfctl(&["-X", &token]);
             }
+            let _ = std::fs::remove_file(&self.token_path);
             let _ = std::fs::remove_file(&self.rules);
             Ok(())
         }
@@ -821,7 +859,7 @@ mod guard {
         ptr,
     };
     use windows_sys::core::GUID;
-    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::Foundation::{FWP_E_SUBLAYER_NOT_FOUND, HANDLE};
     use windows_sys::Win32::NetworkManagement::WindowsFilteringPlatform::*;
     use windows_sys::Win32::System::Rpc::RPC_C_AUTHN_WINNT;
 
@@ -830,16 +868,13 @@ mod guard {
     const BLOCK_WEIGHT: u8 = 0;
     const UDP: u8 = 17;
 
-    /// The filters belong to a dynamic session: closing the engine handle removes them, and so
-    /// does the end of this process, however it ends.
+    // 持久过滤器不随 RPC 会话/服务进程退出而消失；只在明确解除时删除。
     pub struct SystemGuard {
         core: PathBuf,
-        engine: HANDLE,
     }
     pub fn new(root: &Path) -> SystemGuard {
         SystemGuard {
             core: root.join(core_name()),
-            engine: ptr::null_mut(),
         }
     }
     fn wide(text: &std::ffi::OsStr) -> Vec<u16> {
@@ -876,6 +911,22 @@ mod guard {
         c.conditionValue.Anonymous.uint32 = value;
         c
     }
+    pub(super) fn tunnel_luid() -> Result<u64> {
+        use windows_sys::Win32::NetworkManagement::{
+            IpHelper::ConvertInterfaceAliasToLuid, Ndis::NET_LUID_LH,
+        };
+        let name = wide(std::ffi::OsStr::new(
+            airport_tun_service::WINDOWS_TUN_INTERFACE,
+        ));
+        let mut luid: NET_LUID_LH = unsafe { std::mem::zeroed() };
+        unsafe {
+            check(
+                ConvertInterfaceAliasToLuid(name.as_ptr(), &mut luid),
+                "Finding the protected TUN interface",
+            )?;
+            Ok(luid.Value)
+        }
+    }
     unsafe fn add(
         engine: HANDLE,
         layer: GUID,
@@ -887,6 +938,7 @@ mod guard {
         filter.displayData.name = name.as_mut_ptr();
         filter.layerKey = layer;
         filter.subLayerKey = SUBLAYER;
+        filter.flags = FWPM_FILTER_FLAG_PERSISTENT;
         filter.weight.r#type = FWP_UINT8;
         filter.weight.Anonymous.uint8 = if permit { PERMIT_WEIGHT } else { BLOCK_WEIGHT };
         filter.numFilterConditions = conditions.len() as u32;
@@ -913,6 +965,7 @@ mod guard {
         sublayer.subLayerKey = SUBLAYER;
         sublayer.displayData.name = name.as_mut_ptr();
         sublayer.weight = u16::MAX;
+        sublayer.flags = FWPM_SUBLAYER_FLAG_PERSISTENT;
         check(
             FwpmSubLayerAdd0(engine, &sublayer, ptr::null_mut()),
             "Adding the firewall sublayer",
@@ -931,30 +984,39 @@ mod guard {
                 true,
             )?;
         }
-        // Traffic already inside the tunnel.
-        let tunnel_v4: Ipv4Addr = airport_tun_service::TUN_ADDRESS_V4
-            .parse()
-            .map_err(|_| "Invalid tunnel address")?;
-        add(
-            engine,
-            v4,
-            &mut [equals_u32(
-                FWPM_CONDITION_IP_LOCAL_ADDRESS,
-                FWP_MATCH_EQUAL,
-                u32::from(tunnel_v4),
-            )],
-            true,
-        )?;
-        let tunnel_v6: Ipv6Addr = airport_tun_service::TUN_ADDRESS_V6
-            .parse()
-            .map_err(|_| "Invalid tunnel address")?;
-        let mut tunnel_v6 = FWP_BYTE_ARRAY16 {
-            byteArray16: tunnel_v6.octets(),
-        };
-        let mut local_v6 = condition(FWPM_CONDITION_IP_LOCAL_ADDRESS, FWP_MATCH_EQUAL);
-        local_v6.conditionValue.r#type = FWP_BYTE_ARRAY16_TYPE;
-        local_v6.conditionValue.Anonymous.byteArray16 = &mut tunnel_v6;
-        add(engine, v6, &mut [local_v6], true)?;
+        // 固定源地址不能单独作为放行依据；必须属于当前 TUN 接口。
+        // 首次启动设备尚不存在，先只允许内核出站；Arm 时补齐此规则。
+        if let Ok(mut luid) = tunnel_luid() {
+            let mut interface = condition(FWPM_CONDITION_IP_LOCAL_INTERFACE, FWP_MATCH_EQUAL);
+            interface.conditionValue.r#type = FWP_UINT64;
+            interface.conditionValue.Anonymous.uint64 = &mut luid;
+            let tunnel_v4: Ipv4Addr = airport_tun_service::TUN_ADDRESS_V4
+                .parse()
+                .map_err(|_| "Invalid tunnel address")?;
+            add(
+                engine,
+                v4,
+                &mut [
+                    interface,
+                    equals_u32(
+                        FWPM_CONDITION_IP_LOCAL_ADDRESS,
+                        FWP_MATCH_EQUAL,
+                        u32::from(tunnel_v4),
+                    ),
+                ],
+                true,
+            )?;
+            let tunnel_v6: Ipv6Addr = airport_tun_service::TUN_ADDRESS_V6
+                .parse()
+                .map_err(|_| "Invalid tunnel address")?;
+            let mut tunnel_v6 = FWP_BYTE_ARRAY16 {
+                byteArray16: tunnel_v6.octets(),
+            };
+            let mut local_v6 = condition(FWPM_CONDITION_IP_LOCAL_ADDRESS, FWP_MATCH_EQUAL);
+            local_v6.conditionValue.r#type = FWP_BYTE_ARRAY16_TYPE;
+            local_v6.conditionValue.Anonymous.byteArray16 = &mut tunnel_v6;
+            add(engine, v6, &mut [interface, local_v6], true)?;
+        }
         // The core, so a reconnect reaches the proxy servers.
         let path = wide(core.as_os_str());
         let mut application: *mut FWP_BYTE_BLOB = ptr::null_mut();
@@ -1030,43 +1092,106 @@ mod guard {
         add(engine, v4, &mut [], false)?;
         add(engine, v6, &mut [], false)
     }
+    /// 枚举并删除本应用子层；不触碰系统或其他应用的过滤器。
+    unsafe fn remove_filters(engine: HANDLE) -> Result<()> {
+        let mut enumeration = ptr::null_mut();
+        check(
+            FwpmFilterCreateEnumHandle0(engine, ptr::null(), &mut enumeration),
+            "Enumerating filters",
+        )?;
+        let result = (|| {
+            let mut ids = Vec::new();
+            loop {
+                let mut entries: *mut *mut FWPM_FILTER0 = ptr::null_mut();
+                let mut count = 0;
+                check(
+                    FwpmFilterEnum0(engine, enumeration, 256, &mut entries, &mut count),
+                    "Reading filters",
+                )?;
+                if count == 0 {
+                    if !entries.is_null() {
+                        FwpmFreeMemory0((&mut entries as *mut *mut *mut FWPM_FILTER0).cast());
+                    }
+                    break;
+                }
+                for entry in std::slice::from_raw_parts(entries, count as usize) {
+                    let key = (**entry).subLayerKey;
+                    if key.data1 == SUBLAYER.data1
+                        && key.data2 == SUBLAYER.data2
+                        && key.data3 == SUBLAYER.data3
+                        && key.data4 == SUBLAYER.data4
+                    {
+                        ids.push((**entry).filterId);
+                    }
+                }
+                FwpmFreeMemory0((&mut entries as *mut *mut *mut FWPM_FILTER0).cast());
+            }
+            for id in ids {
+                check(FwpmFilterDeleteById0(engine, id), "Deleting own filter")?;
+            }
+            let code = FwpmSubLayerDeleteByKey0(engine, &SUBLAYER);
+            if code != FWP_E_SUBLAYER_NOT_FOUND as u32 {
+                check(code, "Deleting own sublayer")?;
+            }
+            Ok(())
+        })();
+        FwpmFilterDestroyEnumHandle0(engine, enumeration);
+        result
+    }
+    fn transaction(operation: impl FnOnce(HANDLE) -> Result<()>) -> Result<()> {
+        unsafe {
+            let mut engine: HANDLE = ptr::null_mut();
+            let mut session: FWPM_SESSION0 = std::mem::zeroed();
+            session.txnWaitTimeoutInMSec = 2000;
+            check(
+                FwpmEngineOpen0(
+                    ptr::null(),
+                    RPC_C_AUTHN_WINNT,
+                    ptr::null(),
+                    &session,
+                    &mut engine,
+                ),
+                "Opening filtering engine",
+            )?;
+            let result = (|| {
+                check(
+                    FwpmTransactionBegin0(engine, 0),
+                    "Beginning firewall transaction",
+                )?;
+                let result = operation(engine).and_then(|_| {
+                    check(
+                        FwpmTransactionCommit0(engine),
+                        "Committing firewall transaction",
+                    )
+                });
+                if result.is_err() {
+                    FwpmTransactionAbort0(engine);
+                }
+                result
+            })();
+            FwpmEngineClose0(engine);
+            result
+        }
+    }
     impl crate::Guard for SystemGuard {
         fn engage(&mut self, bypass: &[String]) -> Result<()> {
-            self.release()?;
-            unsafe {
-                let mut session: FWPM_SESSION0 = std::mem::zeroed();
-                session.flags = FWPM_SESSION_FLAG_DYNAMIC;
-                let mut engine: HANDLE = ptr::null_mut();
-                check(
-                    FwpmEngineOpen0(
-                        ptr::null(),
-                        RPC_C_AUTHN_WINNT,
-                        ptr::null(),
-                        &session,
-                        &mut engine,
-                    ),
-                    "Opening the filtering engine",
-                )?;
-                if let Err(error) = install(engine, &self.core, bypass) {
-                    FwpmEngineClose0(engine);
-                    return Err(error);
-                }
-                self.engine = engine;
-            }
-            Ok(())
+            // 删除旧规则和安装新规则在同一事务中提交；失败自动保留完整旧保护。
+            transaction(|engine| unsafe {
+                remove_filters(engine)?;
+                install(engine, &self.core, bypass)
+            })
         }
         fn release(&mut self) -> Result<()> {
-            if self.engine.is_null() {
-                return Ok(());
-            }
-            let code = unsafe { FwpmEngineClose0(self.engine) };
-            check(code, "Closing the filtering engine")?;
-            self.engine = ptr::null_mut();
-            Ok(())
+            transaction(|engine| unsafe { remove_filters(engine) })
         }
     }
 }
 
 pub fn system_guard(root: &Path) -> Box<dyn crate::Guard> {
     Box::new(guard::new(root))
+}
+
+#[cfg(windows)]
+pub fn validate_tunnel_interface() -> Result<()> {
+    guard::tunnel_luid().map(|_| ())
 }

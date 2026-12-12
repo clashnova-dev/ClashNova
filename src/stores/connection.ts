@@ -1,7 +1,7 @@
 import { applyCustomRuleSets, type CustomRuleSet } from "../lib/custom-rule-sets";
 import { useCustomRulesStore } from "./custom-rules";
 import { defineStore, storeToRefs } from "pinia";
-import { nextTick, ref, watch } from "vue";
+import { nextTick, onScopeDispose, ref, watch } from "vue";
 import { prepareConnection } from "../lib/connection-startup";
 import { resolveProxyPort } from "../lib/port-conflict";
 import { confirmation } from "../lib/confirmation";
@@ -293,14 +293,24 @@ export const useConnectionStore = defineStore(
     // overlapping `sync_tray` invokes could land out of order, leaving stale tray state.
     let trayQueue: Promise<void> = Promise.resolve();
     function syncTray(): Promise<void> {
+      if (trayStopped) return Promise.resolve();
       trayQueue = trayQueue.then(pushTrayState);
       return trayQueue;
     }
     let trayRetry: ReturnType<typeof setTimeout> | undefined;
+    let trayStopped = false;
+    function stopTraySync() {
+      trayStopped = true;
+      clearTimeout(trayRetry);
+      trayRetry = undefined;
+    }
+    // 销毁后禁止排队任务和晚返回的 IPC 再启动重试，避免残留定时器持有旧 store。
+    onScopeDispose(stopTraySync);
     async function pushTrayState() {
-      if (!isNative) return;
+      if (!isNative || trayStopped) return;
       try {
         const { invoke } = await import("@tauri-apps/api/core");
+        if (trayStopped) return;
         const applied = await invoke<boolean>("sync_tray", {
           snapshot: {
             showTraySpeed: showTraySpeed.value,
@@ -332,14 +342,14 @@ export const useConnectionStore = defineStore(
         });
         // The backend skips the refresh (false) when an in-flight connect holds the core
         // lock; retry shortly so the tray does not stay one state behind.
-        if (!applied && !trayRetry) {
+        if (!trayStopped && !applied && !trayRetry) {
           trayRetry = setTimeout(() => {
             trayRetry = undefined;
             void syncTray();
           }, 200);
         }
       } catch (error) {
-        addActivity(msg("log.trayUpdateFailed", { error: String(error) }));
+        if (!trayStopped) addActivity(msg("log.trayUpdateFailed", { error: String(error) }));
       }
     }
     watch(
@@ -885,6 +895,7 @@ export const useConnectionStore = defineStore(
     }
 
     const bootstrap = async () => {
+      trayStopped = false;
       try {
         await useCustomRulesStore().load();
       } catch (error) {
@@ -1104,6 +1115,7 @@ export const useConnectionStore = defineStore(
     };
 
     const teardown = () => {
+      stopTraySync();
       useUpdateStore().stop();
       useCustomRulesStore().stop();
       windowStore.teardown();

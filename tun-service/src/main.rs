@@ -130,9 +130,28 @@ pub(crate) fn secure_write(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
         .map_err(|e| e.to_string())?;
     drop(file);
     #[cfg(windows)]
-    if path.exists() {
-        fs::remove_file(path).map_err(|e| e.to_string())?;
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+        };
+        let from: Vec<u16> = tmp.as_os_str().encode_wide().chain(Some(0)).collect();
+        let to: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        // Windows 也必须原子替换，不能先删除保护记录留下空窗。
+        return if unsafe {
+            MoveFileExW(
+                from.as_ptr(),
+                to.as_ptr(),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            )
+        } != 0
+        {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error().to_string())
+        };
     }
+    #[cfg(not(windows))]
     fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 struct Running {
@@ -167,8 +186,8 @@ pub trait Guard {
     /// Must succeed when nothing is engaged: it also clears what a crashed service left behind.
     fn release(&mut self) -> Result<()>;
 }
-/// How long to wait before trying again to lift a block the firewall refused to lift.
-const UNBLOCK_RETRY: Duration = Duration::from_secs(2);
+/// 阻断安装失败后限频重试；绝不以超时作为放行条件。
+const GUARD_RETRY: Duration = Duration::from_secs(2);
 /// How often the resolvers are checked while the tunnel runs. A cable plugged in after the
 /// tunnel came up brings a network service whose resolver still points at the ISP; this is how
 /// it gets taken too.
@@ -184,22 +203,25 @@ pub trait SystemDns {
     /// it also clears a record a crashed service left behind.
     fn restore(&mut self) -> Result<()>;
 }
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Protection {
+    bypass: Vec<String>,
+    switching: bool,
+}
 struct Engine {
     journal: Option<airport_tun_service::runtime_log::SharedLog>,
     running: Option<Running>,
     root: PathBuf,
     guard: Box<dyn Guard>,
     dns: Box<dyn SystemDns>,
-    /// When the resolvers were last checked.
     dns_checked: Instant,
-    /// The kill switch is engaged: the network is blocked until the app arms a working
-    /// tunnel again, releases it, or stops answering.
+    // 意图与实际安装结果分开：失败时不能向 UI 宣称已经阻断。
+    protection: Option<Protection>,
     blocking: bool,
     switching: bool,
-    /// When the app was last heard from. A block is only held for an app that is there to
-    /// lift it; like the core, it does not outlive the lease.
-    seen: Instant,
-    unblock_after: Option<Instant>,
+    guard_retry: Option<Instant>,
+    guard_error: Option<String>,
 }
 impl Engine {
     fn note(&self, line: &str) {
@@ -212,41 +234,96 @@ impl Engine {
             None => eprintln!("{line}"),
         }
     }
-    fn block(&mut self, bypass: &[String]) {
-        match self.guard.engage(bypass) {
+    fn protect(&mut self, bypass: Vec<String>, switching: bool) -> Result<()> {
+        let protection = Protection { bypass, switching };
+        // 先持久化，再操作防火墙；进程在任意一步退出，重启也只能恢复保护。
+        secure_write(
+            &self.root.join("protection.json"),
+            &serde_json::to_vec(&protection).map_err(|e| e.to_string())?,
+            0o600,
+        )?;
+        self.protection = Some(protection);
+        self.switching = switching;
+        self.enforce_protection()
+    }
+    fn enforce_protection(&mut self) -> Result<()> {
+        let Some(protection) = &self.protection else {
+            return Ok(());
+        };
+        match self.guard.engage(&protection.bypass) {
             Ok(()) => {
                 self.blocking = true;
-                self.unblock_after = None;
-                self.note("Kill switch: the core exited unexpectedly, the network is blocked until the tunnel is back");
-            }
-            // Nothing can be done about a firewall that refuses: say so where the user reads it.
-            Err(error) => self.note(&format!("Kill switch could not block the network: {error}")),
-        }
-    }
-    fn unblock(&mut self) -> Result<()> {
-        if !self.blocking {
-            return Ok(());
-        }
-        match self.guard.release() {
-            Ok(()) => {
-                self.blocking = false;
-                self.switching = false;
-                self.unblock_after = None;
-                self.note("Kill switch: the network is no longer blocked");
+                self.guard_retry = None;
+                self.guard_error = None;
                 Ok(())
             }
             Err(error) => {
-                self.unblock_after = Some(Instant::now() + UNBLOCK_RETRY);
-                self.note(&format!(
-                    "Kill switch could not restore the network, retrying: {error}"
-                ));
-                Err("native.tunGuardReleaseFailed".into())
+                self.blocking = false;
+                self.guard_retry = Some(Instant::now() + GUARD_RETRY);
+                if self.guard_error.as_ref() != Some(&error) {
+                    self.note(&format!(
+                        "Kill switch could not install protection: {error}"
+                    ));
+                }
+                self.guard_error = Some(error.clone());
+                Err(error)
             }
         }
     }
-    /// Every authenticated request renews the lease on a block.
-    fn touch(&mut self) {
-        self.seen = Instant::now();
+    fn restore_protection(&mut self) {
+        let protection = match fs::read(self.root.join("protection.json")) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
+        };
+        // 损坏或不可读的保护记录不能解释成“关闭”；按最严格规则恢复。
+        let protection = protection.unwrap_or_else(|error| {
+            self.note(&format!(
+                "Kill switch record unavailable; retaining protection: {error}"
+            ));
+            Protection {
+                bypass: vec![],
+                switching: true,
+            }
+        });
+        self.switching = protection.switching;
+        self.protection = Some(protection);
+        let _ = self.enforce_protection();
+    }
+    fn unblock(&mut self) -> Result<()> {
+        // 仅 Release 或已验证的无保护模式切换调用此方法，不做任何定时解除。
+        self.guard.release().map_err(|error| {
+            self.guard_error = Some(error);
+            String::from("native.tunGuardReleaseFailed")
+        })?;
+        if let Err(error) = fs::remove_file(self.root.join("protection.json")) {
+            if error.kind() != std::io::ErrorKind::NotFound {
+                // 删除记录失败时恢复规则，避免磁盘状态与实际放行状态不一致。
+                let _ = self.enforce_protection();
+                return Err("native.tunGuardReleaseFailed".into());
+            }
+        }
+        self.blocking = false;
+        self.switching = false;
+        self.protection = None;
+        self.guard_retry = None;
+        self.guard_error = None;
+        Ok(())
+    }
+    fn validate_ready(&mut self, session: &str, tun: bool) -> Result<()> {
+        let running = self.running.as_mut().ok_or("native.tunCoreStopped")?;
+        if running.session != session || !running.ready || (tun && !running.tun) {
+            return Err("native.tunSessionChanged".into());
+        }
+        if running
+            .child
+            .try_wait()
+            .map_err(|e| e.to_string())?
+            .is_some()
+        {
+            return Err("native.tunCoreStopped".into());
+        }
+        Ok(())
     }
     fn tick(&mut self) {
         if let Some(log) = &self.journal {
@@ -254,8 +331,13 @@ impl Engine {
                 eprintln!("Log maintenance failed: {error}");
             }
         }
+        if self.protection.is_some()
+            && !self.blocking
+            && self.guard_retry.is_none_or(|at| Instant::now() >= at)
+        {
+            let _ = self.enforce_protection();
+        }
         let lease = Duration::from_secs(LEASE_SECONDS);
-        let mut exposed = None;
         let mut ended = false;
         if let Some(running) = self.running.as_mut() {
             if !running.ready {
@@ -266,18 +348,13 @@ impl Engine {
             let expired = running.heartbeat.elapsed() > lease;
             let exited = !matches!(running.child.try_wait(), Ok(None));
             if expired || exited {
-                // Only an exit nobody asked for leaves traffic exposed. An expired lease means
-                // the app is gone: with nobody left to lift a block, none is raised.
-                if exited && !expired && running.armed {
-                    exposed = Some(std::mem::take(&mut running.bypass));
-                }
+                // 心跳只管理内核租约，不管理保护租约；规则在 Start 前已经安装。
                 self.running.take();
                 ended = true;
                 let _ = fs::remove_file(self.root.join("runtime.json"));
             }
         }
         if ended {
-            // The tunnel is gone, so the resolver it answered for goes back with it.
             let _ = self.dns.restore();
         } else if self.running.as_ref().is_some_and(|running| running.tun)
             && self.dns_checked.elapsed() > RESOLVER_REFRESH
@@ -287,18 +364,6 @@ impl Engine {
                 self.note(&format!("Resolver refresh failed: {error}"));
             }
         }
-        if let Some(bypass) = exposed {
-            if !self.switching {
-                self.block(&bypass);
-            }
-        }
-        if self.blocking
-            && !self.switching
-            && self.seen.elapsed() > lease
-            && self.unblock_after.is_none_or(|at| Instant::now() >= at)
-        {
-            let _ = self.unblock();
-        }
     }
     fn apply(&mut self, action: Action) -> Result<()> {
         match action {
@@ -307,43 +372,38 @@ impl Engine {
                 if self.switching && self.blocking {
                     return Ok(());
                 }
-                // The TUN's direct-traffic exclusions are deliberately not inherited: during
-                // the handover only the core, the tunnel and loopback may leave the machine.
-                self.guard.engage(&[])?;
-                self.blocking = true;
-                self.switching = true;
-                self.unblock_after = None;
+                self.protect(vec![], true)?;
             }
             Action::FinishSwitch { session, arm } => {
-                let running = self.running.as_mut().ok_or("native.tunCoreStopped")?;
-                if running.session != session || !running.ready || (arm && !running.tun) {
-                    return Err("native.tunSessionChanged".into());
+                self.validate_ready(&session, arm)?;
+                #[cfg(windows)]
+                if arm {
+                    platform::validate_tunnel_interface()?;
                 }
-                if running
-                    .child
-                    .try_wait()
-                    .map_err(|e| e.to_string())?
-                    .is_some()
-                {
-                    return Err("native.tunCoreStopped".into());
-                }
-                // Retrying after a lost reply is idempotent, and the wrong session must not
-                // lift the protection another connection is relying on.
                 if !self.switching {
-                    return if !self.blocking && running.armed == arm {
+                    return if self.blocking == arm && (arm || !self.running.as_ref().unwrap().armed)
+                    {
+                        self.running.as_mut().unwrap().armed = arm;
                         Ok(())
                     } else {
                         Err("native.connectionBusy".into())
                     };
                 }
-                // The handover is committed only once the caller has verified the new proxy is
-                // up and has finished configuring the system.
-                self.unblock()?;
+                if arm {
+                    let bypass = self.running.as_ref().unwrap().bypass.clone();
+                    self.protect(bypass, false)?;
+                } else {
+                    self.unblock()?;
+                }
                 let running = self.running.as_mut().unwrap();
                 running.armed = arm;
                 running.heartbeat = Instant::now();
             }
-            Action::Start { config, session } => {
+            Action::Start {
+                config,
+                session,
+                kill_switch,
+            } => {
                 if !valid_id(&session) {
                     return Err("native.tunSessionIdInvalid".into());
                 }
@@ -359,6 +419,21 @@ impl Engine {
                     .unwrap()
                     .iter()
                     .any(|i| i["type"] == "tun");
+                if kill_switch && !tun {
+                    return Err("native.tunSessionChanged".into());
+                }
+                // 名称由特权服务指定，订阅不能伪造；规则同时校验接口和源地址。
+                for inbound in config["inbounds"].as_array_mut().unwrap() {
+                    if inbound["type"] == "tun" {
+                        inbound["interface_name"] = airport_tun_service::TUN_INTERFACE.into();
+                    }
+                }
+                // 必须在启动内核及改变路由/DNS 前阻断；安装失败就拒绝启动。
+                if kill_switch && !self.switching {
+                    self.protect(airport_tun_service::route_exclusions(&config), false)?;
+                } else if self.protection.is_some() && !self.blocking {
+                    self.enforce_protection()?;
+                }
                 // Only the installed service may choose a privileged cache path.
                 airport_tun_service::rule_cache::configure(&mut config, &self.root);
                 let path = self.root.join("runtime.json");
@@ -479,21 +554,24 @@ impl Engine {
                 let _ = fs::remove_file(self.root.join("runtime.json"));
             }
             Action::Arm { session } => {
-                let running = self.running.as_mut().ok_or("native.tunCoreStopped")?;
-                if running.session != session {
-                    return Err("native.tunSessionChanged".into());
+                self.validate_ready(&session, true)?;
+                if self.protection.is_none() || !self.blocking {
+                    return Err("native.tunServiceOperationIncomplete".into());
                 }
-                running.armed = true;
-                // The tunnel is carrying traffic again: what was blocked now has somewhere to go.
-                if !self.switching {
-                    self.unblock()?;
+                #[cfg(windows)]
+                {
+                    // WFP 使用系统分配的接口 LUID；设备就绪后原子补充 TUN 放行条件。
+                    platform::validate_tunnel_interface()?;
+                    self.enforce_protection()?;
                 }
+                // 确认就绪不再删除规则：内核与 TUN 已有专门的放行条件。
+                self.running.as_mut().unwrap().armed = true;
             }
             Action::Release => {
+                self.unblock()?;
                 if let Some(running) = self.running.as_mut() {
                     running.armed = false;
                 }
-                self.unblock()?;
             }
         }
         Ok(())
@@ -591,15 +669,12 @@ fn daemon() -> Result<()> {
         dns_checked: Instant::now(),
         blocking: false,
         switching: false,
-        seen: Instant::now(),
-        unblock_after: None,
+        protection: None,
+        guard_retry: None,
+        guard_error: None,
         root,
     };
-    // A service that was killed while blocking leaves the block behind. Whatever the reason
-    // this process started, it starts with the network open.
-    if let Err(error) = engine.guard.release() {
-        engine.note(&format!("Kill switch cleanup failed: {error}"));
-    }
+    engine.restore_protection();
     // The same holds for the resolver: a tunnel that died with the service cannot answer for
     // the resolver it took, so the machine gets the one it had back before anything else.
     if let Err(error) = engine.dns.restore() {
@@ -644,7 +719,6 @@ fn daemon() -> Result<()> {
             if !replay.accept(&request) {
                 continue;
             }
-            engine.touch();
             let fetch_logs = matches!(&request.action, Action::Heartbeat { .. });
             let error = engine.apply(request.action).err();
             engine.tick();
@@ -667,6 +741,8 @@ fn daemon() -> Result<()> {
                 core_sha256: core_sha256.clone(),
                 helper_sha256: helper_sha256.clone(),
                 blocking: engine.blocking,
+                protection_requested: engine.protection.is_some(),
+                protection_error: engine.guard_error.clone(),
             };
             let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
             let _ = write_message(
@@ -680,8 +756,7 @@ fn daemon() -> Result<()> {
             thread::sleep(Duration::from_millis(40));
         }
     }
-    // The service is stopping (shutdown, repair, uninstall): nothing would be left to lift a block.
-    let _ = engine.unblock();
+    // 服务停止/修复不是用户解除保护；系统规则与磁盘意图都必须保留。
     drop(engine);
     Ok(())
 }
@@ -697,11 +772,11 @@ mod tests {
     struct Recorder {
         calls: Arc<Mutex<Vec<String>>>,
         refuse_release: Arc<AtomicBool>,
-        refuse_engage: bool,
+        refuse_engage: Arc<AtomicBool>,
     }
     impl Guard for Recorder {
         fn engage(&mut self, bypass: &[String]) -> Result<()> {
-            if self.refuse_engage {
+            if self.refuse_engage.load(Ordering::Relaxed) {
                 return Err("firewall unavailable".into());
             }
             self.calls
@@ -724,22 +799,29 @@ mod tests {
     ) -> (Engine, Arc<Mutex<Vec<String>>>, Arc<AtomicBool>) {
         let recorder = Recorder::default();
         let (calls, refuse) = (recorder.calls.clone(), recorder.refuse_release.clone());
-        (
-            Engine {
-                journal: None,
-                running,
-                root,
-                guard: Box::new(recorder),
-                dns: Box::new(DnsRecorder::default()),
-                dns_checked: Instant::now(),
-                blocking: false,
-                switching: false,
-                seen: Instant::now(),
-                unblock_after: None,
-            },
-            calls,
-            refuse,
-        )
+        fs::create_dir_all(&root).unwrap();
+        let armed = running.as_ref().is_some_and(|r| r.armed);
+        let bypass = running
+            .as_ref()
+            .map(|r| r.bypass.clone())
+            .unwrap_or_default();
+        let mut engine = Engine {
+            journal: None,
+            running,
+            root,
+            guard: Box::new(recorder),
+            dns: Box::new(DnsRecorder::default()),
+            dns_checked: Instant::now(),
+            blocking: false,
+            switching: false,
+            protection: None,
+            guard_retry: None,
+            guard_error: None,
+        };
+        if armed {
+            engine.protect(bypass, false).unwrap();
+        }
+        (engine, calls, refuse)
     }
     /// Records the resolver calls instead of touching the system settings.
     #[derive(Default)]
@@ -931,6 +1013,7 @@ mod tests {
         let config = serde_json::json!({"inbounds":[{"type":"mixed","listen":"127.0.0.1","listen_port":2080},{"type":"tun","address":[airport_tun_service::TUN_PREFIX_V4,airport_tun_service::TUN_PREFIX_V6],"auto_route":true,"dns_mode":"hijack","route_exclude_address":["10.0.0.0/8"]}],"outbounds":[{"type":"direct","tag":"direct"}],"experimental":{"clash_api":{"external_controller":"127.0.0.1:29999","secret":"a".repeat(64)}}});
         engine
             .apply(Action::Start {
+                kill_switch: false,
                 config: config.clone(),
                 session: "a".repeat(32),
             })
@@ -961,6 +1044,7 @@ mod tests {
         assert_eq!(engine.running.as_ref().unwrap().bypass, ["10.0.0.0/8"]);
         engine
             .apply(Action::Start {
+                kill_switch: false,
                 config: config.clone(),
                 session: "a".repeat(32),
             })
@@ -968,6 +1052,7 @@ mod tests {
         assert_eq!(engine.running.as_ref().unwrap().child.id(), pid);
         assert!(engine
             .apply(Action::Start {
+                kill_switch: false,
                 config,
                 session: "b".repeat(32)
             })
@@ -1038,243 +1123,357 @@ mod tests {
         .unwrap();
         assert!(e.running.is_none());
     }
-    #[test]
-    fn expired_lease_terminates_child() {
-        let mut stale = session("exec sleep 30", "a", true);
-        stale.heartbeat = Instant::now() - Duration::from_secs(LEASE_SECONDS + 1);
-        let (mut e, calls, _) =
-            engine(std::env::temp_dir().join("airport-no-runtime"), Some(stale));
-        e.tick();
-        assert!(e.running.is_none());
-        // The app is gone: nobody could lift a block, so none is raised even though it was armed.
-        assert!(!e.blocking && calls.lock().unwrap().is_empty());
-    }
     fn root() -> PathBuf {
-        std::env::temp_dir().join("airport-no-runtime")
+        let path = std::env::temp_dir().join(format!(
+            "airport-guard-{}",
+            airport_tun_service::random_id().unwrap()
+        ));
+        fs::create_dir_all(&path).unwrap();
+        path
     }
     #[test]
-    fn refused_switch_protection_does_not_stop_the_old_core() {
+    fn expired_gui_lease_stops_core_but_never_releases_protection() {
+        let mut stale = session("exec sleep 30", "a", true);
+        stale.heartbeat = Instant::now() - Duration::from_secs(LEASE_SECONDS * 10);
+        let (mut e, calls, _) = engine(root(), Some(stale));
+        assert!(e.blocking, "protection must precede core failure");
+        e.tick();
+        assert!(e.running.is_none() && e.blocking);
+        for _ in 0..10 {
+            e.tick();
+        }
+        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16"]);
+    }
+    #[test]
+    fn core_exit_and_stop_keep_existing_rules_until_explicit_release() {
+        let (mut e, calls, _) = engine(root(), Some(session("exit 3", "a", true)));
+        assert!(e.blocking);
+        wait_exit(&mut e);
+        assert!(e.blocking);
+        e.apply(Action::Stop {
+            session: "a".repeat(32),
+        })
+        .unwrap();
+        e.running = Some(session("exec sleep 30", "b", false));
+        e.apply(Action::Arm {
+            session: "b".repeat(32),
+        })
+        .unwrap();
+        assert!(e.blocking && e.running.as_ref().unwrap().armed);
+        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16"]);
+        e.apply(Action::Release).unwrap();
+        assert!(!e.blocking && e.protection.is_none());
+        assert!(!e.root.join("protection.json").exists());
+        assert!(!e.running.as_ref().unwrap().armed);
+    }
+    #[test]
+    fn arm_never_accepts_dead_unready_foreign_or_non_tun_sessions() {
+        let (mut e, calls, _) = engine(root(), Some(session("exec sleep 30", "a", true)));
+        let arm = || Action::Arm {
+            session: "a".repeat(32),
+        };
+        assert!(e
+            .apply(Action::Arm {
+                session: "b".repeat(32)
+            })
+            .is_err());
+        e.running.as_mut().unwrap().ready = false;
+        assert!(e.apply(arm()).is_err());
+        e.running.as_mut().unwrap().ready = true;
+        e.running.as_mut().unwrap().tun = false;
+        assert!(e.apply(arm()).is_err());
+        e.running.as_mut().unwrap().tun = true;
+        e.running.as_mut().unwrap().child.kill().unwrap();
+        e.running.as_mut().unwrap().child.wait().unwrap();
+        assert!(e.apply(arm()).is_err());
+        assert!(e.blocking);
+        assert!(!calls.lock().unwrap().iter().any(|c| c == "release"));
+        let (mut unprotected, _, _) = engine(root(), Some(session("exec sleep 30", "a", false)));
+        assert!(unprotected.apply(arm()).is_err());
+    }
+    #[test]
+    fn service_restart_and_corrupt_record_cannot_open_the_network() {
+        let dir = root();
+        let (mut e, calls, _) = engine(dir.clone(), None);
+        e.protect(vec!["10.0.0.0/8".into()], false).unwrap();
+        drop(e);
+        assert_eq!(*calls.lock().unwrap(), ["engage 10.0.0.0/8"]);
+        let (mut restarted, calls, _) = engine(dir.clone(), None);
+        restarted.restore_protection();
+        assert!(restarted.blocking && !restarted.switching);
+        assert_eq!(*calls.lock().unwrap(), ["engage 10.0.0.0/8"]);
+        drop(restarted);
+        fs::write(dir.join("protection.json"), b"broken").unwrap();
+        let (mut restarted, calls, _) = engine(dir.clone(), None);
+        restarted.restore_protection();
+        assert!(restarted.blocking && restarted.switching);
+        assert_eq!(*calls.lock().unwrap(), ["engage "]);
+        restarted.apply(Action::Release).unwrap();
+        drop(restarted);
+        let (mut released, calls, _) = engine(dir, None);
+        released.restore_protection();
+        assert!(!released.blocking && calls.lock().unwrap().is_empty());
+    }
+    #[test]
+    fn failed_install_is_not_reported_as_protected_and_is_retried() {
+        let (mut e, _, _) = engine(root(), None);
+        let recorder = Recorder::default();
+        let fail = recorder.refuse_engage.clone();
+        let calls = recorder.calls.clone();
+        fail.store(true, Ordering::Relaxed);
+        e.guard = Box::new(recorder);
+        assert!(e.protect(vec![], false).is_err());
+        assert!(!e.blocking && e.protection.is_some() && e.guard_error.is_some());
+        assert!(e.root.join("protection.json").exists());
+        fail.store(false, Ordering::Relaxed);
+        e.tick();
+        assert!(
+            !e.blocking,
+            "do not hammer the firewall before retry deadline"
+        );
+        e.guard_retry = Some(Instant::now());
+        e.tick();
+        assert!(e.blocking && e.guard_error.is_none());
+        assert_eq!(*calls.lock().unwrap(), ["engage "]);
+    }
+    #[test]
+    fn failed_release_never_becomes_a_timed_release() {
+        let (mut e, calls, refuse) = engine(root(), Some(session("exec sleep 30", "a", true)));
+        refuse.store(true, Ordering::Relaxed);
+        assert!(e.apply(Action::Release).is_err());
+        assert!(e.blocking && e.protection.is_some());
+        refuse.store(false, Ordering::Relaxed);
+        e.running.as_mut().unwrap().heartbeat =
+            Instant::now() - Duration::from_secs(LEASE_SECONDS * 10);
+        e.tick();
+        assert!(e.blocking && e.running.is_none());
+        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16"]);
+        e.apply(Action::Release).unwrap();
+        assert!(!e.blocking);
+    }
+    #[test]
+    fn switch_requires_ready_live_session_and_keeps_guard_when_armed() {
+        let (mut e, calls, _) = engine(root(), Some(session("exec sleep 30", "a", false)));
+        e.apply(Action::ProtectSwitch).unwrap();
+        let finish = || Action::FinishSwitch {
+            session: "a".repeat(32),
+            arm: true,
+        };
+        e.running.as_mut().unwrap().ready = false;
+        assert!(e.apply(finish()).is_err());
+        assert!(e.blocking && e.switching);
+        e.running.as_mut().unwrap().ready = true;
+        e.apply(finish()).unwrap();
+        e.apply(finish()).unwrap();
+        assert!(e.blocking && !e.switching && e.running.as_ref().unwrap().armed);
+        assert_eq!(*calls.lock().unwrap(), ["engage ", "engage 192.168.0.0/16"]);
+        e.apply(Action::ProtectSwitch).unwrap();
+        e.running.as_mut().unwrap().tun = false;
+        assert!(e.apply(finish()).is_err());
+        e.apply(Action::FinishSwitch {
+            session: "a".repeat(32),
+            arm: false,
+        })
+        .unwrap();
+        assert!(!e.blocking && !e.switching);
+    }
+    #[test]
+    fn switch_expiry_or_crash_cannot_restore_bypass_or_release() {
+        let (mut e, calls, _) = engine(root(), Some(session("exit 1", "a", true)));
+        e.apply(Action::ProtectSwitch).unwrap();
+        wait_exit(&mut e);
+        assert!(e.blocking && e.switching);
+        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16", "engage "]);
+        assert!(e
+            .apply(Action::FinishSwitch {
+                session: "a".repeat(32),
+                arm: false
+            })
+            .is_err());
+    }
+    #[test]
+    fn failed_switch_protection_keeps_old_core_and_retries() {
         let (mut e, _, _) = engine(root(), Some(session("exec sleep 30", "a", false)));
         e.guard = Box::new(Recorder {
-            refuse_engage: true,
+            refuse_engage: Arc::new(AtomicBool::new(true)),
             ..Default::default()
         });
         let pid = e.running.as_ref().unwrap().child.id();
         assert!(e.apply(Action::ProtectSwitch).is_err());
         assert_eq!(e.running.as_ref().unwrap().child.id(), pid);
-        assert!(e
-            .running
-            .as_mut()
-            .unwrap()
-            .child
-            .try_wait()
-            .unwrap()
-            .is_none());
-        assert!(!e.switching && !e.blocking);
-    }
-
-    #[test]
-    fn switch_cannot_commit_until_the_matching_core_has_finished_starting() {
-        let root = std::env::temp_dir().join(airport_tun_service::random_id().unwrap());
-        fs::create_dir(&root).unwrap();
-        let marker = root.join("ready");
-        let mut running = session("exec sleep 30", "a", false);
-        running.ready = false;
-        running.ready_path = Some(marker.clone());
-        let (mut e, _, _) = engine(root.clone(), Some(running));
-        e.apply(Action::ProtectSwitch).unwrap();
-        let finish = || Action::FinishSwitch { session: "a".repeat(32), arm: true };
-        assert!(e.apply(finish()).is_err());
-        fs::write(&marker, "b".repeat(32)).unwrap();
-        e.tick();
-        assert!(e.apply(finish()).is_err());
-        assert!(e.blocking);
-        fs::write(&marker, "a".repeat(32)).unwrap();
-        e.tick();
-        e.apply(finish()).unwrap();
-        assert!(!e.blocking);
-        drop(e);
-        assert!(!marker.exists());
-        fs::remove_dir(root).unwrap();
-    }
-
-    #[test]
-    fn switch_protection_survives_stop_expiry_and_legacy_arm() {
-        let (mut e, calls, _) = engine(root(), Some(session("exec sleep 30", "a", true)));
-        e.apply(Action::ProtectSwitch).unwrap();
-        assert_eq!(*calls.lock().unwrap(), ["engage "]);
-        e.apply(Action::Arm {
-            session: "a".repeat(32),
-        })
-        .unwrap();
-        assert!(e.blocking);
-        e.apply(Action::Stop {
-            session: "a".repeat(32),
-        })
-        .unwrap();
-        e.seen = Instant::now() - Duration::from_secs(LEASE_SECONDS * 4);
-        e.tick();
-        assert!(e.blocking && e.switching);
-        assert!(e
-            .apply(Action::FinishSwitch {
-                session: "a".repeat(32),
-                arm: false
-            })
-            .is_err());
-        assert!(e.blocking);
-        e.running = Some(session("exec sleep 30", "b", false));
-        e.running.as_mut().unwrap().tun = false;
-        assert!(e
-            .apply(Action::FinishSwitch {
-                session: "a".repeat(32),
-                arm: false
-            })
-            .is_err());
-        assert!(e
-            .apply(Action::FinishSwitch {
-                session: "b".repeat(32),
-                arm: true
-            })
-            .is_err());
-        assert!(e.blocking);
-        e.apply(Action::FinishSwitch {
-            session: "b".repeat(32),
-            arm: false,
-        })
-        .unwrap();
-        assert!(!e.blocking && !e.switching);
-        e.apply(Action::FinishSwitch {
-            session: "b".repeat(32),
-            arm: false,
-        })
-        .unwrap();
-        assert_eq!(*calls.lock().unwrap(), ["engage ", "release"]);
-    }
-
-    #[test]
-    fn failed_switch_release_stays_blocked_until_explicit_retry() {
-        let (mut e, _, refuse) = engine(root(), Some(session("exec sleep 30", "a", false)));
-        e.apply(Action::ProtectSwitch).unwrap();
-        refuse.store(true, Ordering::Relaxed);
-        assert!(e
-            .apply(Action::FinishSwitch {
-                session: "a".repeat(32),
-                arm: true
-            })
-            .is_err());
-        e.seen = Instant::now() - Duration::from_secs(LEASE_SECONDS * 4);
-        e.unblock_after = Some(Instant::now());
-        e.tick();
-        assert!(e.blocking && e.switching);
-        refuse.store(false, Ordering::Relaxed);
-        e.apply(Action::Release).unwrap();
-        assert!(!e.blocking && !e.switching);
-    }
-
-    #[test]
-    fn old_tunnel_crash_during_switch_cannot_restore_route_exclusions() {
-        let (mut e, calls, _) = engine(root(), Some(session("exit 1", "a", true)));
-        e.apply(Action::ProtectSwitch).unwrap();
-        wait_exit(&mut e);
-        assert!(e.blocking && e.switching);
-        assert_eq!(*calls.lock().unwrap(), ["engage "]);
-    }
-    // The kill switch: an armed core that exits on its own blocks the network; arming the
-    // next working tunnel or an explicit release lifts the block; nothing else does.
-    #[test]
-    fn unexpected_exit_of_an_armed_core_blocks_until_armed_again() {
-        let (mut e, calls, _) = engine(root(), Some(session("exit 3", "a", true)));
-        wait_exit(&mut e);
-        assert!(e.blocking);
-        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16"]);
-        // Reconnecting: the old session is stopped, a new core starts. Neither lifts the block.
-        e.apply(Action::Stop {
-            session: "a".repeat(32),
-        })
-        .unwrap();
-        e.running = Some(session("exec sleep 30", "b", false));
-        e.apply(Action::Heartbeat {
-            session: "b".repeat(32),
-        })
-        .unwrap();
-        e.tick();
-        assert!(e.blocking);
-        // Arming needs the session that is actually running.
-        assert!(e
-            .apply(Action::Arm {
-                session: "c".repeat(32)
-            })
-            .is_err());
-        assert!(e.blocking);
-        // The app verified the new tunnel: traffic flows again and the new session is protected.
-        e.apply(Action::Arm {
-            session: "b".repeat(32),
-        })
-        .unwrap();
-        assert!(!e.blocking && e.running.as_ref().unwrap().armed);
-        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16", "release"]);
+        assert!(!e.blocking && e.guard_retry.is_some());
     }
     #[test]
-    fn deliberate_stops_and_unarmed_exits_do_not_block() {
-        // Not armed: the user did not ask for the kill switch, or the tunnel never came up.
+    fn unprotected_session_does_not_install_firewall_on_exit() {
         let (mut e, calls, _) = engine(root(), Some(session("exit 1", "a", false)));
         wait_exit(&mut e);
         assert!(!e.blocking && calls.lock().unwrap().is_empty());
-        // Armed, but stopped on request.
-        let (mut e, calls, _) = engine(root(), Some(session("exec sleep 30", "a", true)));
-        e.apply(Action::Stop {
-            session: "a".repeat(32),
-        })
-        .unwrap();
-        e.tick();
-        assert!(!e.blocking && calls.lock().unwrap().is_empty());
-        // Arming without a running core is refused rather than silently ignored.
+    }
+    #[test]
+    fn protected_start_refuses_firewall_failure_before_spawning_any_core() {
+        let dir = root();
+        let (mut e, _, _) = engine(dir.clone(), None);
+        e.guard = Box::new(Recorder {
+            refuse_engage: Arc::new(AtomicBool::new(true)),
+            ..Default::default()
+        });
+        let error = e
+            .apply(Action::Start {
+                config: start_config(),
+                session: "a".repeat(32),
+                kill_switch: true,
+            })
+            .unwrap_err();
+        assert_eq!(error, "firewall unavailable");
+        assert!(e.running.is_none() && !dir.join("runtime.json").exists());
+        assert!(dir.join("protection.json").exists() && e.guard_retry.is_some());
+    }
+    #[test]
+    fn protected_start_keeps_rules_when_spawn_or_dns_fails() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = root();
+        let (mut e, calls, _) = engine(dir.clone(), None);
+        // 没有内核时仍须先保护，再返回启动失败。
         assert!(e
-            .apply(Action::Arm {
-                session: "a".repeat(32)
+            .apply(Action::Start {
+                config: start_config(),
+                session: "a".repeat(32),
+                kill_switch: true,
             })
             .is_err());
+        assert!(e.blocking && e.running.is_none());
+        assert_eq!(*calls.lock().unwrap(), ["engage "]);
+        let runtime: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.join("runtime.json")).unwrap()).unwrap();
+        assert_eq!(
+            runtime["inbounds"][1]["interface_name"],
+            airport_tun_service::TUN_INTERFACE
+        );
+        let binary = dir.join(platform::core_name());
+        fs::write(
+            &binary,
+            b"#!/bin/sh\nif [ \"$1\" = check ]; then exit 0; fi\nexec /bin/sleep 30\n",
+        )
+        .unwrap();
+        fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
+        let dns = DnsRecorder {
+            calls: calls.clone(),
+            refuse_apply: Arc::new(AtomicBool::new(true)),
+        };
+        e.dns = Box::new(dns);
+        assert!(e
+            .apply(Action::Start {
+                config: start_config(),
+                session: "a".repeat(32),
+                kill_switch: true,
+            })
+            .unwrap_err()
+            .contains("native.tunDnsOverrideFailed"));
+        assert!(e.blocking && e.running.is_none());
+        assert_eq!(*calls.lock().unwrap(), ["engage ", "engage ", "restore"]);
     }
     #[test]
-    fn release_lifts_the_block_and_disarms() {
-        let (mut e, calls, _) = engine(root(), Some(session("exit 0", "a", true)));
-        wait_exit(&mut e);
-        assert!(e.blocking);
-        e.apply(Action::Release).unwrap();
-        assert!(!e.blocking);
-        // Releasing with a live armed session disarms it: its later exit no longer blocks.
-        let (mut e, calls2, _) = engine(root(), Some(session("exec sleep 30", "a", true)));
-        e.apply(Action::Release).unwrap();
-        assert!(!e.running.as_ref().unwrap().armed);
-        e.running.as_mut().unwrap().child.kill().unwrap();
-        wait_exit(&mut e);
-        assert!(!e.blocking && calls2.lock().unwrap().is_empty());
-        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16", "release"]);
+    fn reconnect_with_a_default_off_setting_cannot_disarm_persisted_protection() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = root();
+        let (mut e, _, _) = engine(dir.clone(), None);
+        e.protect(vec![], false).unwrap();
+        drop(e);
+        let (mut restored, calls, _) = engine(dir.clone(), None);
+        restored.restore_protection();
+        let binary = dir.join(platform::core_name());
+        fs::write(&binary, b"#!/bin/sh\nif [ \"$1\" = check ]; then exit 0; fi\nexec /bin/sleep 30\n").unwrap();
+        fs::set_permissions(&binary, fs::Permissions::from_mode(0o700)).unwrap();
+        restored.apply(Action::Start {
+            config: start_config(), session: "a".repeat(32), kill_switch: false,
+        }).unwrap();
+        restored.running.as_mut().unwrap().ready = true;
+        restored.apply(Action::Arm { session: "a".repeat(32) }).unwrap();
+        assert!(restored.protection.is_some() && restored.blocking);
+        assert_eq!(*calls.lock().unwrap(), ["engage "]);
     }
-    // A block is only held for an app that is there to lift it.
     #[test]
-    fn block_is_lifted_when_the_app_stops_answering() {
-        let (mut e, calls, refuse) = engine(root(), Some(session("exit 0", "a", true)));
+    fn protection_is_in_place_before_dns_restore_on_core_exit() {
+        let (mut e, calls, _) = engine(root(), Some(session("exit 1", "a", true)));
+        e.dns = Box::new(DnsRecorder {
+            calls: calls.clone(),
+            ..Default::default()
+        });
         wait_exit(&mut e);
+        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16", "restore"]);
         assert!(e.blocking);
-        // The app keeps asking for status: the block stays.
-        e.touch();
+    }
+    #[test]
+    fn protection_record_write_failure_never_starts_a_core() {
+        let dir = root();
+        fs::create_dir(dir.join("protection.json")).unwrap();
+        let (mut e, calls, _) = engine(dir.clone(), None);
+        assert!(e
+            .apply(Action::Start {
+                config: start_config(),
+                session: "a".repeat(32),
+                kill_switch: true,
+            })
+            .is_err());
+        assert!(e.running.is_none() && calls.lock().unwrap().is_empty());
+    }
+    #[test]
+    fn failed_switch_commit_can_retry_without_losing_protection() {
+        let (mut e, _, _) = engine(root(), Some(session("exec sleep 30", "a", false)));
+        e.apply(Action::ProtectSwitch).unwrap();
+        let recorder = Recorder::default();
+        let fail = recorder.refuse_engage.clone();
+        let calls = recorder.calls.clone();
+        e.guard = Box::new(recorder);
+        fail.store(true, Ordering::Relaxed);
+        let finish = || Action::FinishSwitch {
+            session: "a".repeat(32),
+            arm: true,
+        };
+        assert!(e.apply(finish()).is_err());
+        assert!(e.protection.is_some());
+        fail.store(false, Ordering::Relaxed);
+        e.guard_retry = Some(Instant::now());
         e.tick();
-        assert!(e.blocking);
-        // Silence for longer than the lease.
-        e.seen = Instant::now() - Duration::from_secs(LEASE_SECONDS + 1);
-        // A firewall that refuses is retried, not given up on, and not hammered.
-        refuse.store(true, Ordering::Relaxed);
-        e.tick();
-        e.tick();
-        assert!(e.blocking && e.unblock_after.is_some());
-        refuse.store(false, Ordering::Relaxed);
-        e.tick();
-        assert!(e.blocking, "retried before the retry delay");
-        e.unblock_after = Some(Instant::now());
-        e.tick();
-        assert!(!e.blocking);
-        assert_eq!(*calls.lock().unwrap(), ["engage 192.168.0.0/16", "release"]);
+        e.apply(finish()).unwrap();
+        assert!(e.blocking && e.running.as_ref().unwrap().armed);
+        assert!(!calls.lock().unwrap().iter().any(|c| c == "release"));
+    }
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn pf_rules_parse_without_loading_or_modifying_the_host_firewall() {
+        let dir = root();
+        let rules = dir.join("parse-only.pf");
+        fs::write(
+            &rules,
+            platform::pf_rules(&["10.0.0.0/8".into(), "fd00::/8".into()]),
+        )
+        .unwrap();
+        let output = Command::new("/sbin/pfctl")
+            .arg("-n")
+            .arg("-f")
+            .arg(&rules)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    #[ignore = "Explicit fixture export for the isolated Docker packet regression"]
+    fn export_guard_packet_fixtures() {
+        let directory =
+            PathBuf::from(std::env::var_os("CLASHNOVA_GUARD_FIXTURES").expect("fixture directory"));
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(directory.join("guard.nft"), platform::nft_rules(&[])).unwrap();
+        fs::write(
+            directory.join("guard-bypass.nft"),
+            platform::nft_rules(&["198.18.77.3/32".into(), "fd77:ca11:17::3/128".into()]),
+        )
+        .unwrap();
     }
     #[test]
     fn firewall_rules_allow_only_the_tunnel_the_core_and_the_exclusions() {
@@ -1292,14 +1491,17 @@ mod tests {
             .all(|line| line.starts_with("pass out quick ")));
         for expected in [
             "pass out quick on lo0 all",
-            "pass out quick inet from 172.19.0.1 to any",
-            "pass out quick inet6 from fdfe:dcba:9876::1 to any",
+            "pass out quick on utun233 inet from 172.19.0.1 to any",
+            "pass out quick on utun233 inet6 from fdfe:dcba:9876::1 to any",
             "pass out quick proto tcp all group 47653",
             "pass out quick proto udp all group 47653",
             "pass out quick inet from any to 192.168.0.0/16",
             "pass out quick inet6 from any to fc00::/7",
         ] {
-            assert!(lines.contains(&expected), "missing: {expected}\n{pf}");
+            assert!(
+                lines.contains(&format!("{expected} no state").as_str()),
+                "missing: {expected}\n{pf}"
+            );
         }
         // Only validated prefixes ever reach a rule file.
         assert!(!pf.contains("not a prefix"));
@@ -1308,8 +1510,8 @@ mod tests {
         for expected in [
             "type filter hook output priority 0; policy drop;",
             "oifname \"lo\" accept",
-            "ip saddr 172.19.0.1 accept",
-            "ip6 saddr fdfe:dcba:9876::1 accept",
+            "oifname \"clashnova0\" ip saddr 172.19.0.1 accept",
+            "oifname \"clashnova0\" ip6 saddr fdfe:dcba:9876::1 accept",
             "meta skgid 47653 accept",
             "ip daddr { 192.168.0.0/16 } accept",
             "ip6 daddr { fc00::/7 } accept",
@@ -1319,6 +1521,12 @@ mod tests {
         assert!(!nft.contains("not a prefix"));
         // Without exclusions there are no empty sets, which nft would reject.
         assert!(!platform::nft_rules(&[]).contains("daddr"));
+        assert!(!nft.contains("meta l4proto ipv6-icmp accept"));
+        assert!(nft.contains("ip6 hoplimit 255"));
+        assert!(pf.contains("icmp6-type { 133, 135, 136 } no state"));
+        assert!(lines[..lines.len() - 1]
+            .iter()
+            .all(|line| line.ends_with("no state")));
     }
     /// A tunnel the machine cannot resolve through is not a tunnel: the connect fails and the
     /// core is taken down, so nobody browses through a device their lookups never reach.
@@ -1341,6 +1549,7 @@ mod tests {
         refuse.store(true, Ordering::Relaxed);
         let error = engine
             .apply(Action::Start {
+                kill_switch: false,
                 config: start_config(),
                 session: "a".repeat(32),
             })

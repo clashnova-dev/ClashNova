@@ -22,13 +22,24 @@ pub const PORT: u16 = 47653;
 /// 2: device options (stack, route exclusions, Linux auto_redirect), binary digests in responses,
 ///    and the kill switch (`Arm`, `Release`, `blocking`).
 // 3: the protected mode handover, and a service process with a mixed inbound only.
-pub const PROTOCOL: u32 = 3;
+// 4: protection is established before Start and survives client/service failure.
+pub const PROTOCOL: u32 = 4;
 /// The virtual device's own addresses. They are fixed because the kill switch recognises
 /// traffic that is already inside the tunnel by them.
 pub const TUN_ADDRESS_V4: &str = "172.19.0.1";
 pub const TUN_ADDRESS_V6: &str = "fdfe:dcba:9876::1";
 pub const TUN_PREFIX_V4: &str = "172.19.0.1/30";
 pub const TUN_PREFIX_V6: &str = "fdfe:dcba:9876::1/126";
+pub const MAC_TUN_INTERFACE: &str = "utun233";
+pub const LINUX_TUN_INTERFACE: &str = "clashnova0";
+pub const WINDOWS_TUN_INTERFACE: &str = "ClashNova";
+pub const TUN_INTERFACE: &str = if cfg!(target_os = "macos") {
+    MAC_TUN_INTERFACE
+} else if cfg!(windows) {
+    WINDOWS_TUN_INTERFACE
+} else {
+    LINUX_TUN_INTERFACE
+};
 /// The group the core runs under on Unix. It names no group on the system; the kill switch
 /// lets sockets owned by it through, which is how the core still reaches the proxy servers
 /// while everything else is blocked.
@@ -119,6 +130,7 @@ pub enum Action {
     Start {
         config: Value,
         session: String,
+        kill_switch: bool,
     },
     Heartbeat {
         session: String,
@@ -126,8 +138,7 @@ pub enum Action {
     Stop {
         session: String,
     },
-    /// The app has verified that this session's tunnel carries traffic. Lifts a block left by an
-    /// earlier exit, and from now on blocks the network if the core exits without being asked to.
+    /// Confirms a live, ready TUN session. Protection stays installed while it carries traffic.
     Arm {
         session: String,
     },
@@ -159,9 +170,13 @@ pub struct Response {
     pub core_sha256: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper_sha256: Option<String>,
-    /// The kill switch is blocking the network: the core exited unexpectedly while armed.
+    /// The firewall was successfully installed (also true while a protected tunnel is running).
     #[serde(default)]
     pub blocking: bool,
+    #[serde(default)]
+    pub protection_requested: bool,
+    #[serde(default)]
+    pub protection_error: Option<String>,
 }
 pub fn now() -> u64 {
     SystemTime::now()

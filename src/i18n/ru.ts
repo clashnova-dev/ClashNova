@@ -992,7 +992,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "native.tunDeviceOptionInvalid": "Недопустимый параметр устройства TUN: {option}",
   "native.tunGuardBlocking": "{error} (аварийное отключение блокирует сетевой доступ)",
   "native.tunGuardReleaseFailed":
-    "Аварийное отключение не смогло восстановить сеть. Служба продолжает попытки; вы также можете восстановить службу TUN.",
+    "Не удалось отключить Kill Switch. Повторите отключение соединения; защита не снимается автоматически по тайм-ауту.",
   "native.tunAuthFailed": "Не удалась аутентификация службы TUN. Восстановите службу.",
   "native.tunCredentialsInvalid": "Недопустимые учётные данные службы",
   "native.tunRequestTooLarge": "Запрос TUN слишком большой",

@@ -973,7 +973,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "native.tunDeviceOptionInvalid": "잘못된 TUN 장치 옵션입니다: {option}",
   "native.tunGuardBlocking": "{error} (킬 스위치가 네트워크 접근을 차단하고 있습니다)",
   "native.tunGuardReleaseFailed":
-    "킬 스위치가 네트워크를 복원하지 못했습니다. 서비스가 계속 다시 시도합니다. TUN 서비스를 복구할 수도 있습니다.",
+    "킬 스위치를 해제하지 못했습니다. 연결 해제를 다시 시도하세요. 보호는 시간 초과로 자동 해제되지 않습니다.",
   "native.tunAuthFailed": "TUN 서비스 인증에 실패했습니다. 서비스를 복구하세요.",
   "native.tunCredentialsInvalid": "잘못된 서비스 자격 증명입니다",
   "native.tunRequestTooLarge": "TUN 요청이 너무 큽니다",

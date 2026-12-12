@@ -950,7 +950,7 @@ export default {
   "native.tunServiceOutdated": "TUN 服务仍是旧版本应用安装的，点击「修复服务」更新",
   "native.tunDeviceOptionInvalid": "TUN 设备选项无效：{option}",
   "native.tunGuardBlocking": "{error}（断线保护正在阻断联网）",
-  "native.tunGuardReleaseFailed": "断线保护未能恢复网络，服务会自动重试；也可以修复 TUN 服务",
+  "native.tunGuardReleaseFailed": "断线保护未能解除，请重试断开连接；保护不会因超时自动解除。",
   "native.tunAuthFailed": "TUN 服务身份验证失败，请修复服务",
   "native.tunCredentialsInvalid": "服务凭据无效",
   "native.tunRequestTooLarge": "TUN 请求过大",

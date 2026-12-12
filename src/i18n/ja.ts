@@ -994,7 +994,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "native.tunDeviceOptionInvalid": "TUN デバイスオプションが無効です：{option}",
   "native.tunGuardBlocking": "{error}（キルスイッチがネットワークアクセスをブロックしています）",
   "native.tunGuardReleaseFailed":
-    "キルスイッチがネットワークを復旧できませんでした。サービスは再試行を続けます。TUN サービスを修復することもできます。",
+    "キルスイッチを解除できませんでした。再度切断してください。保護が時間切れで自動解除されることはありません。",
   "native.tunAuthFailed": "TUN サービスの認証に失敗しました。サービスを修復してください。",
   "native.tunCredentialsInvalid": "サービスの認証情報が無効です",
   "native.tunRequestTooLarge": "TUN の要求が大きすぎます",
