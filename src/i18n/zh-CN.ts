@@ -35,7 +35,7 @@ export default {
   "quality.history": "当前节点检测历史",
   "quality.historyNote": "保留本页会话最近 10 次结果；修改订阅后清空。",
 
-  "subscriptions.skippedSsrNodes": "sing-box 不支持 SSR，运行配置已排除 {count} 个节点：{names}。原始订阅仍完整保留。",
+  "subscriptions.skippedNodes": "已跳过 {count} 个不兼容节点：{names}。原始订阅已保留。",
   "error.subscriptionRuleUnsupported":
     "订阅规则或策略无法无损转换：{detail}。请使用 sing-box 格式订阅，原配置未被替换。",
   "confirmation.portTitle": "端口被占用",
@@ -362,6 +362,17 @@ export default {
   "nodes.stop": "停止",
   "nodes.testAll": "检测全部",
   "nodes.testFiltered": "检测筛选结果",
+  "tls.title": "节点 TLS 设置",
+  "tls.inherit": "跟随订阅",
+  "tls.fingerprint": "TLS 指纹",
+  "tls.fragment": "TLS 分片",
+  "tls.off": "关闭",
+  "tls.suites": "密码套件（TLS 1.2）",
+  "tls.next": "下次连接生效",
+  "tls.reset": "恢复订阅设置",
+  "tls.unsupported": "不支持此配置：{detail}",
+  "tls.min": "最低版本",
+  "tls.max": "最高版本",
   "nodes.clickToRetest": "点击重新检测该节点",
   "nodes.nodeTestProgress": "节点检测进度",
   "nodes.offline": "节点离线",
@@ -575,8 +586,7 @@ export default {
   "settings.networkSaved": "网络设置已保存，下次连接生效",
   "settings.portInvalid": "代理端口必须为 1024–65535 的整数",
   "settings.tunStack": "TUN 协议栈",
-  "settings.tunStackHelp":
-    "默认使用 sing-tun。防火墙或驱动导致 TUN 无法启动时，再改用 Mixed、System 或 gVisor。",
+  "settings.tunStackHelp": "默认使用 sing-tun。防火墙或驱动导致 TUN 无法启动时，再改用 Mixed、System 或 gVisor。",
   "settings.tunMtu": "TUN MTU",
   "settings.tunMtuHelp":
     "虚拟网卡的最大传输单元，范围 1280–9000，默认 1500。调大可提高吞吐，但部分 UDP 应用可能不稳定。",

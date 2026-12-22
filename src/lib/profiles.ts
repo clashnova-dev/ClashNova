@@ -1,3 +1,4 @@
+import { normalizeTls } from "./node-tls.ts";
 import { normalizeProfileRules } from "./profile-routing.ts";
 
 export type ProfileNode = {
@@ -274,6 +275,7 @@ export function parseSingBoxProfile(raw: string): {
   for (const outbound of outbounds) {
     if (typeof outbound?.tag !== "string" || !outbound.tag || tags.has(outbound.tag))
       throw new Error("error.subscriptionBadTags");
+    normalizeTls(outbound);
     tags.add(outbound.tag);
   }
   const nodes = outbounds

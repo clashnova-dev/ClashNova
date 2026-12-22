@@ -35,8 +35,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "quality.history": "История текущего узла",
   "quality.historyNote": "Последние 10 результатов сеанса страницы; сбрасываются при изменении профиля.",
 
-  "subscriptions.skippedSsrNodes":
-    "sing-box не поддерживает SSR. Из рабочего профиля исключено узлов: {count} ({names}). Исходная подписка сохранена полностью.",
+  "subscriptions.skippedNodes": "Пропущено несовместимых узлов: {count} ({names}). Исходная подписка сохранена.",
   "error.subscriptionRuleUnsupported":
     "Невозможно преобразовать правило или политику без потерь: {detail}. Используйте подписку sing-box. Предыдущий профиль сохранён.",
   "confirmation.portTitle": "Порт занят",
@@ -380,6 +379,17 @@ const ru: Record<keyof typeof zhCN, string> = {
   "nodes.stop": "Стоп",
   "nodes.testAll": "Проверить все",
   "nodes.testFiltered": "Проверить найденные",
+  "tls.title": "TLS узла",
+  "tls.inherit": "Из подписки",
+  "tls.fingerprint": "Отпечаток TLS",
+  "tls.fragment": "Фрагментация TLS",
+  "tls.off": "Выкл.",
+  "tls.suites": "Наборы шифров (TLS 1.2)",
+  "tls.next": "При следующем подключении",
+  "tls.reset": "Вернуть настройки подписки",
+  "tls.unsupported": "Неподдерживаемая настройка: {detail}",
+  "tls.min": "Мин. версия",
+  "tls.max": "Макс. версия",
   "nodes.clickToRetest": "Нажмите, чтобы повторно проверить этот сервер",
   "nodes.nodeTestProgress": "Ход проверки серверов",
   "nodes.offline": "Не в сети",

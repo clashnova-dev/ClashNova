@@ -1,4 +1,5 @@
-import { parseSingBoxProfile } from "./profiles.ts";
+import { convertWithTls } from "./node-tls.ts";
+import { prepareSubscription } from "./subscription-nodes.ts";
 import type { ProviderLoader } from "./clash-providers.ts";
 import { selectSubscriptionStrategy } from "./subscription-strategies/index.ts";
 
@@ -7,14 +8,19 @@ import { selectSubscriptionStrategy } from "./subscription-strategies/index.ts";
 export async function normalizeSubscription(
   raw: string,
   convertNodes: (raw: string) => Promise<string>,
-  onSkippedNodes?: (names: string[]) => void,
-  loadProvider?: ProviderLoader
+  onSkippedNodes?: (names: string[], reasons: Map<string, string>) => void,
+  loadProvider?: ProviderLoader,
+  validate?: (raw: string) => Promise<void>
 ): Promise<string> {
   if (new TextEncoder().encode(raw).byteLength > 2 * 1024 * 1024) throw new Error("error.subscriptionTooLarge");
   const { strategy, input } = selectSubscriptionStrategy(raw);
-  const skippedNodes: string[] = [];
-  const config = await strategy.convert(input, { convertNodes, loadProvider, skippedNodes });
-  const normalized = JSON.stringify(parseSingBoxProfile(JSON.stringify(config)).config);
-  if (skippedNodes.length) onSkippedNodes?.(skippedNodes);
+  const skippedNodes = new Map<string, string>();
+  const config = await strategy.convert(input, {
+    convertNodes: text => convertWithTls(text, convertNodes, skippedNodes),
+    loadProvider,
+    skippedNodes,
+  });
+  const normalized = await prepareSubscription(config, skippedNodes, validate);
+  if (skippedNodes.size) onSkippedNodes?.([...skippedNodes.keys()], skippedNodes);
   return normalized;
 }

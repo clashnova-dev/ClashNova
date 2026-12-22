@@ -169,12 +169,22 @@ test("QX Reality、ALPN、公钥 pin 和 UoT 版本严格映射，不丢弃安�
   assert.equal(socks.type, "socks-tls");
   assert.deepEqual(socks.udp_over_tcp, { enabled: true, version: 1 });
   assert.equal(socks.tls.certificate_public_key_sha256[0], Buffer.alloc(32, 0xab).toString("base64"));
-  for (const invalid of [
-    source.replace("sp.v1", "true"),
-    source.replace("shortid=abcd", "shortid=abc"),
-    source.replace("tls-alpn=02683208687474702f312e31", "tls-alpn=0468"),
-    "[Proxy]\nSS=ss,127.0.0.1,443,aes-128-gcm,fixture,obfs=wss,alpn=h2",
+  for (const [invalid, bad] of [
+    [source.replace("sp.v1", "true"), "SOCKS"],
+    [source.replace("shortid=abcd", "shortid=abc"), "Reality"],
+    [source.replace("tls-alpn=02683208687474702f312e31", "tls-alpn=0468"), "Reality"],
   ]) {
-    await assert.rejects(normalizeSubscription(invalid, convert), /subscriptionRuleUnsupported/);
+    const skipped: string[] = [];
+    const cfg = JSON.parse(await normalizeSubscription(invalid, convert, names => skipped.push(...names)));
+    assert.deepEqual(skipped, [bad]);
+    assert.equal(
+      cfg.outbounds.some((o: any) => o.tag === bad),
+      false
+    );
+    assert.equal(cfg.outbounds.filter((o: any) => o.server).length, 1);
   }
+  await assert.rejects(
+    normalizeSubscription("[Proxy]\nSS=ss,127.0.0.1,443,aes-128-gcm,fixture,obfs=wss,alpn=h2", convert),
+    /subscriptionRuleUnsupported/
+  );
 });

@@ -15,7 +15,7 @@ export class IniSubscriptionStrategy implements SubscriptionFormatStrategy {
     return isClientSubscriptionText(raw);
   }
   async convert({ raw }: SubscriptionInput, context: SubscriptionContext): Promise<SubscriptionConfig> {
-    const profile = parseClientSubscription(raw)!;
+    const profile = parseClientSubscription(raw, context.skippedNodes)!;
     const expanded = await expandClashProviders(profile.source, context.loadProvider, async text => {
       const nested = parseClientSubscription(text);
       if (!nested) return context.convertNodes(text);
@@ -30,9 +30,15 @@ export class IniSubscriptionStrategy implements SubscriptionFormatStrategy {
     });
     const local = new Set(profile.outbounds.map(node => node.tag));
     const proxies = expanded.source.proxies.filter((node: SubscriptionConfig) => !local.has(node.name));
-    const remote = proxies.length
-      ? convertedNodes(await context.convertNodes(JSON.stringify({ proxies }))).outbounds
-      : [];
+    let remote: SubscriptionConfig[] = [];
+    if (proxies.length) {
+      try {
+        remote = convertedNodes(await context.convertNodes(JSON.stringify({ proxies }))).outbounds;
+      } catch (error) {
+        if (error !== "native.subscriptionNoNodes" || !(profile.outbounds.length || expanded.outbounds.length))
+          throw error;
+      }
+    }
     return preserveClashRouting(
       expanded.source,
       { outbounds: [...profile.outbounds, ...remote, ...expanded.outbounds] },

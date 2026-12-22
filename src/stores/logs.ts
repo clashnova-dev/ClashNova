@@ -26,14 +26,15 @@ export const useLogsStore = defineStore("logs", () => {
   const logsText = computed(() =>
     allLogs.value.length ? allLogs.value.map(renderLogLine).join("\n") : i18n.t("logs.empty")
   );
-  function logLine(value: string) {
-    return `${new Date().toLocaleString("sv-SE", { hour12: false })}  [INFO] ${value}`;
+  function logLine(value: string, level = "INFO") {
+    return `${new Date().toLocaleString("sv-SE", { hour12: false })}  [${level}] ${value}`;
   }
-  function addActivity(text: Text) {
+  function addActivity(text: Text, level: "INFO" | "WARN" = "INFO") {
     const value = encode(text);
     const line = value.length > 4096 ? "native.logEntryTooLong" : value;
-    activityLogs.value = [...activityLogs.value.slice(-99), logLine(line)];
-    if (isNative && line === value) void import("@tauri-apps/plugin-log").then(({ info }) => info(line));
+    activityLogs.value = [...activityLogs.value.slice(-99), logLine(line, level)];
+    if (isNative && line === value)
+      void import("@tauri-apps/plugin-log").then(log => (level === "WARN" ? log.warn(line) : log.info(line)));
   }
   function onLogScroll() {
     const el = logViewport.value;

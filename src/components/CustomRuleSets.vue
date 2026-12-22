@@ -160,8 +160,7 @@
     <div class="custom-rules__list">
       <article v-for="entry in store.entries" :key="entry.id" class="custom-rules__item">
         <div class="custom-rules__head">
-          <strong>{{ entry.name }}</strong
-          ><ToggleSwitch
+          <strong>{{ entry.name }}</strong><ToggleSwitch
             :model-value="entry.enabled"
             :label="t('customRules.enabled')"
             :disabled="locked"
@@ -178,10 +177,11 @@
         </p>
         <p v-if="entry.enabled && inactive(entry)" role="status">{{ t("customRules.noTarget") }}</p>
         <div class="custom-rules__actions">
-          <BaseButton :disabled="locked" @click="edit(entry)">{{ t("customRules.edit") }}</BaseButton
-          ><BaseButton v-if="entry.remote" :disabled="locked" @click="run(() => store.refresh(entry.id))">{{
-            t("customRules.refresh")
-          }}</BaseButton
+          <BaseButton :disabled="locked" @click="edit(entry)">{{ t("customRules.edit") }}</BaseButton><BaseButton
+            v-if="entry.remote"
+            :disabled="locked"
+            @click="run(() => store.refresh(entry.id))"
+            >{{ t("customRules.refresh") }}</BaseButton
           ><BaseButton :disabled="locked" @click="remove(entry)">{{
             entry.mode === "replace" ? t("customRules.reset") : t("customRules.remove")
           }}</BaseButton>
@@ -200,8 +200,9 @@
           placeholder="https://…/rules.srs"
         />
         <div class="custom-rules__head">
-          <BaseButton @click="pick">{{ t("customRules.file") }}</BaseButton
-          ><span v-if="asset && !draft.url">{{ asset.source }}</span>
+          <BaseButton @click="pick">{{ t("customRules.file") }}</BaseButton><span v-if="asset && !draft.url">{{
+            asset.source
+          }}</span>
         </div>
         <label
           >{{ t("customRules.mode")

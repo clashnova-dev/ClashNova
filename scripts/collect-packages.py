@@ -12,14 +12,18 @@ import shutil
 import subprocess
 import tempfile
 
+import appimage
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def verify_linux(tree, name, version):
-    desktops = list(tree.rglob('*.desktop'))
-    assert desktops, 'Launcher entry missing'
+    launcher = tree / (name + '.desktop')
+    if not launcher.is_file():
+        launcher = tree / 'usr/share/applications' / launcher.name
+    assert launcher.is_file(), 'Launcher entry missing'
     entry = configparser.ConfigParser(interpolation=None)
-    entry.read(desktops[0])
+    entry.read(launcher)
     desktop = entry['Desktop Entry']
     assert desktop['Name'] == name, desktop['Name']
     assert Path(shlex.split(desktop['Exec'])[0]).name == name, desktop['Exec']
@@ -28,6 +32,7 @@ def verify_linux(tree, name, version):
     sources = {hashlib.sha256(p.read_bytes()).hexdigest() for p in (ROOT / 'src-tauri/icons').glob('*.png')}
     assert any(hashlib.sha256(p.read_bytes()).hexdigest() in sources for p in icons), 'Launcher icon mismatch'
     print('Verified Linux launcher name, executable and ClashNova icon:', version)
+    return desktop
 
 
 def main():
@@ -69,8 +74,12 @@ def main():
                     verify_linux(Path(tmp), name, version)
             elif package.suffix == '.AppImage':
                 with tempfile.TemporaryDirectory() as tmp:
-                    subprocess.run([str(package), '--appimage-extract'], cwd=tmp, check=True, stdout=subprocess.DEVNULL)
-                    verify_linux(Path(tmp) / 'squashfs-root', name, version)
+                    subprocess.run([str(package), '--appimage-extract'], cwd=tmp, check=True, stdout=subprocess.DEVNULL,
+                                   env=appimage.runtime_env())
+                    desktop = verify_linux(Path(tmp) / 'squashfs-root', name, version)
+                    sidecar = appimage.verify(package, desktop, config, args.target, ROOT)
+                    shutil.copy2(sidecar, output / sidecar.name)
+                    records.append({'file': sidecar.name, 'sha256': hashlib.sha256(sidecar.read_bytes()).hexdigest()})
             shutil.copy2(package, output / package.name)
             records.append({'file': package.name, 'sha256': hashlib.sha256(package.read_bytes()).hexdigest()})
 

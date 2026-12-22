@@ -35,8 +35,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "quality.history": "Historique du nœud actuel",
   "quality.historyNote": "10 derniers résultats de cette session ; effacés si le profil change.",
 
-  "subscriptions.skippedSsrNodes":
-    "sing-box ne prend pas en charge SSR. {count} nœuds exclus du profil actif : {names}. L’abonnement original est conservé intégralement.",
+  "subscriptions.skippedNodes": "{count} nœuds incompatibles ignorés : {names}. Abonnement original conservé.",
   "error.subscriptionRuleUnsupported":
     "Impossible de convertir cette règle ou stratégie sans perte : {detail}. Utilisez un abonnement sing-box. Le profil précédent est conservé.",
   "confirmation.portTitle": "Port occupé",
@@ -390,6 +389,17 @@ const fr: Record<keyof typeof zhCN, string> = {
   "nodes.stop": "Arrêter",
   "nodes.testAll": "Tout tester",
   "nodes.testFiltered": "Tester les résultats",
+  "tls.title": "TLS du nœud",
+  "tls.inherit": "Selon l’abonnement",
+  "tls.fingerprint": "Empreinte TLS",
+  "tls.fragment": "Fragmentation TLS",
+  "tls.off": "Désactivée",
+  "tls.suites": "Suites de chiffrement (TLS 1.2)",
+  "tls.next": "Actif à la prochaine connexion",
+  "tls.reset": "Rétablir les paramètres de l’abonnement",
+  "tls.unsupported": "Configuration non prise en charge : {detail}",
+  "tls.min": "Version minimale",
+  "tls.max": "Version maximale",
   "nodes.clickToRetest": "Cliquer pour retester ce nœud",
   "nodes.nodeTestProgress": "Progression du test des nœuds",
   "nodes.offline": "Hors ligne",

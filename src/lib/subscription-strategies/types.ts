@@ -7,7 +7,7 @@ export interface SubscriptionInput {
 export interface SubscriptionContext {
   convertNodes(raw: string): Promise<string>;
   loadProvider?: ProviderLoader;
-  skippedNodes: string[];
+  skippedNodes: Map<string, string>;
 }
 /** Shaped like a Java Strategy interface: recognition picks the strategy and nothing more, and a
  * failed conversion does not fall back to another format. */

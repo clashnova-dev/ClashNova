@@ -1,4 +1,4 @@
-import { parse } from "yaml";
+import { parseSubscriptionYaml } from "../subscription-yaml.ts";
 import { isClientSubscriptionText } from "../subscription-formats.ts";
 import { SingBoxSubscriptionStrategy } from "./singbox.ts";
 import { ClashSubscriptionStrategy } from "./clash.ts";
@@ -32,7 +32,7 @@ export function selectSubscriptionStrategy(raw: string): {
   let document: unknown;
   if (!isClientSubscriptionText(raw)) {
     try {
-      document = parse(raw, { maxAliasCount: 50, logLevel: "silent" });
+      document = parseSubscriptionYaml(raw);
     } catch {
       throw new Error("error.subscriptionNotSingBox");
     }

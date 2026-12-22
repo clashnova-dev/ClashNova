@@ -306,7 +306,8 @@
                   :disabled="busy || connected || !networkLoaded"
                   @click="draftTun.stack = 'mixed'"
                 >
-                  Mixed</BaseButton><BaseButton
+                  Mixed</BaseButton
+                ><BaseButton
                   :aria-pressed="draftTun.stack === 'system'"
                   :class="{ chosen: draftTun.stack === 'system' }"
                   :disabled="busy || connected || !networkLoaded"

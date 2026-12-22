@@ -58,7 +58,7 @@
       const config = JSON.parse(profile.raw);
       const list: unknown[] = Array.isArray(config?.route?.rules) ? config.route.rules : [];
       entries.value = openRuleEntries(list);
-      rules.value = entries.value.flatMap(entry => entry.editable ? [{ ...entry.editable }] : []);
+      rules.value = entries.value.flatMap(entry => (entry.editable ? [{ ...entry.editable }] : []));
     } catch {
       rules.value = [];
       entries.value = [];

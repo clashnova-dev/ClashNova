@@ -286,15 +286,177 @@ test("真实内核：旧 rcode DNS 拦截不会向普通解析器发出任何请
   assert.match(logs, /predefined/);
 });
 
-
 test("1.15 独立 DNS 缓存迁移不删除规则策略、地址过滤和逻辑条件", () => {
   const rules = [
-    { type: "logical", mode: "and", rules: [{ domain: ["fixture.test"] }, { ip_is_private: true }], server: "local", strategy: "ipv4_only" },
+    {
+      type: "logical",
+      mode: "and",
+      rules: [{ domain: ["fixture.test"] }, { ip_is_private: true }],
+      server: "local",
+      strategy: "ipv4_only",
+    },
     { rule_set: ["private"], rule_set_ip_cidr_accept_empty: true, server: "local" },
   ];
-  const config = { outbounds: [node("A")], dns: { independent_cache: true, servers: [{ type: "local", tag: "local" }], rules }, route: { rule_set: [{ type: "inline", tag: "private", rules: [{ ip_cidr: ["10.0.0.0/8"] }] }] } };
+  const config = {
+    outbounds: [node("A")],
+    dns: { independent_cache: true, servers: [{ type: "local", tag: "local" }], rules },
+    route: { rule_set: [{ type: "inline", tag: "private", rules: [{ ip_cidr: ["10.0.0.0/8"] }] }] },
+  };
   const result = parseSingBoxProfile(JSON.stringify(config)).config as any;
   assert.equal("independent_cache" in result.dns, false);
   assert.deepEqual(result.dns.rules, rules);
   assert.deepEqual(parseSingBoxProfile(JSON.stringify(result)).config, result);
+});
+
+test("混合订阅：内核拒绝的节点、依赖和默认项会清理，失效规则不回落直连", async t => {
+  if (!(await sidecarsReady(t, core))) return;
+  const dir = await mkdtemp(join(tmpdir(), "nova-skip-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const config = {
+    outbounds: [
+      node("A"),
+      { ...node("bad"), method: "invalid-cipher" },
+      { ...node("hop"), detour: "bad" },
+      { type: "selector", tag: "empty", outbounds: ["hop"] },
+      { type: "selector", tag: "Main", outbounds: ["empty", "A", "bad"], default: "bad" },
+    ],
+    route: {
+      final: "Main",
+      rules: [
+        { domain: ["blocked.test"], outbound: "empty" },
+        { domain: ["example.test"], outbound: "bad" },
+      ],
+    },
+  };
+  const validate = async (raw: string) => {
+    const file = join(dir, "profile.json");
+    await writeFile(file, raw);
+    try {
+      await exec(core, ["check", "-c", file]);
+    } catch {
+      throw "native.configInvalid";
+    }
+  };
+  const notices: string[][] = [];
+  const raw = await normalizeSubscription(
+    JSON.stringify(config),
+    async () => "unused",
+    names => notices.push(names),
+    undefined,
+    validate
+  );
+  assert.deepEqual(notices, [["bad", "hop"]]);
+  const parsed = JSON.parse(raw);
+  assert.deepEqual(
+    parsed.outbounds.find((o: any) => o.tag === "Main"),
+    { type: "selector", tag: "Main", outbounds: ["A"] }
+  );
+  assert.deepEqual(parsed.route.rules, [
+    { domain: ["blocked.test"], action: "reject" },
+    { domain: ["example.test"], action: "reject" },
+  ]);
+  assert.deepEqual(
+    parseSingBoxProfile(raw).nodes.map(n => n.id),
+    ["A"]
+  );
+  // 末尾添加可实际访问的直连目标作对照，区分被规则阻断和请求本身不可达。
+  let hits = 0;
+  const local = createServer(socket => {
+    hits++;
+    socket.destroy();
+  });
+  local.listen(0, "127.0.0.1");
+  await once(local, "listening");
+  t.after(() => new Promise<void>(resolve => local.close(() => resolve())));
+  const address = "127.0.0.1:" + (local.address() as any).port;
+  parsed.route.rules[0] = { ip_cidr: ["127.0.0.1/32"], action: parsed.route.rules[0].action };
+  parsed.route.rules.push({ outbound: "direct" });
+  await running(parsed, dir, async p => {
+    await visit(p, address);
+    assert.equal(hits, 0);
+  });
+  parsed.route.rules.shift();
+  await running(parsed, dir, async p => {
+    await visit(p, address);
+    assert.equal(hits, 1);
+  });
+});
+
+test("系统错误不重试，规则错误不能被误诊为坏节点", async () => {
+  const source = JSON.stringify({ outbounds: [node("A"), node("B")], route: { final: "missing" } });
+  for (const failure of ["native.converterTimeout", "native.configInvalid"]) {
+    let checks = 0;
+    await assert.rejects(
+      normalizeSubscription(
+        source,
+        async () => "unused",
+        () => assert.fail(),
+        undefined,
+        async raw => {
+          checks++;
+          if (JSON.parse(raw).route) throw failure;
+        }
+      ),
+      e => e === failure
+    );
+    assert.equal(checks, failure === "native.converterTimeout" ? 1 : 2);
+  }
+});
+
+test("SOCKS4、REALITY 文本及混合 TLS 选项经过真实转换器", async t => {
+  if (!(await sidecarsReady(t, core, converter))) return;
+  const dir = await mkdtemp(join(tmpdir(), "nova-clash-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const networks = ["tcp#备注", "tcp%23tag", "tcp%2523tag", "none", "tcp-extra", "xhttp#tag"];
+  const variants = networks.map((network, i) =>
+    JSON.stringify({
+      name: "vision" + i,
+      type: "vless",
+      server: "127.0.0.1",
+      port: 443,
+      network,
+      uuid: "00000000-0000-4000-8000-000000000001",
+      tls: true,
+      servername: "example.test",
+      flow: "xtls-rprx-vision",
+      "client-fingerprint": "chrome",
+      "reality-opts": { "public-key": "A".repeat(43), "short-id": "0012" },
+    })
+  );
+  const source = `proxies:
+  - {name: four, type: socks4a, server: 127.0.0.1, port: 9}
+  - {name: unsupported, type: trojan, server: 127.0.0.1, port: 443, password: fixture, finalmask: {}}
+  - {name: real, type: vless, server: 127.0.0.1, port: 443, uuid: 00000000-0000-4000-8000-000000000001, tls: true, client-fingerprint: chrome, reality-opts: {public-key: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA, short-id: 00123456e1234567}}
+  - ${variants.join("\n  - ")}
+proxy-groups:
+  - {name: Main, type: select, proxies: [four, unsupported, real], default-selected: unsupported}
+rules:
+  - MATCH,Main`;
+  const path = join(dir, "config");
+  const raw = await normalizeSubscription(
+    source,
+    async text => {
+      await writeFile(path, text);
+      const { stdout } = await exec(converter, [path, "--only-nodes", "--out", "-"]);
+      return JSON.stringify({ outbounds: JSON.parse(stdout) });
+    },
+    (names, reasons) => {
+      assert.deepEqual(names, ["unsupported", "vision4", "vision5"]);
+      assert.equal(reasons.get("unsupported"), "finalmask");
+    }
+  );
+  const outs = JSON.parse(raw).outbounds;
+  assert.equal(outs.find((o: any) => o.tag === "real").tls.reality.short_id, "00123456e1234567");
+  assert.equal(outs.find((o: any) => o.tag === "four").version, "4a");
+  for (let i = 0; i < 4; i++) {
+    const vision = outs.find((o: any) => o.tag === "vision" + i);
+    assert.equal(vision.transport, undefined);
+    assert.equal(vision.flow, "xtls-rprx-vision");
+    assert.equal(vision.tls.server_name, "example.test");
+    assert.equal(vision.tls.reality.short_id, "0012");
+    assert.equal(vision.tls.reality.enabled, true);
+  }
+  assert.deepEqual(outs.find((o: any) => o.tag === "Main").outbounds, ["four", "real"]);
+  await writeFile(path, raw);
+  await exec(core, ["check", "-c", path]);
 });

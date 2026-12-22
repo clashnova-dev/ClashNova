@@ -79,6 +79,13 @@ export function parameters(values: string[], line: number): { positional: string
   }
   return { positional, fields };
 }
+class InvalidProxy extends Error {
+  tag: string;
+  constructor(tag: string, line: number, detail: string) {
+    super(unsupported(`line ${line}: ${detail}`).message);
+    this.tag = tag;
+  }
+}
 function nodeEntry(entry: Entry): Config {
   const [left, right] = assignment(entry.text);
   const parts = subscriptionFields(right);
@@ -95,8 +102,9 @@ function nodeEntry(entry: Entry): Config {
       }
     return undefined;
   };
+  const tag = quantum ? take("tag") : left;
   const fail = (key: string): never => {
-    throw unsupported(`line ${entry.line}: ${key}`);
+    throw new InvalidProxy(tag ?? "", entry.line, key);
   };
   const bool = (...keys: string[]) => {
     const value = take(...keys);
@@ -129,7 +137,6 @@ function nodeEntry(entry: Entry): Config {
     hy2: "hysteria2",
     "tuic-v5": "tuic",
   };
-  const tag = quantum ? take("tag") : left;
   if (!tag) return fail("missing tag");
   const node: Config = { type: aliases[type] ?? type, tag, server: server.replace(/^\[|\]$/g, ""), server_port: port };
   if (node.type === "shadowsocks" || node.type === "vmess") {
@@ -313,7 +320,10 @@ function nodeEntry(entry: Entry): Config {
   return node;
 }
 
-export function parseClientSubscription(raw: string): { source: Config; outbounds: Config[] } | null {
+export function parseClientSubscription(
+  raw: string,
+  skipped?: Map<string, string>
+): { source: Config; outbounds: Config[] } | null {
   if (!isClientSubscriptionText(raw)) return null;
   const lines = raw.replace(/^\uFEFF/, "").split(/\r?\n/);
   const entries: Entry[] = [];
@@ -382,8 +392,14 @@ export function parseClientSubscription(raw: string): { source: Config; outbound
       }
       continue;
     }
-    if (["proxy", "server_local"].includes(entry.section)) outbounds.push(nodeEntry(entry));
-    else if (["proxy group", "proxy-group", "policy"].includes(entry.section)) {
+    if (["proxy", "server_local"].includes(entry.section)) {
+      try {
+        outbounds.push(nodeEntry(entry));
+      } catch (error) {
+        if (!(error instanceof InvalidProxy) || !error.tag || !skipped) throw error;
+        skipped.set(error.tag, "invalid proxy options");
+      }
+    } else if (["proxy group", "proxy-group", "policy"].includes(entry.section)) {
       const [left, right] = assignment(entry.text);
       const parts = subscriptionFields(right);
       const quantum = entry.section === "policy";

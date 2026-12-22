@@ -8,6 +8,8 @@ from pathlib import Path
 import struct
 import tomllib
 
+import appimage
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -53,7 +55,16 @@ def main():
         directory = ROOT / '.release'
         directory.mkdir(exist_ok=True)
         signed = bool(os.environ.get('TAURI_SIGNING_PRIVATE_KEY'))
-        (directory / 'tauri-ci.json').write_text(json.dumps({'bundle': {'createUpdaterArtifacts': signed}}) + '\n')
+        bundle = {'createUpdaterArtifacts': signed}
+        target = os.environ.get('TAURI_ENV_TARGET_TRIPLE', '')
+        if '-linux-' in target:
+            bundle['linux'], update = appimage.prepare(config, target, directory)
+            # linuxdeploy 在 Tauri 签名前写入 .upd_info 并生成配套 .zsync。
+            if os.environ.get('GITHUB_ENV'):
+                with open(os.environ['GITHUB_ENV'], 'a') as env:
+                    env.write(f'LDAI_UPDATE_INFORMATION={update}\n')
+            print('LDAI_UPDATE_INFORMATION=' + update)
+        (directory / 'tauri-ci.json').write_text(json.dumps({'bundle': bundle}) + '\n')
         print('Updater signing:', 'enabled' if signed else 'not configured; building installers only')
     print(json.dumps(outputs))
 

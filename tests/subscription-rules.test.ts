@@ -150,19 +150,18 @@ test("SSR 候选项不阻止混合订阅导入，保留嵌套策略与全部规�
   assert.deepEqual(result.route.rules[5], { outbound: "⚓其他流量" });
 });
 
-test("空策略组、未知目标、直接引用 SSR 的规则均拒绝转换", async () => {
-  for (const members of [["probe-a"], ["typo"], ["N1", "typo"]]) {
+test("空策略组与未知目标仍拒绝转换，失效节点的规则保留位置并拦截", async () => {
+  for (const members of [[], ["typo"], ["N1", "typo"]]) {
     const source = { ...mixedClash, "proxy-groups": [{ name: "Proxy", type: "select", proxies: members }], rules: [] };
     await assert.rejects(normalizeSubscription(JSON.stringify(source), converter), /subscriptionRuleUnsupported/);
   }
-  const notices: string[][] = [];
-  await assert.rejects(
-    normalizeSubscription(JSON.stringify({ ...mixedClash, rules: ["MATCH,probe-a"] }), converter, names =>
-      notices.push(names)
-    ),
-    /subscriptionRuleUnsupported/
-  );
-  assert.deepEqual(notices, []);
+  const source = {
+    ...mixedClash,
+    "proxy-groups": [{ name: "empty", type: "select", proxies: ["probe-a"] }],
+    rules: ["DOMAIN,example.org,empty", "MATCH,probe-a"],
+  };
+  const result = JSON.parse(await normalizeSubscription(JSON.stringify(source), converter));
+  assert.deepEqual(result.route.rules, [{ domain: ["example.org"], action: "reject" }, { action: "reject" }]);
 });
 
 test("no-resolve 只接受合法 IP 规则；需要 DNS 时只按原顺序插入一次解析动作", async () => {
@@ -360,18 +359,18 @@ test("AND/OR/NOT 嵌套规则保留逻辑、动作和 no-resolve", async () => {
 });
 
 test("无策略组的订阅也不能静默丢掉转换失败的节点", async () => {
-  await assert.rejects(
-    normalizeSubscription(
-      JSON.stringify({
-        proxies: [
-          { name: "N1", type: "socks5" },
-          { name: "Broken", type: "unknown" },
-        ],
-      }),
-      converter
-    ),
-    /unconverted proxy/
+  const notices: string[][] = [];
+  await normalizeSubscription(
+    JSON.stringify({
+      proxies: [
+        { name: "N1", type: "socks5" },
+        { name: "Broken", type: "unknown" },
+      ],
+    }),
+    converter,
+    names => notices.push(names)
   );
+  assert.deepEqual(notices, [["Broken"]]);
 });
 
 test("组合 IP 规则不能以提前 DNS 解析改变短路语义", async () => {
@@ -382,4 +381,22 @@ test("组合 IP 规则不能以提前 DNS 解析改变短路语义", async () =>
     ),
     /require explicit no-resolve/
   );
+});
+
+test("清理默认代理不会把直连提升为新默认项", async () => {
+  const result = JSON.parse(
+    await normalizeSubscription(
+      JSON.stringify({
+        ...mixedClash,
+        "proxy-groups": [
+          { name: "Empty", type: "select", proxies: ["probe-a", "DIRECT"] },
+          { name: "Main", type: "select", proxies: ["probe-a", "DIRECT", "N1"] },
+        ],
+        rules: ["DOMAIN,blocked.test,Empty", "MATCH,Main"],
+      }),
+      converter
+    )
+  );
+  assert.equal(result.outbounds.find((o: any) => o.tag === "Main").default, "N1");
+  assert.equal(result.route.rules[0].action, "reject");
 });

@@ -1,4 +1,4 @@
-import vectors from "../../contracts/connection-state.vectors.json";
+import vectors from "../../../contracts/connection-state.vectors.json";
 
 export type Phase = (typeof vectors.states)[number];
 export type ConnEvent = (typeof vectors.events)[number];

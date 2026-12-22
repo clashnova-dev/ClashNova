@@ -35,8 +35,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "quality.history": "Current node history",
   "quality.historyNote": "Last 10 results in this page session; cleared when the profile changes.",
 
-  "subscriptions.skippedSsrNodes":
-    "sing-box does not support SSR. Excluded {count} nodes from the runtime profile: {names}. The original subscription is kept intact.",
+  "subscriptions.skippedNodes": "Skipped {count} incompatible nodes: {names}. Original subscription retained.",
   "error.subscriptionRuleUnsupported":
     "Cannot preserve this subscription rule or policy: {detail}. Use a sing-box subscription. The previous profile was not replaced.",
   "confirmation.portTitle": "Port in use",
@@ -380,6 +379,17 @@ const en: Record<keyof typeof zhCN, string> = {
   "nodes.stop": "Stop",
   "nodes.testAll": "Test all",
   "nodes.testFiltered": "Test matches",
+  "tls.title": "Node TLS settings",
+  "tls.inherit": "Use subscription",
+  "tls.fingerprint": "TLS fingerprint",
+  "tls.fragment": "TLS fragmentation",
+  "tls.off": "Off",
+  "tls.suites": "Cipher suites (TLS 1.2)",
+  "tls.next": "Applies on next connection",
+  "tls.reset": "Reset to subscription",
+  "tls.unsupported": "Unsupported configuration: {detail}",
+  "tls.min": "Minimum version",
+  "tls.max": "Maximum version",
   "nodes.clickToRetest": "Click to retest this node",
   "nodes.nodeTestProgress": "Node test progress",
   "nodes.offline": "Offline",

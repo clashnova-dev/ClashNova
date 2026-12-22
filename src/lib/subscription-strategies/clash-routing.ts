@@ -23,7 +23,7 @@ function validateGroups(groups: Config[]): void {
 export function preserveClashRouting(
   source: Config,
   converted: Config,
-  skippedNodes: string[],
+  skippedNodes: Map<string, string>,
   providers = new Map<string, string[]>(),
   localNames?: string[]
 ): Config {
@@ -31,25 +31,25 @@ export function preserveClashRouting(
     throw unsupported("proxies / proxy-groups must be arrays");
   const outbounds: Config[] = converted.outbounds;
   const targets = new Set(outbounds.map(item => item.tag));
-  // sing-box dropped SSR, so the node converter leaves it out. Only the candidates known to be
-  // unsupported are removed: a misspelt name, a rule referring straight to an unusable node and an
-  // empty proxy group all still error, rather than quietly rerouting traffic direct.
-  const excluded = new Set<string>(
-    (source.proxies ?? [])
-      .filter((node: Config) => node.type === "ssr" && typeof node.name === "string" && !targets.has(node.name))
-      .map((node: Config) => node.name)
-  );
-  // Only the known SSR exclusions are allowed: a node the converter dropped for an unknown
-  // protocol or broken parameters must not go missing in silence.
+  // 仅接受源文件实际声明、转换器却未输出的节点。拼错的策略目标仍然报错。
   for (const node of source.proxies ?? []) {
-    if (!node || typeof node.name !== "string" || (!targets.has(node.name) && !excluded.has(node.name)))
-      throw unsupported(`unconverted proxy: ${node?.name ?? "unnamed"}`);
+    if (!targets.has(node.name) && !skippedNodes.has(node.name)) {
+      const type =
+        typeof node.type === "string" && /^[a-z0-9_-]{1,24}$/i.test(node.type) ? node.type.toUpperCase() : "unknown";
+      skippedNodes.set(node.name, type + " (unsupported or invalid)");
+    }
   }
   const groups: Config[] = source["proxy-groups"] ?? [];
   const names = new Map<string, string>();
-  const occupied = new Set([...targets, ...groups.map(group => group?.name)]);
+  const occupied = new Set([...targets, ...skippedNodes.keys(), ...groups.map(group => group?.name)]);
   for (const group of groups) {
-    if (!group || typeof group.name !== "string" || !group.name || targets.has(group.name))
+    if (
+      !group ||
+      typeof group.name !== "string" ||
+      !group.name ||
+      targets.has(group.name) ||
+      skippedNodes.has(group.name)
+    )
       throw unsupported(`group: ${group?.name}`);
     targets.add(group.name);
     // The client keeps direct and select; only a clashing subscription policy is renamed, and
@@ -80,7 +80,7 @@ export function preserveClashRouting(
   const destination = (name: string): string => {
     if (name === "DIRECT") return "direct";
     if (name === "REJECT" || name === "REJECT-DROP") return rejectDestination();
-    if (!targets.has(name)) throw unsupported(`target: ${name}`);
+    if (!targets.has(name) && !skippedNodes.has(name)) throw unsupported(`target: ${name}`);
     return names.get(name) ?? name;
   };
   const generated: Config[] = [];
@@ -114,7 +114,7 @@ export function preserveClashRouting(
       const exclude = nameFilter(group["exclude-filter"]);
       candidates = candidates.filter(name => !exclude(name));
     }
-    const members = candidates.filter(name => !excluded.has(name)).map(destination);
+    const members = candidates.map(destination);
     if (!members.length) throw unsupported(`empty group: ${group.name}`);
     const options: Config = {};
     if (["url-test", "fallback", "load-balance"].includes(group.type)) {
@@ -131,7 +131,7 @@ export function preserveClashRouting(
           throw unsupported(`${group.name}: tolerance`);
         options.tolerance = group.tolerance;
       }
-    } else if (candidates.includes(group["default-selected"]) && !excluded.has(group["default-selected"])) {
+    } else if (candidates.includes(group["default-selected"])) {
       options.default = destination(group["default-selected"]);
     }
     if (["url-test", "fallback", "load-balance"].includes(group.type)) {
@@ -189,6 +189,5 @@ export function preserveClashRouting(
   // A Clash provider's format cannot be handed to the core as a sing-box rule set, so a
   // reference that cannot be converted errors rather than being deleted.
   if (rules.length) converted.route = { rules };
-  skippedNodes.push(...excluded);
   return converted;
 }

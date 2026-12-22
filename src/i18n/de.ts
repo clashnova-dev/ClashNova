@@ -35,8 +35,7 @@ const de: Record<keyof typeof zhCN, string> = {
   "quality.history": "Verlauf des aktuellen Knotens",
   "quality.historyNote": "Letzte 10 Ergebnisse dieser Seitensitzung; bei Profiländerungen gelöscht.",
 
-  "subscriptions.skippedSsrNodes":
-    "sing-box unterstützt SSR nicht. {count} Knoten wurden aus dem Laufzeitprofil ausgeschlossen: {names}. Das Originalabonnement bleibt vollständig erhalten.",
+  "subscriptions.skippedNodes": "{count} inkompatible Knoten übersprungen: {names}. Das Original bleibt erhalten.",
   "error.subscriptionRuleUnsupported":
     "Abonnementregel oder Richtlinie kann nicht verlustfrei konvertiert werden: {detail}. Bitte sing-box verwenden. Das bisherige Profil bleibt erhalten.",
   "confirmation.portTitle": "Port belegt",
@@ -391,6 +390,17 @@ const de: Record<keyof typeof zhCN, string> = {
   "nodes.stop": "Stoppen",
   "nodes.testAll": "Alle testen",
   "nodes.testFiltered": "Treffer testen",
+  "tls.title": "Knoten-TLS",
+  "tls.inherit": "Wie im Abo",
+  "tls.fingerprint": "TLS-Fingerabdruck",
+  "tls.fragment": "TLS-Fragmentierung",
+  "tls.off": "Aus",
+  "tls.suites": "Cipher Suites (TLS 1.2)",
+  "tls.next": "Ab nächster Verbindung aktiv",
+  "tls.reset": "Abo-Einstellungen verwenden",
+  "tls.unsupported": "Nicht unterstützte Einstellung: {detail}",
+  "tls.min": "Mindestversion",
+  "tls.max": "Höchstversion",
   "nodes.clickToRetest": "Klicken, um diesen Knoten erneut zu testen",
   "nodes.nodeTestProgress": "Fortschritt des Knotentests",
   "nodes.offline": "Offline",

@@ -68,8 +68,7 @@
 <template>
   <div class="setting-row lan-address-row">
     <span
-      >{{ t("settings.lanAddress")
-      }}<HelpTip :text="t(pending ? 'settings.lanPending' : 'settings.lanHint')"
+      >{{ t("settings.lanAddress") }}<HelpTip :text="t(pending ? 'settings.lanPending' : 'settings.lanHint')"
     /></span>
     <div class="lan-addresses" :class="{ empty: !addresses.length }">
       <div v-for="address in addresses" :key="`${address.interface}:${address.ip}`" class="lan-address">

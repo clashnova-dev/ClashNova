@@ -1,4 +1,4 @@
-import { parse } from "yaml";
+import { parseSubscriptionYaml } from "./subscription-yaml.ts";
 import { normalizeClientRule, parseClientSubscription } from "./subscription-formats.ts";
 import { unsupportedClash as unsupported } from "./clash-rules.ts";
 
@@ -41,9 +41,10 @@ export async function expandClashProviders(
   convertNodes?: (raw: string) => Promise<string>
 ): Promise<{ source: Config; members: Map<string, string[]>; localNames: string[]; outbounds: Config[] }> {
   const result = structuredClone(source);
-  const proxies = result.proxies ?? [];
-  if (!Array.isArray(proxies)) throw unsupported("proxies must be an array");
-  const localNames = proxies.map(p => p.name);
+  const declared = result.proxies ?? [];
+  if (!Array.isArray(declared)) throw unsupported("proxies must be an array");
+  const proxies = declared.filter(p => typeof p?.name === "string" && p.name.trim());
+  const localNames = proxies.map((p: Config) => p.name);
   const occupied = new Set([...localNames, ...(result["proxy-groups"] ?? []).map((g: Config) => g.name)]);
   const members = new Map<string, string[]>();
   const outbounds: Config[] = [];
@@ -96,7 +97,7 @@ export async function expandClashProviders(
     try {
       // An INI node list goes to the shared conversion callback: reading it as YAML first would
       // turn it into the wrong mapping.
-      parsed = proxy && parseClientSubscription(raw) ? raw : parse(raw, { maxAliasCount: 50, logLevel: "silent" });
+      parsed = proxy && parseClientSubscription(raw) ? raw : parseSubscriptionYaml(raw);
     } catch {
       throw unsupported(`${name}: invalid provider YAML`);
     }
@@ -120,7 +121,9 @@ export async function expandClashProviders(
   // The caller only persists it once the download and the parse have both succeeded, and the
   // expanded result is never written back into the source file.
   for (const [name, provider] of entries(result["proxy-providers"])) {
-    let nodes = await payload(name, provider, true);
+    let nodes = (await payload(name, provider, true)).filter(
+      node => typeof node?.name === "string" && node.name.trim()
+    );
     if (provider.filter) nodes = nodes.filter(node => nameFilter(provider.filter)(node.name));
     if (provider["exclude-filter"]) nodes = nodes.filter(node => !nameFilter(provider["exclude-filter"])(node.name));
     if (provider["exclude-type"])
@@ -132,8 +135,6 @@ export async function expandClashProviders(
     const renamed = new Map<string, string>();
     const native: Config[] = [];
     for (const node of nodes) {
-      if (!node || typeof node.name !== "string" || !node.name || typeof node.type !== "string")
-        throw unsupported(`${name}: invalid proxy`);
       let tag = `${prefix}${node.name}${suffix}`;
       if (occupied.has(tag)) tag = `${name}:${tag}`;
       if (occupied.has(tag)) throw unsupported(`${name}: duplicate proxy ${node.name}`);
@@ -247,7 +248,7 @@ export async function expandClashProviders(
  * provider by itself. */
 export function providerRefreshInterval(raw: string): number {
   try {
-    const source = parseClientSubscription(raw)?.source ?? parse(raw, { maxAliasCount: 50, logLevel: "silent" });
+    const source = parseClientSubscription(raw)?.source ?? parseSubscriptionYaml(raw);
     const intervals = [...entries(source?.["proxy-providers"]), ...entries(source?.["rule-providers"])]
       .map(([, p]) => (p.type === "http" ? (p.interval ?? 3600) : 0))
       .filter(value => Number.isSafeInteger(value) && value > 0 && value <= 604800);

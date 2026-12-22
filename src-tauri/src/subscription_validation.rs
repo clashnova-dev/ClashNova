@@ -22,7 +22,10 @@ pub fn validate(binary: &Path, raw: &str) -> Result<(), String> {
     crate::hide_console(&mut command).arg("check").arg("-c").arg(input.path());
     crate::conversion::output(&mut command, Duration::from_secs(15), 64 * 1024)
         .map(|_| ())
-        .map_err(|_| "native.configInvalid".into())
+        .map_err(|error| match error.as_str() {
+            "native.subscriptionConvertFailed" => "native.configInvalid".into(),
+            _ => error,
+        })
 }
 
 #[cfg(test)]

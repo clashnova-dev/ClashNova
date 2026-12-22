@@ -35,8 +35,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "quality.history": "현재 노드 검사 기록",
   "quality.historyNote": "이 페이지 세션의 최근 결과 10개. 설정 변경 시 삭제됩니다.",
 
-  "subscriptions.skippedSsrNodes":
-    "sing-box는 SSR을 지원하지 않습니다. 실행 설정에서 노드 {count}개를 제외했습니다: {names}. 원본 구독은 그대로 보존됩니다.",
+  "subscriptions.skippedNodes": "호환되지 않는 노드 {count}개를 제외했습니다: {names}. 원본 구독은 보존됩니다.",
   "error.subscriptionRuleUnsupported":
     "구독 규칙 또는 정책을 변환할 수 없습니다: {detail}. sing-box 형식을 사용하세요. 이전 설정은 유지됩니다.",
   "confirmation.portTitle": "포트 사용 중",
@@ -373,6 +372,17 @@ const ko: Record<keyof typeof zhCN, string> = {
   "nodes.stop": "중지",
   "nodes.testAll": "전체 테스트",
   "nodes.testFiltered": "검색 결과 테스트",
+  "tls.title": "노드 TLS 설정",
+  "tls.inherit": "구독 설정 사용",
+  "tls.fingerprint": "TLS 지문",
+  "tls.fragment": "TLS 분할",
+  "tls.off": "끄기",
+  "tls.suites": "암호 제품군 (TLS 1.2)",
+  "tls.next": "다음 연결에 적용",
+  "tls.reset": "구독 설정 복원",
+  "tls.unsupported": "지원하지 않는 설정: {detail}",
+  "tls.min": "최소 버전",
+  "tls.max": "최대 버전",
   "nodes.clickToRetest": "클릭하여 이 노드를 다시 테스트",
   "nodes.nodeTestProgress": "노드 테스트 진행 상황",
   "nodes.offline": "오프라인",

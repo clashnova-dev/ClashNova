@@ -8,6 +8,7 @@ export type ExternalProfile = {
   raw: string;
   /** The text as downloaded or imported from a file, before any node or rule conversion. */
   sourceRaw?: string;
+  tlsOverrides?: import("../lib/node-tls").TlsOverrides;
   /** Editing the generated config pauses the automatic set updates; a manual refresh or an edit
    * of the source file resumes them. */
   providerAutoUpdate?: boolean;

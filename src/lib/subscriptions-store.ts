@@ -41,7 +41,9 @@ export const activeSubscriptionStoreKey = "activeSubscriptionId";
 /** The native selection wins. An empty string means it was turned off deliberately, and must not
  * be read as missing and fall back to the first entry. */
 export async function loadActiveSubscription(
-  store: SettingStore, webviewCopy: string | null, legacyId: string,
+  store: SettingStore,
+  webviewCopy: string | null,
+  legacyId: string
 ): Promise<string | null> {
   const current = await store.get(activeSubscriptionStoreKey);
   if (current != null) {
@@ -52,7 +54,9 @@ export async function loadActiveSubscription(
     try {
       const value = JSON.parse(webviewCopy);
       if (typeof value?.activeExternalId === "string") return value.activeExternalId;
-    } catch { /* A corrupt old cache must not overwrite settings from an older version that still work. */ }
+    } catch {
+      /* A corrupt old cache must not overwrite settings from an older version that still work. */
+    }
   }
   return legacyId || null;
 }

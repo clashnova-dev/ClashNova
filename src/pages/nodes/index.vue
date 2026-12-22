@@ -2,6 +2,7 @@
   import { computed, ref, watch } from "vue";
   import { onKeyStroke } from "@vueuse/core";
   import { useApp } from "../../composables/useApp";
+  import NodeTlsDialog from "../../components/NodeTlsDialog.vue";
   import VirtualList from "../../components/ui/VirtualList.vue";
   import SearchField from "../../components/ui/SearchField.vue";
   import EmptyState from "../../components/ui/EmptyState.vue";
@@ -248,6 +249,7 @@
       <BaseButton variant="primary" class="test-btn" :disabled="probeCancelling" @click="runLatencyTest">
         <Wifi :size="16" />{{ testing ? t("nodes.stop") : filteredTest ? t("nodes.testFiltered") : t("nodes.testAll") }}
       </BaseButton>
+      <NodeTlsDialog />
       <BaseButton
         class="chain-btn"
         :class="{ active: chainActive }"

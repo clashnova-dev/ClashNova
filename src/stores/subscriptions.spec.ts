@@ -328,6 +328,53 @@ for (const operation of ["refresh", "edit", "info", "rules", "add"] as const) {
   });
 }
 
+it("TLS 设置按订阅保存、重载后应用；校验失败不改缓存和连接", async () => {
+  const store = useSubscriptionsStore();
+  const source = JSON.stringify({
+    outbounds: [
+      {
+        type: "vless",
+        tag: "N",
+        server: "127.0.0.1",
+        server_port: 443,
+        tls: { enabled: true, utls: { enabled: true, fingerprint: "chrome" } },
+      },
+    ],
+  });
+  store.externalProfiles = [
+    { ...profile, raw: source, sourceRaw: source },
+    { ...profile, id: "other", raw: source },
+  ];
+  await store.activateExternal(store.externalProfiles[0]);
+  await store.saveNodeTls(profile.id, "N", { fingerprint: "unsafe", fragment: "record_fragment" });
+  const saved = JSON.parse(fixtures.file.contents);
+  expect(saved[0].sourceRaw).toBe(source);
+  expect(saved[0].raw).toBe(source);
+  expect(saved[1].tlsOverrides).toBeUndefined();
+  const updated = { ...saved[0], raw: source.replace("chrome", "safari") };
+  store.externalProfiles = [updated];
+  await store.activateExternal(updated);
+  expect(JSON.parse(store.rawProfile).outbounds[0].tls).toEqual({
+    enabled: true,
+    fragment: false,
+    record_fragment: true,
+  });
+  fixtures.client.subscription.validate.mockRejectedValueOnce(new Error("invalid TLS"));
+  const previous = fixtures.file.contents;
+  await expect(store.saveNodeTls(profile.id, "N", { fingerprint: "bad" })).rejects.toThrow("invalid TLS");
+  expect(fixtures.file.contents).toBe(previous);
+  expect(fixtures.client.connection.disconnect).not.toHaveBeenCalled();
+  fixtures.client.subscription.validate
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error("invalid merge"));
+  await expect(store.saveExternalEdit(profile.id, source)).rejects.toThrow("invalid merge");
+  expect(fixtures.file.contents).toBe(previous);
+  expect(store.externalProfiles[0].raw).toBe(updated.raw);
+  expect(fixtures.client.connection.disconnect).not.toHaveBeenCalled();
+  await store.saveNodeTls(profile.id, "N", {});
+  expect(JSON.parse(store.rawProfile).outbounds[0].tls.utls.fingerprint).toBe("safari");
+});
+
 it("provider 新配置未通过内核校验时不覆盖副本或中断连接", async () => {
   vi.useFakeTimers();
   const source = JSON.stringify({
@@ -358,4 +405,26 @@ it("provider 新配置未通过内核校验时不覆盖副本或中断连接", a
   expect(store.rawProfile).toBe(raw);
   expect(store.currentExternal).toEqual(original);
   expect(useCoreStore().connected).toBe(true);
+});
+
+it("旧缓存重新激活时先剔除失效节点且不修改源文件", async () => {
+  const store = useSubscriptionsStore();
+  const cached = {
+    ...profile,
+    sourceRaw: "original",
+    raw: JSON.stringify({
+      outbounds: [
+        ...JSON.parse(raw).outbounds,
+        { type: "invalid", tag: "old", server: "127.0.0.1", server_port: 9 },
+        { type: "selector", tag: "select", outbounds: ["old", "node"], default: "old" },
+      ],
+    }),
+  };
+  fixtures.client.subscription.validate.mockImplementation(async (text: string) => {
+    if (JSON.parse(text).outbounds.some((o: any) => o.type === "invalid")) throw "native.configInvalid";
+  });
+  await store.activateExternal(cached);
+  expect(JSON.parse(store.rawProfile).outbounds.find((o: any) => o.tag === "select").outbounds).toEqual(["node"]);
+  expect(cached.sourceRaw).toBe("original");
+  expect(cached.raw).toContain("invalid");
 });

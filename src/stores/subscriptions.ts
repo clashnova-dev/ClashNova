@@ -1,3 +1,4 @@
+import { canEditTls, effectiveProfile, type TlsOptions } from "../lib/node-tls";
 import { openDialog } from "../lib/dialog-focus";
 import { defineStore, storeToRefs } from "pinia";
 import { ref, computed, watch, nextTick, onScopeDispose, type Ref } from "vue";
@@ -6,12 +7,13 @@ import { type ExternalProfile, type ActiveSubscription } from "../types";
 import { msg, type Text } from "../i18n";
 import { confirmation } from "../lib/confirmation";
 import { providerRefreshInterval } from "../lib/clash-providers";
+import { prepareSubscription } from "../lib/subscription-nodes";
 import { normalizeSubscription } from "../lib/subscription-normalize";
 import { notifications } from "../lib/notifications";
 import { parseSingBoxProfile } from "../lib/profiles";
 import { openSettingsStore } from "../lib/settings-store";
 import { saveActiveSubscription } from "../lib/subscriptions-store";
-import { AUTOMATIC_NODE_ID, preferredNode } from "../lib/automatic-selection";
+import { AUTOMATIC_NODE_ID, outboundTag, preferredNode } from "../lib/automatic-selection";
 import { parseDeepLink, redeemedSubscription } from "../lib/deep-link";
 import { useCoreStore } from "./core";
 import { useI18nStore } from "./i18n";
@@ -67,17 +69,32 @@ export const useSubscriptionsStore = defineStore(
         : activeSub.value?.planName || "overview.noActiveSubscription"
     );
 
+    let lastValidated: string | undefined;
+    function reportSkipped(reasons: Map<string, string>, notify: boolean) {
+      const entries = [...reasons].map(([name, reason]) => {
+        const label = name.includes("://") ? "…" : name.replace(/[\r\n\t]/g, " ").slice(0, 80);
+        return label + " (" + reason + ")";
+      });
+      for (let i = 0; i < entries.length; i += 12) {
+        const batch = entries.slice(i, i + 12);
+        useLogsStore().addActivity(
+          msg("subscriptions.skippedNodes", { count: batch.length, names: batch.join("、") }),
+          "WARN"
+        );
+      }
+      if (notify && entries.length) {
+        const names = entries.slice(0, 3).join("、") + (entries.length > 3 ? "…" : "");
+        const notice = msg("subscriptions.skippedNodes", { count: entries.length, names });
+        void notifications.show({ body: useI18nStore().tx(notice), kind: "info", native: false });
+      }
+    }
+
     async function normalizeExternalRaw(raw: string, force = true): Promise<string> {
       const { bridge } = useConnectionStore();
       const normalized = await normalizeSubscription(
         raw,
         async text => (await bridge()).subscription.convert(text),
-        names => {
-          if (!force) return;
-          const notice = msg("subscriptions.skippedSsrNodes", { count: names.length, names: names.join("、") });
-          useLogsStore().addActivity(notice);
-          void notifications.show({ body: useI18nStore().tx(notice), kind: "info", native: false });
-        },
+        (_, reasons) => reportSkipped(reasons, force),
         async request =>
           (await bridge()).subscription.fetchProvider(
             request.url,
@@ -87,11 +104,10 @@ export const useSubscriptionsStore = defineStore(
             request.format,
             request.behavior,
             request.sizeLimit
-          )
+          ),
+        async text => (await bridge()).subscription.validate(text)
       );
-      // Every import, refresh and source-file edit comes through here. Until the core has
-      // validated it, no copy is written and no existing connection is cut.
-      await (await bridge()).subscription.validate(normalized);
+      lastValidated = normalized;
       return normalized;
     }
 
@@ -241,7 +257,15 @@ export const useSubscriptionsStore = defineStore(
 
     async function persistExternal(profiles = externalProfiles.value) {
       const { bridge } = useConnectionStore();
-      await (await bridge()).subscription.save(JSON.stringify(profiles));
+      const client = await bridge();
+      // 刷新可能改变节点的 TLS 版本或指纹。合并本地设置后先校验，再替换磁盘副本。
+      const previous = new Map(externalProfiles.value.map(p => [p.id, p.raw]));
+      for (const profile of profiles) {
+        if (!profile.tlsOverrides || profile.raw === previous.get(profile.id)) continue;
+        const effective = effectiveProfile(profile.raw, profile.tlsOverrides);
+        if (effective !== profile.raw) await client.subscription.validate(effective);
+      }
+      await client.subscription.save(JSON.stringify(profiles));
     }
 
     async function persistActiveProfile(id: string) {
@@ -260,15 +284,29 @@ export const useSubscriptionsStore = defineStore(
       const { probeStates, probeSummary, probeErrors } = storeToRefs(probe);
       const { cancelProbes } = probe;
       const { addActivity } = useLogsStore();
-      const parsed = parseSingBoxProfile(profile.raw);
       const client = await bridge();
+      let runtime = profile.raw;
+      // 升级后旧缓存可能含当前内核不支持的节点。先验证再断开现有连接，不改写源文件。
+      if (runtime !== lastValidated) {
+        const skipped = new Map<string, string>();
+        const cleaned = await prepareSubscription(JSON.parse(runtime), skipped, text =>
+          client.subscription.validate(text)
+        );
+        if (skipped.size) {
+          reportSkipped(skipped, false);
+          runtime = cleaned;
+        }
+        lastValidated = runtime;
+      }
+      const effective = effectiveProfile(runtime, profile.tlsOverrides);
+      const parsed = parseSingBoxProfile(effective);
       const wasConnected = connected.value;
       const mode = core.connectionMode;
       if (wasConnected) applySnapshot(await client.connection.disconnect());
       localMode.value = true;
       profileKind.value = "external";
       activeExternalId.value = profile.id;
-      rawProfile.value = profile.raw;
+      rawProfile.value = effective;
       subUrl.value = profile.url;
       activeSub.value = null;
       nodes.value = parsed.nodes;
@@ -291,6 +329,38 @@ export const useSubscriptionsStore = defineStore(
       if (resume && wasConnected) applySnapshot(await client.connection.connect(mode));
       message.value = msg("subscriptions.nowUsing", { name: profile.name });
       addActivity(msg("log.subscriptionSwitched", { name: profile.name }));
+    }
+
+    async function saveNodeTls(id: string, tag: string, options: TlsOptions) {
+      const profile = currentExternal.value;
+      const core = useCoreStore();
+      if (!profile || profile.id !== id || profileKind.value !== "external") throw new Error("error.subscriptionGone");
+      if (core.busy || useProbeStore().testing) throw new Error("native.connectionBusy");
+      if (!JSON.parse(profile.raw).outbounds.some((n: any) => n.tag === tag && canEditTls(n)))
+        throw new Error("error.subscriptionGone");
+      core.busy = true;
+      try {
+        const tlsOverrides = { ...profile.tlsOverrides, [tag]: options };
+        if (!Object.values(options).some(Boolean)) delete tlsOverrides[tag];
+        const effective = effectiveProfile(profile.raw, tlsOverrides);
+        const client = await useConnectionStore().bridge();
+        await client.subscription.validate(effective);
+        if (currentExternal.value !== profile) throw new Error("error.subscriptionGone");
+        const profiles = externalProfiles.value.map(item => (item.id === id ? { ...item, tlsOverrides } : item));
+        await persistExternal(profiles);
+        externalProfiles.value = profiles;
+        // 不为调整 TLS 主动断开现有隧道；独立测速和下次连接读取同一份配置。
+        rawProfile.value = effective;
+        const nodes = useNodesStore();
+        delete nodes.latencies[tag];
+        delete nodes.coldLatencies[tag];
+        delete nodes.warmedLatencies[tag];
+        const probe = useProbeStore();
+        if (probe.probeErrors) delete probe.probeErrors[tag];
+        if (probe.probeStates) delete probe.probeStates[tag];
+      } finally {
+        core.busy = false;
+      }
     }
 
     async function selectProfile(profile: ExternalProfile) {
@@ -638,6 +708,7 @@ export const useSubscriptionsStore = defineStore(
           ...profile,
           name: nextName,
           url: nextUrl,
+          tlsOverrides: nextUrl === profile.url ? profile.tlsOverrides : undefined,
           raw,
           sourceRaw,
           providerAutoUpdate: nextUrl !== profile.url ? true : profile.providerAutoUpdate,
@@ -649,7 +720,13 @@ export const useSubscriptionsStore = defineStore(
         const profiles = externalProfiles.value.map(item => (item.id === id ? updated : item));
         await persistExternal(profiles);
         externalProfiles.value = profiles;
-        if (activeExternalId.value === id && raw !== profile.raw) await activateExternal(updated, true);
+        if (activeExternalId.value === id) {
+          if (raw !== profile.raw) await activateExternal(updated, true);
+          else if (nextUrl !== profile.url) {
+            subUrl.value = nextUrl;
+            rawProfile.value = raw;
+          }
+        }
       } finally {
         busy.value = false;
       }
@@ -728,7 +805,18 @@ export const useSubscriptionsStore = defineStore(
       if (!subUrl.value) return;
       busy.value = true;
       try {
-        rawProfile.value = await (await bridge()).subscription.fetch(subUrl.value);
+        const client = await bridge();
+        const raw = await client.subscription.fetch(subUrl.value);
+        const skipped = new Map<string, string>();
+        const checked = await prepareSubscription(JSON.parse(raw), skipped, text => client.subscription.validate(text));
+        if (skipped.size) {
+          const tags = new Set(parseSingBoxProfile(checked).nodes.map(n => n.id));
+          const { nodes, selectedNode } = storeToRefs(useNodesStore());
+          nodes.value = nodes.value.filter(n => tags.has(outboundTag(n.id, false)));
+          selectedNode.value = connection.cachedNode(nodes.value);
+          reportSkipped(skipped, true);
+        }
+        rawProfile.value = checked;
         await (await bridge()).profile.save(buildProfileConfig());
         message.value = "subscriptions.imported";
         addActivity("log.subscriptionImported");
@@ -915,6 +1003,7 @@ export const useSubscriptionsStore = defineStore(
       chooseFile,
       refreshExternal,
       removeExternal,
+      saveNodeTls,
       saveExternalEdit,
       saveExternalInfo,
       saveExternalNodes,

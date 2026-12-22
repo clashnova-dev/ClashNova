@@ -89,7 +89,8 @@ export function dnsLeakAssessment(native: PrivacyEvidence): { text: Text; tone: 
   }
   if (native.mode === "tun" && native.dnsMode === "remote") {
     const resolver = native.dnsResolver || "";
-    if (resolver && normalizeIp(resolver) === normalizeIp(native.exitIp)) return { text: "check.dnsExitMatch", tone: "ok" };
+    if (resolver && normalizeIp(resolver) === normalizeIp(native.exitIp))
+      return { text: "check.dnsExitMatch", tone: "ok" };
     return { text: { key: "check.dnsExitDiff", values: { ip: resolver } }, tone: "warn" };
   }
   const resolver = native.dnsResolver || "";

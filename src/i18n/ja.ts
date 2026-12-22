@@ -35,8 +35,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "quality.history": "現在のノードの検査履歴",
   "quality.historyNote": "このページのセッションで直近 10 件を保持。設定変更時に消去。",
 
-  "subscriptions.skippedSsrNodes":
-    "sing-box は SSR に対応していません。実行用設定から {count} 個のノードを除外しました: {names}。元の購読データはすべて保持されます。",
+  "subscriptions.skippedNodes": "非対応のノード {count} 件を除外しました：{names}。元の購読データは保持されます。",
   "error.subscriptionRuleUnsupported":
     "この購読ルールまたはポリシーを変換できません: {detail}。sing-box 形式を使用してください。以前の設定は保持されています。",
   "confirmation.portTitle": "ポート使用中",
@@ -378,6 +377,17 @@ const ja: Record<keyof typeof zhCN, string> = {
   "nodes.stop": "停止",
   "nodes.testAll": "一括測定",
   "nodes.testFiltered": "絞り込み結果を測定",
+  "tls.title": "ノードの TLS 設定",
+  "tls.inherit": "購読に従う",
+  "tls.fingerprint": "TLS 指紋",
+  "tls.fragment": "TLS 分割",
+  "tls.off": "オフ",
+  "tls.suites": "暗号スイート (TLS 1.2)",
+  "tls.next": "次回の接続時に反映",
+  "tls.reset": "購読設定に戻す",
+  "tls.unsupported": "未対応の設定：{detail}",
+  "tls.min": "最低バージョン",
+  "tls.max": "最高バージョン",
   "nodes.clickToRetest": "クリックでこのノードを再測定",
   "nodes.nodeTestProgress": "ノード測定の進捗",
   "nodes.offline": "オフライン",

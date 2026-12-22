@@ -16,6 +16,16 @@ For UI-only work you can run `pnpm dev` and preview in a browser; anything touch
 - If you change user-facing text, update every locale in `src/i18n/` so the languages stay in sync.
 - Don't commit secrets, subscription URLs, or a `.env` file.
 
+## Linux AppImage releases
+
+The packaging workflow passes the target triple to `scripts/release-metadata.py --ci-config`.
+For local packaging, export its printed `LDAI_UPDATE_INFORMATION` value before running
+`pnpm tauri build --target "$TAURI_ENV_TARGET_TRIPLE" --bundles deb,appimage --config .release/tauri-ci.json`.
+Run `python scripts/collect-packages.py --target "$TAURI_ENV_TARGET_TRIPLE"` with `zsyncmake` installed.
+Publish the matching `.AppImage` and `.AppImage.zsync` from `release-artifacts/` together
+on the same GitHub release without renaming them. Keep the Tauri signature and updater manifest
+alongside them for the in-app updater.
+
 ## Commit and PR style
 
 - Write focused commits with a conventional-commit subject (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`), optionally scoped (`feat(nodes): ...`).
