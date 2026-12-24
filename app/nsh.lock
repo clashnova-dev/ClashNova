@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "clashnova-native",
+      "version": "0.1.0",
+      "path": "ext/clashnova-native",
+      "module": "clashnova-native"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { parseSubscriptionYaml } from "../subscription-yaml.ts";
+import { parseSubscriptionYaml, rejectSubscriptionPage } from "../subscription-yaml.ts";
 import { isClientSubscriptionText } from "../subscription-formats.ts";
 import { SingBoxSubscriptionStrategy } from "./singbox.ts";
 import { ClashSubscriptionStrategy } from "./clash.ts";
@@ -18,6 +18,7 @@ export function selectSubscriptionStrategy(raw: string): {
   strategy: SubscriptionFormatStrategy;
   input: SubscriptionInput;
 } {
+  rejectSubscriptionPage(raw);
   const compact = raw.trim().replace(/\s/g, "");
   if (compact.length >= 8 && /^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)) {
     try {

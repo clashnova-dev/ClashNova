@@ -3,12 +3,13 @@ import { processExecutablePath } from "./app-policies.ts";
 const MAX_ENTRIES = 64;
 const MISS_TTL_MS = 60_000;
 
-// Cache native bytes as Blobs; each mounted image owns its own object URL.
+// The WebView shell caches Blobs, each mounted image owning its object URL; the NSH shell caches
+// data URLs.
 // The pending map also merges simultaneous list/detail requests for an app.
-export function createAppIconCache(load: (path: string) => Promise<Blob | null>, now: () => number = Date.now) {
-  const entries = new Map<string, { icon: Blob | null; expires: number }>();
-  const pending = new Map<string, Promise<Blob | null>>();
-  return function get(path: string): Promise<Blob | null> {
+export function createAppIconCache<Image>(load: (path: string) => Promise<Image | null>, now: () => number = Date.now) {
+  const entries = new Map<string, { icon: Image | null; expires: number }>();
+  const pending = new Map<string, Promise<Image | null>>();
+  return function get(path: string): Promise<Image | null> {
     const executable = processExecutablePath(path);
     if (!executable) return Promise.resolve(null);
     const bundleEnd = executable.indexOf(".app/");

@@ -1,6 +1,6 @@
-export function captureShortcut(
-  event: Pick<KeyboardEvent, "code" | "ctrlKey" | "altKey" | "shiftKey" | "metaKey">
-): string | null {
+/** What a key press reports; a DOM `KeyboardEvent` is one. */
+export type KeyPress = { code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean };
+export function captureShortcut(event: KeyPress): string | null {
   if (!event.ctrlKey && !event.altKey && !event.metaKey) return null;
   if (!/^(Key[A-Z]|Digit[0-9]|F([1-9]|1[0-2]))$/.test(event.code)) return null;
   return [

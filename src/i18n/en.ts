@@ -108,6 +108,8 @@ const en: Record<keyof typeof zhCN, string> = {
   "check.routeExceptions": "Route exclusions: {count}",
   "check.webviewScope":
     "WebRTC results apply only to this app’s webview. Check DNS and WebRTC in the browser you use. A timeout or no candidates does not prove absence of leaks.",
+  "check.nativeScope":
+    "The WebRTC result is this app's own STUN request over UDP; a browser may follow its own policy. Check DNS and WebRTC in the browser you actually use; a timeout or no address does not prove there is no leak.",
   "check.browserChecks": "Check in browser",
   "check.checkedAt": "Checked: {time}",
   "recovery.intentWriteFailed": "Could not save connection recovery state: {error}",
@@ -267,6 +269,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "lan.unpaired": "Unpaired",
   "lan.emptyChat": "No messages yet — send a message or a file",
   "lan.deleteConfirm": "Delete this item and the original file?",
+  "lan.deleteRecordConfirm": "Delete this item? No files will be deleted.",
   "native.lanInvalidAddress": "Invalid address",
   "nav.connections": "Connections",
 
@@ -395,7 +398,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "nodes.offline": "Offline",
   "nodes.queued": "Queued",
   "nodes.testing": "Testing…",
-  "nodes.timedOut": "Timeout / failed",
+  "nodes.timedOut": "Timeout",
   "nodes.notTested": "Not tested",
   "nodes.requestLatencyThroughTheNode":
     "Request latency through the node. Lower is faster; this is not download bandwidth.",
@@ -411,6 +414,8 @@ const en: Record<keyof typeof zhCN, string> = {
   "nodes.nothingToTest": "No nodes to test",
   "nodes.preparingTest": "Preparing tests…",
   "nodes.testProgress": "Tested {done} / {total} · {count} available",
+  "nodes.allFailed":
+    "0 / {total} passed. Check your network, refresh the subscription and verify the link and credentials.",
   "nodes.testSummary": "{count} / {total} passed · {seconds}s; timeouts can be retried",
   "nodes.testFailed": "Test failed: {error}",
   "nodes.switchedTo": "Selected {name}",
@@ -766,6 +771,7 @@ const en: Record<keyof typeof zhCN, string> = {
   "error.clearProfileFailed": "Could not clear the local profile: {error}",
   "error.windowActionFailed": "Window action failed: {error}",
   "error.network": "Could not reach the server. Check your network and try again.",
+  "error.subscriptionPage": "Received a web page. Check the subscription link or request a new one from your provider.",
   "error.subscriptionTooLarge": "The subscription is larger than 2 MiB",
   "error.subscriptionNotSingBox":
     "Only sing-box JSON subscriptions are supported. Convert Clash YAML to sing-box first.",
@@ -1279,5 +1285,9 @@ const en: Record<keyof typeof zhCN, string> = {
   "settings.lanDefaultDirectory": "System Downloads folder",
   "settings.lanChooseDirectory": "Choose folder",
   "settings.lanDirectorySaved": "File save location updated",
+  "nsh.notMigrated": "This feature has not been moved to the new version yet.",
+  "nsh.updatesNoSource": "This build has no update source.",
+  "nsh.updatesManual": "This installation cannot replace itself. Download the new version and install it.",
+  "nsh.logsSaved": "Logs saved",
 };
 export default en;

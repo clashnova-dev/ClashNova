@@ -246,6 +246,22 @@ impl Storage {
         })
     }
 
+    /// The file behind a record this machine received, which may be deleted along with the
+    /// record. A sent record holds the path of the user's own source file, so it has none.
+    pub fn received_file_path(&self, id: &str) -> Result<Option<String>> {
+        use rusqlite::OptionalExtension;
+        self.with_conn(|conn| {
+            Ok(conn
+                .query_row(
+                    "SELECT save_path FROM transfer_history WHERE id=?1 AND direction='receive'",
+                    [id],
+                    |row| row.get::<_, Option<String>>(0),
+                )
+                .optional()?
+                .flatten())
+        })
+    }
+
     /// Deletes one history record, file or text, matching the id against both tables.
     /// Returns how many rows went.
     pub fn remove_history(&self, id: &str) -> Result<usize> {

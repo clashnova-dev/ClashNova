@@ -109,6 +109,8 @@ const fr: Record<keyof typeof zhCN, string> = {
   "check.routeExceptions": "Exclusions : {count}",
   "check.webviewScope":
     "Le résultat WebRTC concerne uniquement la WebView de cette application. Vérifiez aussi DNS et WebRTC dans votre navigateur. Aucun candidat ou un délai dépassé ne prouve pas l’absence de fuites.",
+  "check.nativeScope":
+    "Le résultat WebRTC vient d'une requête STUN envoyée en UDP par cette application ; un navigateur peut suivre ses propres règles. Vérifiez le DNS et WebRTC dans le navigateur que vous utilisez réellement ; un délai dépassé ou une absence d'adresse ne prouve pas l'absence de fuite.",
   "check.browserChecks": "Vérifier dans le navigateur",
   "check.checkedAt": "Vérifié : {time}",
   "recovery.intentWriteFailed": "Impossible de sauvegarder l’état de récupération : {error}",
@@ -273,6 +275,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "lan.unpaired": "Dissocié",
   "lan.emptyChat": "Aucun message — envoyez un message ou un fichier",
   "lan.deleteConfirm": "Supprimer cet élément et le fichier d’origine ?",
+  "lan.deleteRecordConfirm": "Supprimer cet élément ? Aucun fichier ne sera supprimé.",
   "native.lanInvalidAddress": "Adresse invalide",
   "nav.connections": "Connexions",
 
@@ -405,7 +408,7 @@ const fr: Record<keyof typeof zhCN, string> = {
   "nodes.offline": "Hors ligne",
   "nodes.queued": "En file d'attente",
   "nodes.testing": "Test en cours…",
-  "nodes.timedOut": "Délai dépassé / échec",
+  "nodes.timedOut": "Délai dépassé",
   "nodes.notTested": "Non testé",
   "nodes.requestLatencyThroughTheNode":
     "Latence de requête via le nœud. Plus la valeur est basse, plus c'est rapide ; ce n'est pas la bande passante de téléchargement.",
@@ -421,6 +424,8 @@ const fr: Record<keyof typeof zhCN, string> = {
   "nodes.nothingToTest": "Aucun nœud à tester",
   "nodes.preparingTest": "Préparation des tests…",
   "nodes.testProgress": "Testés {done} / {total} · {count} disponibles",
+  "nodes.allFailed":
+    "0 / {total} réussis. Vérifiez le réseau, actualisez l’abonnement et vérifiez le lien et les identifiants.",
   "nodes.testSummary": "{count} / {total} réussis · {seconds} s ; les délais dépassés peuvent être réessayés",
   "nodes.testFailed": "Échec du test : {error}",
   "nodes.switchedTo": "{name} sélectionné",
@@ -791,6 +796,8 @@ const fr: Record<keyof typeof zhCN, string> = {
   "error.clearProfileFailed": "Impossible d'effacer le profil local : {error}",
   "error.windowActionFailed": "Échec de l'action de fenêtre : {error}",
   "error.network": "Impossible de joindre le serveur. Vérifiez votre réseau et réessayez.",
+  "error.subscriptionPage":
+    "Une page web a été reçue. Vérifiez le lien d’abonnement ou demandez-en un nouveau au fournisseur.",
   "error.subscriptionTooLarge": "L'abonnement dépasse 2 Mio",
   "error.subscriptionNotSingBox":
     "Seuls les abonnements sing-box JSON sont pris en charge. Convertissez d'abord le Clash YAML en sing-box.",
@@ -1305,5 +1312,10 @@ const fr: Record<keyof typeof zhCN, string> = {
   "settings.lanDefaultDirectory": "Dossier Téléchargements du système",
   "settings.lanChooseDirectory": "Choisir un dossier",
   "settings.lanDirectorySaved": "Dossier de réception mis à jour",
+  "nsh.notMigrated": "Cette fonction n'a pas encore été transférée dans la nouvelle version.",
+  "nsh.updatesNoSource": "Cette version n’a pas de source de mise à jour.",
+  "nsh.updatesManual":
+    "Cette installation ne peut pas se remplacer elle-même. Téléchargez la nouvelle version et installez-la.",
+  "nsh.logsSaved": "Journal enregistré",
 };
 export default fr;

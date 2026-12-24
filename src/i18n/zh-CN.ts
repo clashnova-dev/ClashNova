@@ -105,6 +105,8 @@ export default {
   "check.routeExceptions": "路由例外：{count} 项",
   "check.webviewScope":
     "WebRTC 检测仅代表此客户端内置 WebView。请在实际使用的浏览器中检查 DNS 与 WebRTC；超时或没有候选均不能证明无泄漏。",
+  "check.nativeScope":
+    "WebRTC 结果来自本客户端自己向 STUN 服务器发出的 UDP 请求，浏览器可能另有策略。请在实际使用的浏览器中检查 DNS 与 WebRTC；超时或没有拿到地址也不能证明无泄漏。",
   "check.browserChecks": "浏览器实测",
   "check.checkedAt": "检测时间：{time}",
   "recovery.intentWriteFailed": "连接恢复状态保存失败：{error}",
@@ -252,6 +254,7 @@ export default {
   "lan.unpaired": "已解除配对",
   "lan.emptyChat": "还没有消息，发条消息或文件开始吧",
   "lan.deleteConfirm": "删除这条记录和原文件？",
+  "lan.deleteRecordConfirm": "删除这条记录？不会删除任何文件。",
   "native.lanInvalidAddress": "地址无效",
   "nav.connections": "连接",
 
@@ -378,7 +381,7 @@ export default {
   "nodes.offline": "节点离线",
   "nodes.queued": "等待检测",
   "nodes.testing": "检测中…",
-  "nodes.timedOut": "超时 / 失败",
+  "nodes.timedOut": "超时",
   "nodes.notTested": "未检测",
   "nodes.requestLatencyThroughTheNode": "通过节点请求外网的耗时，越低越快；不代表下载带宽",
   "nodes.thisSubscriptionHasNoAvailable": "当前订阅没有可用节点。",
@@ -393,6 +396,7 @@ export default {
   "nodes.nothingToTest": "没有可检测的节点",
   "nodes.preparingTest": "正在准备检测…",
   "nodes.testProgress": "已检测 {done} / {total} · {count} 个可用",
+  "nodes.allFailed": "0 / {total} 个通过。请检查网络并刷新订阅，确认链接和节点凭据有效。",
   "nodes.testSummary": "{count} / {total} 个通过 · 用时 {seconds} 秒；超时可重试",
   "nodes.testFailed": "检测失败：{error}",
   "nodes.switchedTo": "已切换到 {name}",
@@ -730,6 +734,7 @@ export default {
   "error.clearProfileFailed": "清理本地订阅失败：{error}",
   "error.windowActionFailed": "窗口操作失败：{error}",
   "error.network": "无法连接服务器，请检查网络后重试",
+  "error.subscriptionPage": "收到的是网页，请检查订阅链接或向服务商获取新链接。",
   "error.subscriptionTooLarge": "订阅超过 2 MiB",
   "error.subscriptionNotSingBox": "当前支持 sing-box JSON 订阅；Clash YAML 需要先转换为 sing-box 格式",
   "error.subscriptionNoOutbounds": "订阅缺少 sing-box outbounds",
@@ -1221,4 +1226,8 @@ export default {
   "settings.lanDefaultDirectory": "系统下载目录",
   "settings.lanChooseDirectory": "选择文件夹",
   "settings.lanDirectorySaved": "文件保存位置已更新",
+  "nsh.notMigrated": "这个功能还没有迁移到新版本。",
+  "nsh.updatesNoSource": "当前安装包没有配置更新来源。",
+  "nsh.updatesManual": "当前安装方式无法自动替换，请下载新版本后手动安装。",
+  "nsh.logsSaved": "日志已保存",
 } as const;

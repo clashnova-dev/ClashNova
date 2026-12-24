@@ -1,4 +1,4 @@
-import { parseSubscriptionYaml } from "./subscription-yaml.ts";
+import { parseSubscriptionYaml, rejectSubscriptionPage } from "./subscription-yaml.ts";
 import { normalizeClientRule, parseClientSubscription } from "./subscription-formats.ts";
 import { unsupportedClash as unsupported } from "./clash-rules.ts";
 
@@ -30,7 +30,9 @@ function entries(value: unknown): [string, Config][] {
   if (value == null) return [];
   if (typeof value !== "object" || Array.isArray(value)) throw unsupported("providers must be a mapping");
   const result = Object.entries(value);
-  if (result.length > 32 || result.some(([, p]) => !p || typeof p !== "object" || Array.isArray(p)))
+  // ACL4SSR's full ruleset declares 33 rule providers; a cap of 32 rejected the whole subscription.
+  if (result.length > 128) throw unsupported("too many providers");
+  if (result.some(([, p]) => !p || typeof p !== "object" || Array.isArray(p)))
     throw unsupported("invalid providers");
   return result;
 }
@@ -80,6 +82,7 @@ export async function expandClashProviders(
       ...(provider["size-limit"] > 0 ? { sizeLimit: provider["size-limit"] } : {}),
       ...(provider.format === "mrs" ? { format: "mrs", behavior: provider.behavior } : {}),
     });
+    rejectSubscriptionPage(raw);
     const bytes = new TextEncoder().encode(raw).byteLength;
     downloadedBytes += bytes;
     if (

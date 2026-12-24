@@ -43,7 +43,7 @@ export interface LanApi {
   getConversation(fingerprint: string): Promise<LanHistoryEntry[]>;
   openPath(path: string): Promise<void>;
   revealPath(path: string): Promise<void>;
-  deleteFile(id: string, path: string | null): Promise<void>;
+  deleteFile(id: string): Promise<void>;
   copyFileToClipboard(path: string): Promise<void>;
   clipboardFiles(): Promise<string[]>;
   pauseTransfer(taskId: string): Promise<void>;
@@ -88,7 +88,7 @@ export function createLanApi(transport: Transport): LanApi {
     getConversation: fingerprint => transport.invoke("lan_get_conversation", { fingerprint }),
     openPath: path => transport.invoke("lan_open_path", { path }),
     revealPath: path => transport.invoke("lan_reveal_path", { path }),
-    deleteFile: (id, path) => transport.invoke("lan_delete_file", { id, path }),
+    deleteFile: id => transport.invoke("lan_delete_file", { id }),
     copyFileToClipboard: path => transport.invoke("lan_copy_file_to_clipboard", { path }),
     clipboardFiles: () => transport.invoke("lan_clipboard_files"),
     pauseTransfer: taskId => transport.invoke("lan_pause_transfer", { task: taskId }),

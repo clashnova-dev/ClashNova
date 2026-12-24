@@ -4,6 +4,7 @@
 // language-neutral (arrows and units only), so it needs no i18n wiring.
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { speedRate } from "../lib/speed-rate";
 
 type Traffic = { running: boolean; uploadSpeed: number; downloadSpeed: number };
 
@@ -12,20 +13,13 @@ const up = document.getElementById("up")!;
 const down = document.getElementById("down")!;
 const appWindow = getCurrentWindow();
 
-function rate(value: number): string {
-  if (value < 1024) return `${Math.round(value)} B/s`;
-  if (value < 1024 ** 2) return `${(value / 1024).toFixed(value < 10240 ? 1 : 0)} KB/s`;
-  if (value < 1024 ** 3) return `${(value / 1024 ** 2).toFixed(1)} MB/s`;
-  return `${(value / 1024 ** 3).toFixed(1)} GB/s`;
-}
-
 async function sample() {
   try {
     const traffic = await invoke<Traffic>("connection_traffic");
     const running = traffic.running;
     container.classList.toggle("idle", !running);
-    up.textContent = rate(running ? traffic.uploadSpeed : 0);
-    down.textContent = rate(running ? traffic.downloadSpeed : 0);
+    up.textContent = speedRate(running ? traffic.uploadSpeed : 0);
+    down.textContent = speedRate(running ? traffic.downloadSpeed : 0);
   } catch {
     container.classList.add("idle");
     up.textContent = "—";

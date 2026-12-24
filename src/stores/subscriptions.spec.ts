@@ -428,3 +428,21 @@ it("旧缓存重新激活时先剔除失效节点且不修改源文件", async (
   expect(cached.sourceRaw).toBe("original");
   expect(cached.raw).toContain("invalid");
 });
+
+it("rejects a navigation page returned with HTTP 200 without replacing the active profile", async () => {
+  const store = useSubscriptionsStore();
+  store.externalProfiles = [profile];
+  store.activeExternalId = profile.id;
+  store.rawProfile = raw;
+  fixtures.client.subscription.fetchDetails.mockResolvedValueOnce({
+    raw: "\uFEFF  <!DOCTYPE html><html><body>vmess://invalid</body></html>",
+    userinfo: null,
+  });
+  await store.refreshExternal(profile);
+  expect(useCoreStore().message).toBe("error.subscriptionPage");
+  expect(store.externalProfiles).toEqual([profile]);
+  expect(store.rawProfile).toBe(raw);
+  expect(fixtures.client.subscription.convert).not.toHaveBeenCalled();
+  expect(fixtures.client.subscription.save).not.toHaveBeenCalled();
+  expect(fixtures.client.connection.disconnect).not.toHaveBeenCalled();
+});

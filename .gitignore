@@ -6,8 +6,12 @@ dist/
 src-tauri/target/
 tun-service/target/
 lan-service/target/
+crates/*/target/
 src-tauri/binaries/*
 !src-tauri/binaries/*LICENSE*
+app/assets/bin/
+app/icon.png
+app/.nsh/
 src-tauri/updater.key
 src-tauri/updater.key.pub
 __pycache__/

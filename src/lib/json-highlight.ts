@@ -8,24 +8,36 @@ function escapeHtml(text: string): string {
 // Matches, in order: strings (including escapes), literal keywords, numbers. Other characters (punctuation, whitespace) are escaped as-is.
 const TOKEN = /"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
+export type JsonToken = { start: number; end: number; kind: "key" | "str" | "num" | "bool" | "null" };
+
+/** The strings, literals and numbers of a JSON text, in order, by their place in it. */
+export function jsonTokens(source: string): JsonToken[] {
+  const tokens: JsonToken[] = [];
+  let match: RegExpExecArray | null;
+  TOKEN.lastIndex = 0;
+  while ((match = TOKEN.exec(source))) {
+    const token = match[0];
+    const end = match.index + token.length;
+    let kind: JsonToken["kind"];
+    if (token[0] === '"') {
+      // A string immediately followed by a colon (whitespace allowed) is treated as an object key, colored differently from a plain string value.
+      kind = /^\s*:/.test(source.slice(end, end + 64)) ? "key" : "str";
+    } else if (token === "true" || token === "false") kind = "bool";
+    else if (token === "null") kind = "null";
+    else kind = "num";
+    tokens.push({ start: match.index, end, kind });
+  }
+  return tokens;
+}
+
 /** JSON text → highlighted HTML. The caller is responsible for placing the result into a `white-space: pre` read-only layer. */
 export function highlightJson(source: string): string {
   let html = "";
   let last = 0;
-  let match: RegExpExecArray | null;
-  TOKEN.lastIndex = 0;
-  while ((match = TOKEN.exec(source))) {
-    html += escapeHtml(source.slice(last, match.index));
-    const token = match[0];
-    let cls: string;
-    if (token[0] === '"') {
-      // A string immediately followed by a colon (whitespace allowed) is treated as an object key, colored differently from a plain string value.
-      cls = /^\s*:/.test(source.slice(match.index + token.length)) ? "tok-key" : "tok-str";
-    } else if (token === "true" || token === "false") cls = "tok-bool";
-    else if (token === "null") cls = "tok-null";
-    else cls = "tok-num";
-    html += `<span class="${cls}">${escapeHtml(token)}</span>`;
-    last = match.index + token.length;
+  for (const { start, end, kind } of jsonTokens(source)) {
+    html += escapeHtml(source.slice(last, start));
+    html += `<span class="tok-${kind}">${escapeHtml(source.slice(start, end))}</span>`;
+    last = end;
   }
   html += escapeHtml(source.slice(last));
   return html;

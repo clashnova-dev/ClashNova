@@ -139,7 +139,7 @@ func TestProtocolMatrixTLSAndReality(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, protocol := range []string{"trojan", "hysteria2", "reality"} {
+	for _, protocol := range []string{"trojan", "hysteria2", "vmess", "vmess-tls", "vmess-ws", "reality", "reality-firefox"} {
 		t.Run(protocol, func(t *testing.T) {
 			port := matrixPort(t, protocol == "hysteria2")
 			serverTLS := map[string]any{"enabled": true, "certificate": []string{certificate}, "key": []string{privateKey}}
@@ -150,16 +150,37 @@ func TestProtocolMatrixTLSAndReality(t *testing.T) {
 				inbound["obfs"] = map[string]any{"type": "salamander", "password": "fixture-obfs"}
 				outbound["obfs"] = inbound["obfs"]
 			}
-			if protocol == "reality" {
-				const uuid = "00000000-0000-4000-8000-000000000001"
+			// 覆盖 Clash 订阅常见的无 TLS、TLS 和 WebSocket 三种 VMess 接入方式。
+			const uuid = "00000000-0000-4000-8000-000000000001"
+			switch protocol {
+			case "vmess", "vmess-tls", "vmess-ws":
+				inbound["type"] = "vmess"
+				inbound["users"] = []any{map[string]any{"uuid": uuid}}
+				outbound["type"], outbound["uuid"], outbound["security"] = "vmess", uuid, "auto"
+				delete(outbound, "password")
+				if protocol == "vmess" {
+					delete(inbound, "tls")
+					delete(outbound, "tls")
+				} else if protocol == "vmess-ws" {
+					ws := map[string]any{"type": "ws", "path": "/", "headers": map[string]string{"Host": "example.com"}}
+					inbound["transport"], outbound["transport"] = ws, ws
+				}
+			case "reality", "reality-firefox":
+				fingerprint := "chrome"
+				if protocol == "reality-firefox" {
+					fingerprint = "firefox"
+				}
 				inbound["type"] = "vless"
 				inbound["users"] = []any{map[string]any{"uuid": uuid, "flow": "xtls-rprx-vision"}}
 				inbound["tls"] = map[string]any{"enabled": true, "server_name": "example.com", "reality": map[string]any{"enabled": true, "private_key": base64.RawURLEncoding.EncodeToString(reality.Bytes()), "short_id": []string{"1234"}, "handshake": map[string]any{"server": "127.0.0.1", "server_port": decoy.Listener.Addr().(*net.TCPAddr).Port}}}
 				outbound["type"], outbound["uuid"], outbound["flow"] = "vless", uuid, "xtls-rprx-vision"
 				delete(outbound, "password")
-				outbound["tls"] = map[string]any{"enabled": true, "server_name": "example.com", "utls": map[string]any{"enabled": true, "fingerprint": "chrome"}, "reality": map[string]any{"enabled": true, "public_key": base64.RawURLEncoding.EncodeToString(reality.PublicKey().Bytes()), "short_id": "1234"}}
+				outbound["tls"] = map[string]any{"enabled": true, "server_name": "example.com", "utls": map[string]any{"enabled": true, "fingerprint": fingerprint}, "reality": map[string]any{"enabled": true, "public_key": base64.RawURLEncoding.EncodeToString(reality.PublicKey().Bytes()), "short_id": "1234"}}
 			}
 			matrixBox(t, map[string]any{"inbounds": []any{inbound}, "outbounds": []any{map[string]any{"type": "direct", "tag": "direct"}}})
+			if outbound["type"] == "vmess" || outbound["type"] == "vless" {
+				outbound["packet_encoding"] = "xudp"
+			}
 			client := matrixBox(t, map[string]any{"outbounds": []any{outbound}})
 			proxy, ok := client.Outbound().Outbound("proxy")
 			if !ok {

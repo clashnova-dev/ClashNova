@@ -13,7 +13,12 @@ const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap(entry =>
     entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name).replaceAll("\\", "/")]
   );
-const sources = walk(src).filter(file => /\.(vue|ts)$/.test(file));
+// The NSH shell shares these dictionaries, so its sources count too. Its native code and generated
+// files are not app copy.
+const nsh = fileURLToPath(new URL("../app/", import.meta.url));
+const sources = [...walk(src), ...walk(join(nsh, "src")), join(nsh, "App.tsx").replaceAll("\\", "/")].filter(file =>
+  /\.(vue|tsx?)$/.test(file)
+);
 // Not app copy: the dictionaries, the long-form help articles, unit specs, and the patterns that recognise region names inside node names.
 const appCode = sources.filter(
   file =>
@@ -25,11 +30,18 @@ const appCode = sources.filter(
 );
 // The native side sends keys too: the app and the TUN service helper.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const rustCode = ["src-tauri/src", "tun-service/src"]
+const rustCode = ["src-tauri/src", "crates/nova-core/src", "tun-service/src", "app/ext/clashnova-native/src"]
   .flatMap(dir => walk(join(root, dir)))
   .filter(file => file.endsWith(".rs"));
 // Template expressions and file names that happen to look like a key.
-const notKeys = new Set(["nodes.length", "shortcuts.json", "subscriptions.json", "check.json", "speed.html"]);
+const notKeys = new Set([
+  "nodes.length",
+  "shortcuts.json",
+  "subscriptions.json",
+  "check.json",
+  "speed.html",
+  "nsh.json",
+]);
 const placeholders = (text: string) =>
   [...text.matchAll(/\{(\w+)\}/g)]
     .map(match => match[1])
@@ -135,7 +147,7 @@ test("app code holds no Chinese copy outside the dictionaries", () => {
       .split("\n")
       .forEach((line, index) => {
         for (const match of line.matchAll(/(["'`])((?:(?!\1).)*[一-龥](?:(?!\1).)*)\1/g))
-          offenders.push(`${file.slice(src.length)}:${index + 1} ${match[2]}`);
+          offenders.push(`${file.slice(root.length)}:${index + 1} ${match[2]}`);
       });
   }
   assert.deepEqual(offenders, []);

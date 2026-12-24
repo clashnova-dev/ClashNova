@@ -107,6 +107,8 @@ const ja: Record<keyof typeof zhCN, string> = {
   "check.routeExceptions": "除外経路：{count} 件",
   "check.webviewScope":
     "WebRTC の結果はこのアプリの WebView のみ対象です。使用するブラウザーでも DNS と WebRTC を確認してください。タイムアウトや候補なしは安全の証明ではありません。",
+  "check.nativeScope":
+    "WebRTC の結果は、このアプリ自身が UDP で送った STUN 要求に基づきます。ブラウザーは独自の方針に従う場合があります。実際に使うブラウザーで DNS と WebRTC を確認してください。タイムアウトやアドレスなしは漏洩がない証明にはなりません。",
   "check.browserChecks": "ブラウザーで検証",
   "check.checkedAt": "確認日時：{time}",
   "recovery.intentWriteFailed": "接続復旧状態を保存できませんでした：{error}",
@@ -263,6 +265,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "lan.unpaired": "ペアを解除しました",
   "lan.emptyChat": "まだメッセージがありません。メッセージかファイルを送ってみましょう",
   "lan.deleteConfirm": "この項目と元のファイルを削除しますか？",
+  "lan.deleteRecordConfirm": "この項目を削除しますか？ファイルは削除されません。",
   "native.lanInvalidAddress": "アドレスが無効です",
   "nav.connections": "接続",
 
@@ -393,7 +396,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "nodes.offline": "オフライン",
   "nodes.queued": "待機中",
   "nodes.testing": "測定中…",
-  "nodes.timedOut": "タイムアウト / 失敗",
+  "nodes.timedOut": "タイムアウト",
   "nodes.notTested": "未測定",
   "nodes.requestLatencyThroughTheNode":
     "ノード経由のリクエスト遅延です。値が小さいほど高速で、ダウンロード帯域ではありません。",
@@ -409,6 +412,7 @@ const ja: Record<keyof typeof zhCN, string> = {
   "nodes.nothingToTest": "測定するノードがありません",
   "nodes.preparingTest": "測定を準備しています…",
   "nodes.testProgress": "測定済み {done} / {total} · 利用可能 {count}",
+  "nodes.allFailed": "0 / {total} 件成功。通信環境を確認し、購読を更新してリンクと認証情報をご確認ください。",
   "nodes.testSummary": "{count} / {total} 成功 · {seconds} 秒。タイムアウトは再試行できます",
   "nodes.testFailed": "測定に失敗しました：{error}",
   "nodes.switchedTo": "{name} を選択しました",
@@ -766,6 +770,8 @@ const ja: Record<keyof typeof zhCN, string> = {
   "error.clearProfileFailed": "ローカルプロファイルを消去できませんでした：{error}",
   "error.windowActionFailed": "ウィンドウ操作に失敗しました：{error}",
   "error.network": "サーバーに接続できませんでした。ネットワークを確認してもう一度お試しください。",
+  "error.subscriptionPage":
+    "ウェブページが返されました。購読リンクを確認するか、提供元から新しいリンクを取得してください。",
   "error.subscriptionTooLarge": "サブスクリプションが 2 MiB を超えています",
   "error.subscriptionNotSingBox":
     "sing-box JSON 形式のサブスクリプションのみ対応しています。先に Clash YAML を sing-box に変換してください。",
@@ -1271,5 +1277,10 @@ const ja: Record<keyof typeof zhCN, string> = {
   "settings.lanDefaultDirectory": "システムのダウンロードフォルダー",
   "settings.lanChooseDirectory": "フォルダーを選択",
   "settings.lanDirectorySaved": "保存先を更新しました",
+  "nsh.notMigrated": "この機能はまだ新しいバージョンに移行されていません。",
+  "nsh.updatesNoSource": "このビルドには更新元が設定されていません。",
+  "nsh.updatesManual":
+    "このインストール形態では自動で置き換えられません。新しいバージョンをダウンロードしてインストールしてください。",
+  "nsh.logsSaved": "ログを保存しました",
 };
 export default ja;

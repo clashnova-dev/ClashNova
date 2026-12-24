@@ -107,6 +107,8 @@ const ru: Record<keyof typeof zhCN, string> = {
   "check.routeExceptions": "Исключения маршрутов: {count}",
   "check.webviewScope":
     "Результат WebRTC относится только к WebView приложения. Проверьте DNS и WebRTC в используемом браузере. Тайм-аут или отсутствие кандидатов не доказывают отсутствие утечек.",
+  "check.nativeScope":
+    "Результат WebRTC получен собственным STUN-запросом этого приложения по UDP; браузер может следовать своим правилам. Проверьте DNS и WebRTC в браузере, которым вы пользуетесь; тайм-аут или отсутствие адреса не доказывают, что утечки нет.",
   "check.browserChecks": "Проверить в браузере",
   "check.checkedAt": "Проверено: {time}",
   "recovery.intentWriteFailed": "Не удалось сохранить состояние восстановления: {error}",
@@ -266,6 +268,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "lan.unpaired": "Пара разорвана",
   "lan.emptyChat": "Пока нет сообщений — отправьте сообщение или файл",
   "lan.deleteConfirm": "Удалить этот элемент и исходный файл?",
+  "lan.deleteRecordConfirm": "Удалить этот элемент? Файлы не будут удалены.",
   "native.lanInvalidAddress": "Неверный адрес",
   "nav.connections": "Соединения",
 
@@ -395,7 +398,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "nodes.offline": "Не в сети",
   "nodes.queued": "В очереди",
   "nodes.testing": "Проверка…",
-  "nodes.timedOut": "Таймаут / ошибка",
+  "nodes.timedOut": "Таймаут",
   "nodes.notTested": "Не проверено",
   "nodes.requestLatencyThroughTheNode": "Задержка запроса через сервер. Меньше — быстрее; это не скорость загрузки.",
   "nodes.thisSubscriptionHasNoAvailable": "В этой подписке нет доступных серверов.",
@@ -410,6 +413,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "nodes.nothingToTest": "Нет серверов для проверки",
   "nodes.preparingTest": "Подготовка проверки…",
   "nodes.testProgress": "Проверено {done} / {total} · {count} доступно",
+  "nodes.allFailed": "Успешно 0 из {total}. Проверьте сеть, обновите подписку и проверьте ссылку и учётные данные.",
   "nodes.testSummary": "{count} / {total} пройдено · {seconds} с; таймауты можно повторить",
   "nodes.testFailed": "Проверка не удалась: {error}",
   "nodes.switchedTo": "Выбран {name}",
@@ -768,6 +772,7 @@ const ru: Record<keyof typeof zhCN, string> = {
   "error.clearProfileFailed": "Не удалось очистить локальный профиль: {error}",
   "error.windowActionFailed": "Действие с окном не выполнено: {error}",
   "error.network": "Не удалось связаться с сервером. Проверьте сеть и повторите попытку.",
+  "error.subscriptionPage": "Получена веб-страница. Проверьте ссылку на подписку или запросите новую у провайдера.",
   "error.subscriptionTooLarge": "Размер подписки превышает 2 МиБ",
   "error.subscriptionNotSingBox":
     "Поддерживаются только подписки sing-box JSON. Сначала преобразуйте Clash YAML в sing-box.",
@@ -1272,5 +1277,9 @@ const ru: Record<keyof typeof zhCN, string> = {
   "settings.lanDefaultDirectory": "Системная папка загрузок",
   "settings.lanChooseDirectory": "Выбрать папку",
   "settings.lanDirectorySaved": "Папка для файлов обновлена",
+  "nsh.notMigrated": "Эта функция ещё не перенесена в новую версию.",
+  "nsh.updatesNoSource": "Для этой сборки не задан источник обновлений.",
+  "nsh.updatesManual": "Эта установка не может заменить себя. Скачайте новую версию и установите её.",
+  "nsh.logsSaved": "Журнал сохранён",
 };
 export default ru;

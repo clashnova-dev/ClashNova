@@ -28,6 +28,7 @@
     tab,
     nodes,
     sortedNodes,
+    profileKind,
     nodeSort,
     selectedNode,
     selectNode,
@@ -262,9 +263,10 @@
     </div>
     <template v-if="nodes.length">
       <div class="nodes-meta">
-        <span
-          >{{ t("nodes.all") }} <strong>{{ nodes.length }}</strong> · {{ t("nodes.available") }} {{ onlineCount }}</span
-        >
+        <span>
+          {{ t("nodes.all") }} <strong>{{ nodes.length }}</strong>
+          <template v-if="profileKind !== 'external'"> · {{ t("nodes.available") }} {{ onlineCount }}</template>
+        </span>
         <span v-if="probeSummary" class="probe-status" role="status"
           ><span>{{ tx(probeSummary) }}</span
           ><progress v-if="testing" :value="probeProgress" :max="probeTotal" :aria-label="t('nodes.nodeTestProgress')"

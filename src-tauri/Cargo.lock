@@ -66,18 +66,14 @@ dependencies = [
 
 [[package]]
 name = "airport-client"
-version = "0.1.14"
+version = "0.1.15"
 dependencies = [
  "airport-tun-service",
  "chrono",
- "gdk-pixbuf",
  "getrandom 0.3.4",
  "lan-service",
  "log",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "png",
+ "nova-core",
  "reqwest",
  "serde",
  "serde_json",
@@ -2904,6 +2900,31 @@ dependencies = [
  "serde",
  "tauri-winrt-notification",
  "zbus 6.3.0",
+]
+
+[[package]]
+name = "nova-core"
+version = "0.1.0"
+dependencies = [
+ "airport-tun-service",
+ "chrono",
+ "dirs 6.0.0",
+ "gdk-pixbuf",
+ "getrandom 0.3.4",
+ "lan-service",
+ "log",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "png",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "windows-sys 0.61.2",
+ "winreg 0.55.0",
 ]
 
 [[package]]

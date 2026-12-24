@@ -692,14 +692,15 @@
     if (
       !(await confirmation.request({
         title: "lan.delete",
-        body: "lan.deleteConfirm",
+        // Only a received file goes with its record; anything else leaves the disk alone.
+        body: item.direction === "receive" && item.savePath ? "lan.deleteConfirm" : "lan.deleteRecordConfirm",
         confirmLabel: "lan.delete",
         danger: true,
       }))
     )
       return;
     try {
-      await (await bridge()).lan.deleteFile(item.id, item.savePath ?? null);
+      await (await bridge()).lan.deleteFile(item.id);
       if (disposed) return;
       messages.value = messages.value.filter(m => !(m.id === item.id && m.direction === item.direction));
       showNotice(t("lan.deleted"));
@@ -709,7 +710,7 @@
   }
 
   // Resends an outgoing message that failed, using the original content - the text, or the
-  // file's source path - and then removes the old failed entry; passing a null path deletes the
+  // file's source path - and then removes the old failed entry. Deleting a sent entry drops the
   // history record only and leaves the source file alone. The messenger convention.
   async function resend(item: ChatItem) {
     const fp = selected.value;
@@ -720,7 +721,7 @@
       // Remove the old failed entry before resending. lanSendFiles only resolves once the whole
       // transfer is done, so deleting afterwards would leave both bubbles on screen at once, the
       // old failure and the new transfer.
-      await b.lan.deleteFile(item.id, null);
+      await b.lan.deleteFile(item.id);
       if (!disposed) {
         messages.value = messages.value.filter(m => !(m.id === item.id && m.direction === item.direction));
       }

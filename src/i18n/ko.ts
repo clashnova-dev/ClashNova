@@ -107,6 +107,8 @@ const ko: Record<keyof typeof zhCN, string> = {
   "check.routeExceptions": "경로 예외: {count}개",
   "check.webviewScope":
     "WebRTC 결과는 이 앱의 WebView에만 적용됩니다. 실제 브라우저에서도 DNS와 WebRTC를 검사하세요. 시간 초과나 후보 없음은 안전을 의미하지 않습니다.",
+  "check.nativeScope":
+    "WebRTC 결과는 이 앱이 직접 UDP로 보낸 STUN 요청에서 나온 것이며, 브라우저는 자체 정책을 따를 수 있습니다. 실제로 사용하는 브라우저에서 DNS와 WebRTC를 확인하세요. 시간 초과나 주소 없음이 유출이 없다는 증거는 아닙니다.",
   "check.browserChecks": "브라우저 검사",
   "check.checkedAt": "검사 시각: {time}",
   "recovery.intentWriteFailed": "연결 복구 상태를 저장하지 못했습니다: {error}",
@@ -260,6 +262,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "lan.unpaired": "페어링 해제됨",
   "lan.emptyChat": "아직 메시지가 없습니다. 메시지나 파일을 보내보세요",
   "lan.deleteConfirm": "이 항목과 원본 파일을 삭제할까요?",
+  "lan.deleteRecordConfirm": "이 항목을 삭제할까요? 파일은 삭제되지 않습니다.",
   "native.lanInvalidAddress": "잘못된 주소",
   "nav.connections": "연결",
 
@@ -388,7 +391,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "nodes.offline": "오프라인",
   "nodes.queued": "대기 중",
   "nodes.testing": "테스트 중…",
-  "nodes.timedOut": "시간 초과 / 실패",
+  "nodes.timedOut": "시간 초과",
   "nodes.notTested": "테스트 안 함",
   "nodes.requestLatencyThroughTheNode":
     "노드를 통한 요청 지연 시간입니다. 낮을수록 빠르며, 다운로드 대역폭이 아닙니다.",
@@ -404,6 +407,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "nodes.nothingToTest": "테스트할 노드가 없습니다",
   "nodes.preparingTest": "테스트 준비 중…",
   "nodes.testProgress": "테스트 {done} / {total} · {count}개 사용 가능",
+  "nodes.allFailed": "0 / {total}개 성공. 네트워크를 확인하고 구독을 새로 고친 후 링크와 인증 정보를 확인하세요.",
   "nodes.testSummary": "{count} / {total} 통과 · {seconds}초, 시간 초과는 다시 시도할 수 있습니다",
   "nodes.testFailed": "테스트 실패: {error}",
   "nodes.switchedTo": "{name} 선택됨",
@@ -753,6 +757,7 @@ const ko: Record<keyof typeof zhCN, string> = {
   "error.clearProfileFailed": "로컬 프로필을 지울 수 없습니다: {error}",
   "error.windowActionFailed": "창 작업에 실패했습니다: {error}",
   "error.network": "서버에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.",
+  "error.subscriptionPage": "웹페이지가 반환되었습니다. 구독 링크를 확인하거나 제공업체에 새 링크를 요청하세요.",
   "error.subscriptionTooLarge": "구독이 2 MiB보다 큽니다",
   "error.subscriptionNotSingBox": "sing-box JSON 구독만 지원합니다. Clash YAML을 먼저 sing-box로 변환하세요.",
   "error.subscriptionNoOutbounds": "구독에 sing-box 아웃바운드가 없습니다",
@@ -1248,5 +1253,9 @@ const ko: Record<keyof typeof zhCN, string> = {
   "settings.lanDefaultDirectory": "시스템 다운로드 폴더",
   "settings.lanChooseDirectory": "폴더 선택",
   "settings.lanDirectorySaved": "파일 저장 위치가 변경되었습니다",
+  "nsh.notMigrated": "이 기능은 아직 새 버전으로 옮겨지지 않았습니다.",
+  "nsh.updatesNoSource": "이 빌드에는 업데이트 출처가 설정되어 있지 않습니다.",
+  "nsh.updatesManual": "이 설치 방식은 자동으로 교체할 수 없습니다. 새 버전을 내려받아 설치하세요.",
+  "nsh.logsSaved": "로그를 저장했습니다",
 };
 export default ko;

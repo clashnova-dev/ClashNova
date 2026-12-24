@@ -1,5 +1,5 @@
 // The transport abstraction: one signature and one set of types for invoke and listen, with the
-// platform behind it (Tauri or the browser Mock).
+// platform behind it (Tauri, the NSH shell's native extension, or the browser Mock).
 //
 // The domain API layer depends on this interface alone and never touches @tauri-apps/api, which is
 // what keeps the transport and the business apart. The transport layer carries no business state,
@@ -8,7 +8,7 @@
 import type { CommandName, CommandResult, InvokeArgs } from "../contracts/commands";
 import type { EventName, EventPayload } from "../contracts/events";
 
-export type TransportKind = "tauri" | "mock";
+export type TransportKind = "tauri" | "mock" | "nsh";
 
 /** The handle that cancels an event subscription. Calling it has to release the underlying
  * listener and every timer with it, or listeners pile up and memory leaks. */

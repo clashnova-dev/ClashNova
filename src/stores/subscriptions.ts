@@ -7,7 +7,7 @@ import { type ExternalProfile, type ActiveSubscription } from "../types";
 import { msg, type Text } from "../i18n";
 import { confirmation } from "../lib/confirmation";
 import { providerRefreshInterval } from "../lib/clash-providers";
-import { prepareSubscription } from "../lib/subscription-nodes";
+import { prepareSubscription, skippedLabels } from "../lib/subscription-nodes";
 import { normalizeSubscription } from "../lib/subscription-normalize";
 import { notifications } from "../lib/notifications";
 import { parseSingBoxProfile } from "../lib/profiles";
@@ -71,10 +71,7 @@ export const useSubscriptionsStore = defineStore(
 
     let lastValidated: string | undefined;
     function reportSkipped(reasons: Map<string, string>, notify: boolean) {
-      const entries = [...reasons].map(([name, reason]) => {
-        const label = name.includes("://") ? "…" : name.replace(/[\r\n\t]/g, " ").slice(0, 80);
-        return label + " (" + reason + ")";
-      });
+      const entries = skippedLabels(reasons);
       for (let i = 0; i < entries.length; i += 12) {
         const batch = entries.slice(i, i + 12);
         useLogsStore().addActivity(
@@ -234,7 +231,12 @@ export const useSubscriptionsStore = defineStore(
             }
             addActivity(msg("log.subscriptionAutoUpdated", { name: updated.name }));
           } catch (error) {
-            addActivity(msg("log.subscriptionAutoUpdateFailed", { name: profile.name, error: String(error) }));
+            addActivity(
+              msg("log.subscriptionAutoUpdateFailed", {
+                name: profile.name,
+                error: error instanceof Error ? error.message : String(error),
+              })
+            );
           }
         }
       } finally {

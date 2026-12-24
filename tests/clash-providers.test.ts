@@ -279,3 +279,28 @@ test("MRS 请求保留行为与压缩大小限制，解码结果按域名语义�
   assert.deepEqual(result.route.rules[1], { domain_suffix: [".example.test"], outbound: "n" });
   assert.equal(result.route.rules[2].domain_regex[0], "(?i)^.*\\.other\\.test$");
 });
+
+test("33 个规则集合可以展开，超过 128 个才拒绝", async () => {
+  const providers = Object.fromEntries(
+    Array.from({ length: 33 }, (_, i) => [
+      "r" + i,
+      { type: "inline", behavior: "domain", payload: ["rule" + i + ".test"] },
+    ])
+  );
+  const source = {
+    proxies: [node("n")],
+    "proxy-groups": [{ name: "g", type: "select", proxies: ["n"] }],
+    "rule-providers": providers,
+    rules: [...Object.keys(providers).map(name => `RULE-SET,${name},g`), "MATCH,DIRECT"],
+  };
+  const result = JSON.parse(await normalizeSubscription(JSON.stringify(source), converter));
+  assert.equal(result.route.rules.length, 34);
+  assert.deepEqual(result.route.rules[0], { domain: ["rule0.test"], outbound: "g" });
+  const tooMany = Object.fromEntries(
+    Array.from({ length: 129 }, (_, i) => ["r" + i, { type: "inline", behavior: "domain", payload: ["x.test"] }])
+  );
+  await assert.rejects(
+    normalizeSubscription(JSON.stringify({ ...source, "rule-providers": tooMany, rules: ["MATCH,DIRECT"] }), converter),
+    (error: Error) => error.message.includes("too many providers")
+  );
+});

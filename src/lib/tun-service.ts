@@ -2,12 +2,8 @@ import { ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { notifications, prepareNotifications } from "./notifications";
 import { translator, type Locale } from "../i18n";
-export type TunStatus = {
-  ready: boolean;
-  running: boolean;
-  outdated: boolean;
-  message: string;
-};
+import type { TunStatus } from "../types/tun";
+export type { TunStatus };
 export const tunStatus = ref<TunStatus>({
   ready: false,
   running: false,

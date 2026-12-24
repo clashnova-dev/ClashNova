@@ -120,7 +120,8 @@ export const useProbeStore = defineStore(
       const state = probeStates.value[id];
       if (state === "queued") return "nodes.queued";
       if (state === "testing") return "nodes.testing";
-      if (state === "failed") return "nodes.timedOut";
+      if (state === "failed")
+        return probeErrors.value[id] === "native.probeTimedOut" ? "nodes.timedOut" : "status.failed";
       const value = latencies.value[id];
       return value === undefined ? "nodes.notTested" : `${value} ms`;
     }
@@ -174,71 +175,76 @@ export const useProbeStore = defineStore(
       probeSummary.value = "nodes.preparingTest";
       let succeeded = 0;
       const started = performance.now();
-      let session: string | null = null;
-      let client: Bridge | null = null;
       try {
         const config = external ? JSON.stringify(parseSingBoxProfile(rawProfile.value).config) : rawProfile.value;
-        client = await bridge();
-        session = await client.probe.begin(
-          config,
-          candidates.map(node => tagFor(node.id))
-        );
-        activeProbeSession = session;
-        if (run !== probeRun) return;
-        let cursor = 0;
-        // probeConcurrency workers. A freed slot immediately picks the next queued node, so one slow node doesn't hold up the whole batch or block interaction.
-        const worker = async () => {
-          while (run === probeRun && cursor < candidates.length) {
-            const node = candidates[cursor++];
-            probeStates.value[node.id] = "testing";
-            try {
-              const result = await client!.probe.delay(session!, tagFor(node.id));
-              if (run !== probeRun) return;
-              latencies.value[node.id] = result.delay;
-              coldLatencies.value[node.id] = result.coldDelay;
-              warmedLatencies.value[node.id] = result.warmed;
-              probeStates.value[node.id] = "success";
-              succeeded++;
-            } catch (error) {
-              if (run !== probeRun) return;
-              probeStates.value[node.id] = "failed";
-              probeErrors.value[node.id] = String(error);
-              // A node that just failed must not keep showing its old measurement.
-              delete latencies.value[node.id];
-              delete coldLatencies.value[node.id];
-              delete warmedLatencies.value[node.id];
-            }
-            probeProgress.value++;
-            probeSummary.value = msg("nodes.testProgress", {
-              done: probeProgress.value,
-              total: candidates.length,
-              count: succeeded,
-            });
+        const client = await bridge();
+        // 每个节点独占一个本地监听端口，分批释放，避免大订阅耗尽文件描述符。
+        const batchSize = 96;
+        for (let offset = 0; offset < candidates.length && run === probeRun; offset += batchSize) {
+          const batch = candidates.slice(offset, offset + batchSize);
+          const session = await client.probe.begin(
+            config,
+            batch.map(node => tagFor(node.id))
+          );
+          activeProbeSession = session;
+          try {
+            let cursor = 0;
+            // probeConcurrency workers. A freed slot immediately picks the next queued node, so one slow node doesn't hold up the whole batch or block interaction.
+            const worker = async () => {
+              while (run === probeRun && cursor < batch.length) {
+                const node = batch[cursor++];
+                probeStates.value[node.id] = "testing";
+                try {
+                  const result = await client.probe.delay(session, tagFor(node.id));
+                  if (run !== probeRun) return;
+                  latencies.value[node.id] = result.delay;
+                  coldLatencies.value[node.id] = result.coldDelay;
+                  warmedLatencies.value[node.id] = result.warmed;
+                  probeStates.value[node.id] = "success";
+                  succeeded++;
+                } catch (error) {
+                  if (run !== probeRun) return;
+                  probeStates.value[node.id] = "failed";
+                  probeErrors.value[node.id] = String(error);
+                  // A node that just failed must not keep showing its old measurement.
+                  delete latencies.value[node.id];
+                  delete coldLatencies.value[node.id];
+                  delete warmedLatencies.value[node.id];
+                }
+                probeProgress.value++;
+                probeSummary.value = msg("nodes.testProgress", {
+                  done: probeProgress.value,
+                  total: candidates.length,
+                  count: succeeded,
+                });
+              }
+            };
+            await Promise.all(
+              Array.from(
+                {
+                  length: Math.min(Math.max(1, Math.min(64, probeConcurrency.value)), batch.length),
+                },
+                worker
+              )
+            );
+          } finally {
+            activeProbeSession = null;
+            await client.probe.end(session).catch(() => {});
           }
-        };
-        await Promise.all(
-          Array.from(
-            {
-              length: Math.min(Math.max(1, Math.min(64, probeConcurrency.value)), candidates.length),
-            },
-            worker
-          )
-        );
+        }
         if (run === probeRun) {
           const seconds = ((performance.now() - started) / 1000).toFixed(1);
-          const summary = msg("nodes.testSummary", {
-            count: succeeded,
-            total: candidates.length,
-            seconds,
-          });
+          // 单节点复测和筛选结果不能代表整份订阅。
+          const allFailed = external && !only && candidates.length > 1 && succeeded === 0;
+          const summary = allFailed
+            ? msg("nodes.allFailed", { total: candidates.length })
+            : msg("nodes.testSummary", { count: succeeded, total: candidates.length, seconds });
           probeSummary.value = summary;
           addActivity(msg("log.nodeTest", { summary }));
         }
       } catch (error) {
         if (run === probeRun) probeSummary.value = msg("nodes.testFailed", { error: String(error) });
       } finally {
-        if (session && client) await client.probe.end(session).catch(() => {});
-        activeProbeSession = null;
         testing.value = false;
         probeCancelling.value = false;
         for (const [id, status] of Object.entries(probeStates.value)) {

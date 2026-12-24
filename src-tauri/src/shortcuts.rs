@@ -1,6 +1,7 @@
 use crate::message::{msg, text};
 use crate::{show_main, storage};
-use serde::{Deserialize, Serialize};
+use nova_core::shortcuts::Config;
+use serde::Serialize;
 use std::{
     collections::{HashMap, HashSet},
     sync::{
@@ -11,24 +12,6 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-#[derive(Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Config {
-    enabled: bool,
-    show_window: String,
-    toggle_connection: String,
-    toggle_route: String,
-}
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            show_window: "CommandOrControl+Shift+A".into(),
-            toggle_connection: "CommandOrControl+Shift+X".into(),
-            toggle_route: "CommandOrControl+Shift+M".into(),
-        }
-    }
-}
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {

@@ -1,5 +1,10 @@
 import { isScalar, parseDocument, visit } from "yaml";
 
+// 有些订阅地址失效后仍以 HTTP 200 返回导航页，不能把网页里的链接当作节点。
+export function rejectSubscriptionPage(raw: string) {
+  if (/^\s*<(?:!doctype\s+html|html|head|body)\b/i.test(raw)) throw new Error("error.subscriptionPage");
+}
+
 export function parseSubscriptionYaml(raw: string) {
   const doc = parseDocument(raw, { logLevel: "silent" });
   if (doc.errors.length) throw doc.errors[0];

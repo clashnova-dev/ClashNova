@@ -1,4 +1,4 @@
-import { applyCustomRuleSets, type CustomRuleSet } from "../lib/custom-rule-sets";
+import type { CustomRuleSet } from "../lib/custom-rule-sets";
 import { useCustomRulesStore } from "./custom-rules";
 import { defineStore, storeToRefs } from "pinia";
 import { nextTick, onScopeDispose, ref, watch } from "vue";
@@ -10,14 +10,9 @@ import { createBridge } from "../bridge";
 import { type Snapshot, type ExternalProfile, type ChainGroup } from "../types";
 import { notifications, loadNotificationPreference, prepareNotifications, dismissNotice } from "../lib/notifications";
 import { ensureTunService, refreshTunService, tunServiceBusy } from "../lib/tun-service";
-import {
-  AUTOMATIC_NODE_ID,
-  activeChain,
-  configureSelection,
-  outboundTag,
-  selectionPlan,
-} from "../lib/automatic-selection";
+import { AUTOMATIC_NODE_ID, activeChain, outboundTag, selectionPlan } from "../lib/automatic-selection";
 import { preferencesKey } from "../lib/preferences";
+import { mirrorPreferences } from "../lib/preference-mirror";
 import { PREFS_MIGRATED_KEY } from "../constants/storage";
 import { loadExternalSubscriptions, loadActiveSubscription } from "../lib/subscriptions-store";
 import {
@@ -27,6 +22,7 @@ import {
   networkSettingsStoreKey,
   openSettingsStore,
   rememberStored,
+  saveStoredPreferences,
   writeStored,
   readLegacyClientValue,
   removeLegacyClientValue,
@@ -34,12 +30,9 @@ import {
   type StoreStatus,
 } from "../lib/settings-store";
 import { defaultNetworkSecurity, parseNetworkSecurity } from "../lib/network-security";
-import { liveAppPolicyRules, parseAppPolicies, type AppPolicy } from "../lib/app-policies";
-import { parseProfileConfig, parseSingBoxProfile } from "../lib/profiles";
+import { parseAppPolicies, type AppPolicy } from "../lib/app-policies";
+import { buildProfileConfig as buildConfig } from "../lib/profile-config";
 import { msg, type Text } from "../i18n";
-import { builtinRouteRules, usesBuiltinRouting } from "../lib/routing-rules";
-import { mergeProfileRuleSets } from "../lib/profile-routing";
-import { ruleSetConfig } from "../lib/rule-sets";
 import { isNative, currentPlatform } from "../lib/platform";
 import { useCoreStore } from "./core";
 import { useI18nStore } from "./i18n";
@@ -162,6 +155,7 @@ export const useConnectionStore = defineStore(
     let stopProgressListen: (() => void) | undefined;
     let stopTrayListen: (() => void) | undefined;
     let stopDeepLink: (() => void) | undefined;
+    let stopMirror: (() => void) | undefined;
     let cacheReady = false;
 
     watch(
@@ -386,57 +380,23 @@ export const useConnectionStore = defineStore(
       await syncTray();
     }
 
-    // Wire the active chain into [cfg] so each hop dials through the previous one via sing-box detour.
-    function applyChain(cfg: any, external: boolean): string | null {
-      if (chain.value.length < 2) return null;
-      const tags = chain.value.map(id => outboundTag(id, external));
-      const byTag = new Map<string, any>((cfg.outbounds ?? []).map((o: any) => [o.tag, o]));
-      if (!tags.every(tag => byTag.has(tag))) return null;
-      for (let i = 1; i < tags.length; i++) byTag.get(tags[i]).detour = tags[i - 1];
-      return chain.value[chain.value.length - 1];
-    }
-
     function buildProfileConfig(customRules = useCustomRulesStore().entries) {
       if (isNative && !useCustomRulesStore().ready) throw new Error("error.preferencesNotSaved");
-      const cfg: any = parseProfileConfig(rawProfile.value, profileKind.value === "external");
-      // External profiles may expose a local Clash API or other experimental listener.
-      delete cfg.experimental;
-      delete cfg.services;
-      const external = profileKind.value === "external";
       if (chain.value.length && activeChain(chain.value, selectedNode.value).length === 0) chain.value = [];
-      const chainExit = applyChain(cfg, external);
-      cfg.route ??= {};
-      const builtinRouting = usesBuiltinRouting(external, cfg.route);
-      // Direct still has sing-box carrying the traffic: only the default outbound becomes direct,
-      // and neither the system proxy nor the TUN is turned off.
-      if (routeMode.value === "direct") cfg.route.final = "direct";
-      else if (routeMode.value === "global" || !external || !cfg.route.final) cfg.route.final = "select";
-      const ruleToggles = {
+      return buildConfig({
+        raw: rawProfile.value,
+        external: profileKind.value === "external",
+        routeMode: routeMode.value,
         chinaGeosite: chinaGeosite.value,
         adBlock: adBlock.value,
-      };
-      cfg.route.rules =
-        routeMode.value === "rule"
-          ? [
-              ...(builtinRouting
-                ? mergeProfileRuleSets(cfg.route, builtinRouteRules(true, ruleToggles), ruleSetConfig(ruleToggles).defs)
-                : []),
-              ...(profileKind.value === "external" && Array.isArray(cfg.route.rules) ? cfg.route.rules : []),
-            ]
-          : [];
-      configureSelection(cfg, chainExit ?? selectedNode.value, nodes.value, external);
-      applyCustomRuleSets(cfg, customRules, routeMode.value === "rule");
-      // Process-level policy: inject per-app process rules at the very front, taking priority over the default and China-direct rules.
-      cfg.route.rules = [...liveAppPolicyRules(appPolicies.value), ...cfg.route.rules];
-      cfg.inbounds = [
-        {
-          type: "mixed",
-          tag: "mixed-in",
-          listen: networkSettings.value.allowLan ? "0.0.0.0" : "127.0.0.1",
-          listen_port: networkSettings.value.proxyPort,
-        },
-      ];
-      return JSON.stringify(cfg);
+        chain: chain.value,
+        selectedNode: selectedNode.value,
+        nodes: nodes.value,
+        customRules,
+        appPolicies: appPolicies.value,
+        allowLan: networkSettings.value.allowLan,
+        proxyPort: networkSettings.value.proxyPort,
+      });
     }
 
     async function reconcileConnectionError(error: unknown) {
@@ -932,6 +892,31 @@ export const useConnectionStore = defineStore(
       }
       // A server address specified at build time always takes precedence over the cached value.
       if (defaultServer) baseUrl.value = defaultServer;
+      // The native client that takes over from this one cannot read the WebView's storage, so the
+      // choices kept there are copied into the settings file as they change.
+      stopMirror?.();
+      stopMirror = mirrorPreferences(
+        () => ({
+          version: 1,
+          locale: locale.value,
+          theme: theme.value,
+          showTraySpeed: showTraySpeed.value,
+          baseUrl: baseUrl.value,
+          email: email.value,
+          connectionMode: connectionMode.value,
+          routeMode: routeMode.value,
+          chinaGeosite: chinaGeosite.value,
+          adBlock: adBlock.value,
+          activeProfileId: activeExternalId.value,
+          nodeSort: nodeSort.value,
+          probeConcurrency: probeConcurrency.value,
+          selectedNodes: selectedNodes.value,
+          chains: chains.value,
+          chainGroups: chainGroupsByProfile.value,
+        }),
+        // A copy of the status: a failed mirror must not stop the settings the client itself saves.
+        value => saveStoredPreferences(settingsStore, value, { ...preferenceStoreStatus })
+      );
       // The tray starts with fallback text; give it the real labels as soon as the language is known.
       void syncTray();
       // These reads don't share the preference file, so they overlap the settings chain below.
@@ -1127,6 +1112,7 @@ export const useConnectionStore = defineStore(
       stopProgressListen?.();
       stopTrayListen?.();
       stopDeepLink?.();
+      stopMirror?.();
     };
 
     return {
@@ -1146,7 +1132,6 @@ export const useConnectionStore = defineStore(
       dropSelectedNode,
       persistPreferences,
       withPersistSuspended,
-      applyChain,
       buildProfileConfig,
       commitCustomRuleSets,
       reconcileConnectionError,

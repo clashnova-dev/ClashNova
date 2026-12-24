@@ -6,7 +6,12 @@ export default defineConfig({
   plugins: [vue()],
   clearScreen: false,
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
-  server: { port: 1420, strictPort: true },
+  server: {
+    port: 1420,
+    strictPort: true,
+    // The NSH shell and the shared crates are not part of this build, and their Cargo output is huge.
+    watch: { ignored: ["**/app/.nsh/**", "**/app/target/**", "**/app/ext/**", "**/crates/**"] },
+  },
   build: {
     rollupOptions: {
       input: {

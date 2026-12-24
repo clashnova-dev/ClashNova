@@ -44,6 +44,15 @@ function prune(config: Config, skipped: Map<string, string>) {
   }
 }
 
+// What to show for the nodes that were left out. A share link that failed to convert arrives as its
+// own name and holds credentials, so it is never shown.
+export function skippedLabels(reasons: Map<string, string>): string[] {
+  return [...reasons].map(([name, reason]) => {
+    const label = name.includes("://") ? "…" : name.replace(/[\r\n\t]/g, " ").slice(0, 80);
+    return label + " (" + reason + ")";
+  });
+}
+
 export async function prepareSubscription(config: Config, skipped: Map<string, string>, validate?: Validator) {
   if (!Array.isArray(config.outbounds)) throw new Error("error.subscriptionNoOutbounds");
   let firstError: Error | undefined;
