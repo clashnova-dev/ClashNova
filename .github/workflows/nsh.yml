@@ -53,7 +53,21 @@ jobs:
           version: "0.11.0"
       - name: Linux dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev clang file
+          curl -fsSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+          echo "NSH_APPIMAGETOOL=/usr/local/bin/appimagetool" >> "$GITHUB_ENV"
+      - name: Windows installer tools
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ] && [ ! -f "$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" ]; then
+            choco install innosetup -y --no-progress
+          fi
       - run: corepack enable
       - run: corepack prepare pnpm@10.30.3 --activate
       - run: pnpm install --frozen-lockfile
@@ -68,8 +82,11 @@ jobs:
         run: |
           if [ "${{ matrix.nsh-target }}" = "macos" ]; then
             nsh package --target macos --arch ${{ matrix.arch }} --sign -
+          elif [ "${{ matrix.nsh-target }}" = "linux" ]; then
+            nsh package --target linux --format deb
+            nsh package --target linux --format appimage
           else
-            nsh package --target ${{ matrix.nsh-target }}
+            nsh package --target windows
           fi
       - name: Collect packages
         shell: bash
@@ -78,23 +95,28 @@ jobs:
           if [ "${{ matrix.nsh-target }}" = "macos" ]; then
             test -d app/.nsh/out/ClashNova.app
             test -x app/.nsh/out/ClashNova.app/Contents/Resources/nsh/assets/assets/bin/airport-core
-            tar -czf nsh-artifacts/ClashNova-nsh-${{ matrix.label }}.tar.gz -C app/.nsh/out ClashNova.app
+            stage=$(mktemp -d)
+            cp -R app/.nsh/out/ClashNova.app "$stage/"
+            ln -s /Applications "$stage/Applications"
+            hdiutil create -volname "ClashNova NSH" -srcfolder "$stage" -ov -format UDZO "nsh-artifacts/ClashNova-NSH-${{ matrix.label }}.dmg"
+            test -f "nsh-artifacts/ClashNova-NSH-${{ matrix.label }}.dmg"
           elif [ "${{ matrix.nsh-target }}" = "windows" ]; then
-            test -f app/.nsh/out/ClashNova.zip
+            test -f app/.nsh/out/ClashNova-setup.exe
             python -c "import zipfile; names=zipfile.ZipFile('app/.nsh/out/ClashNova.zip').namelist(); assert any(name.replace('\\\\','/').endswith('nsh/assets/assets/bin/airport-core.exe') for name in names), names[:20]"
-            cp app/.nsh/out/ClashNova.zip nsh-artifacts/ClashNova-nsh-${{ matrix.label }}.zip
-            if [ -f app/.nsh/out/ClashNova-setup.exe ]; then
-              cp app/.nsh/out/ClashNova-setup.exe nsh-artifacts/ClashNova-nsh-${{ matrix.label }}-setup.exe
-            fi
+            cp app/.nsh/out/ClashNova-setup.exe nsh-artifacts/ClashNova-NSH-${{ matrix.label }}-setup.exe
           else
-            test -f app/.nsh/out/ClashNova.tar.gz
-            test -x app/.nsh/out/ClashNova/nsh/assets/assets/bin/airport-core
-            cp app/.nsh/out/ClashNova.tar.gz nsh-artifacts/ClashNova-nsh-${{ matrix.label }}.tar.gz
+            deb=$(echo app/.nsh/out/*.deb)
+            appimage=$(echo app/.nsh/out/*.AppImage)
+            test -f "$deb"
+            test -f "$appimage"
+            dpkg-deb -c "$deb" | grep -F 'nsh/assets/assets/bin/airport-core'
+            cp "$deb" nsh-artifacts/ClashNova-NSH-${{ matrix.label }}.deb
+            cp "$appimage" nsh-artifacts/ClashNova-NSH-${{ matrix.label }}.AppImage
           fi
           ls -l nsh-artifacts
       - uses: actions/upload-artifact@v4
         with:
-          name: ClashNova-nsh-${{ matrix.label }}
+          name: ClashNova-NSH-${{ matrix.label }}
           path: nsh-artifacts/
           if-no-files-found: error
           retention-days: 14
