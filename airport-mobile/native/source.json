@@ -1,0 +1,7 @@
+{
+  "module": "github.com/sagernet/sing-box",
+  "version": "v1.15.0-alpha.16",
+  "sum": "h1:fDKuINGCQB1GOEcVFe1UrqEJXqlQ/5c9lk+XdxML8og=",
+  "toolchain": "go1.27.4",
+  "gomobile": "v0.1.13"
+}

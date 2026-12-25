@@ -1,11 +1,19 @@
 name: NSH packages
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 只打某一类包
+        type: choice
+        options: [all, desktop, android, ios]
+        default: all
 permissions:
   contents: read
 jobs:
-  build:
-    timeout-minutes: 90
+  desktop:
+    if: inputs.only == 'all' || inputs.only == 'desktop'
+    # Windows compiles the release runner from source and takes over twice as long as Linux.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -31,6 +39,9 @@ jobs:
             arch: ""
             label: Linux-x86_64
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: airport-client
     env:
       TAURI_ENV_TARGET_TRIPLE: ${{ matrix.target }}
     steps:
@@ -43,8 +54,8 @@ jobs:
           python-version: "3.12"
       - uses: actions/setup-go@v5
         with:
-          go-version-file: core/go.mod
-          cache-dependency-path: core/go.sum
+          go-version-file: airport-client/core/go.mod
+          cache-dependency-path: airport-client/core/go.sum
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -77,7 +88,7 @@ jobs:
       - run: python app/scripts/stage-sidecars.py --target ${{ matrix.target }}
       - run: cp app-icon.png app/icon.png
       - name: Package
-        working-directory: app
+        working-directory: airport-client/app
         shell: bash
         run: |
           if [ "${{ matrix.nsh-target }}" = "macos" ]; then
@@ -91,32 +102,214 @@ jobs:
       - name: Collect packages
         shell: bash
         run: |
-          mkdir -p nsh-artifacts
+          mkdir -p ../nsh-artifacts
           if [ "${{ matrix.nsh-target }}" = "macos" ]; then
             test -d app/.nsh/out/ClashNova.app
-            test -x app/.nsh/out/ClashNova.app/Contents/Resources/nsh/assets/assets/bin/airport-core
+            test -x app/.nsh/out/ClashNova.app/Contents/Resources/nsh/assets/bin/airport-core
             stage=$(mktemp -d)
             cp -R app/.nsh/out/ClashNova.app "$stage/"
             ln -s /Applications "$stage/Applications"
-            hdiutil create -volname "ClashNova NSH" -srcfolder "$stage" -ov -format UDZO "nsh-artifacts/ClashNova-NSH-${{ matrix.label }}.dmg"
-            test -f "nsh-artifacts/ClashNova-NSH-${{ matrix.label }}.dmg"
+            hdiutil create -volname "ClashNova NSH" -srcfolder "$stage" -ov -format UDZO "../nsh-artifacts/ClashNova-nsh-${{ matrix.label }}.dmg"
+            test -f "../nsh-artifacts/ClashNova-nsh-${{ matrix.label }}.dmg"
           elif [ "${{ matrix.nsh-target }}" = "windows" ]; then
             test -f app/.nsh/out/ClashNova-setup.exe
-            python -c "import zipfile; names=zipfile.ZipFile('app/.nsh/out/ClashNova.zip').namelist(); assert any(name.replace('\\\\','/').endswith('nsh/assets/assets/bin/airport-core.exe') for name in names), names[:20]"
-            cp app/.nsh/out/ClashNova-setup.exe nsh-artifacts/ClashNova-NSH-${{ matrix.label }}-setup.exe
+            python -c "import zipfile; names=zipfile.ZipFile('app/.nsh/out/ClashNova.zip').namelist(); assert any(name.replace('\\\\','/').endswith('nsh/assets/bin/airport-core.exe') for name in names), names[:20]"
+            cp app/.nsh/out/ClashNova-setup.exe ../nsh-artifacts/ClashNova-nsh-${{ matrix.label }}-setup.exe
           else
             deb=$(echo app/.nsh/out/*.deb)
             appimage=$(echo app/.nsh/out/*.AppImage)
             test -f "$deb"
             test -f "$appimage"
-            dpkg-deb -c "$deb" | grep -F 'nsh/assets/assets/bin/airport-core'
-            cp "$deb" nsh-artifacts/ClashNova-NSH-${{ matrix.label }}.deb
-            cp "$appimage" nsh-artifacts/ClashNova-NSH-${{ matrix.label }}.AppImage
+            dpkg-deb -c "$deb" | grep -F 'nsh/assets/bin/airport-core'
+            cp "$deb" ../nsh-artifacts/ClashNova-nsh-${{ matrix.label }}.deb
+            cp "$appimage" ../nsh-artifacts/ClashNova-nsh-${{ matrix.label }}.AppImage
           fi
-          ls -l nsh-artifacts
+          ls -l ../nsh-artifacts
       - uses: actions/upload-artifact@v4
         with:
-          name: ClashNova-NSH-${{ matrix.label }}
+          name: ClashNova-nsh-${{ matrix.label }}
           path: nsh-artifacts/
           if-no-files-found: error
           retention-days: 14
+
+  android:
+    if: inputs.only == 'all' || inputs.only == 'android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: airport-mobile/native/go.sum
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.0"
+          cache: true
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11.0"
+      # Building the bundle also compiles the Rust extension for this machine, as the desktop does.
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev clang
+      - name: Android platform and NDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;28.2.13676358" > /dev/null
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: NSH embed SDK
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -O https://github.com/longbridge/nsh/releases/download/v0.11.0/nsh-embed-android.zip
+          echo "b241c14a66efad45cc1ae0eab13db18245f201ba8e853934e26f4dd0cce7820b  nsh-embed-android.zip" | sha256sum -c -
+          unzip -q nsh-embed-android.zip -d nsh-embed
+          echo "NSH_EMBED_DIR=$RUNNER_TEMP/nsh-embed/nsh-embed-android" >> "$GITHUB_ENV"
+          echo "NSH_BIN=$(command -v nsh)" >> "$GITHUB_ENV"
+      - run: corepack enable
+      - run: corepack prepare pnpm@10.30.3 --activate
+      - run: pnpm install --frozen-lockfile
+        working-directory: airport-client
+      - run: flutter pub get
+        working-directory: airport-mobile
+      - uses: actions/cache/restore@v4
+        id: libbox
+        with:
+          path: |
+            airport-mobile/build/libbox/libbox.aar
+            airport-mobile/build/libbox/libbox.aar.sha256
+            airport-mobile/build/libbox/android-build.json
+            airport-mobile/build/libbox/android-build.properties
+          key: libbox-android-ndk28.2-${{ hashFiles('airport-mobile/native/**', 'airport-mobile/scripts/prepare-libbox.py') }}
+      - name: Core library
+        if: steps.libbox.outputs.cache-hit != 'true'
+        run: python3 scripts/prepare-libbox.py android
+        working-directory: airport-mobile
+      - uses: actions/cache/save@v4
+        if: steps.libbox.outputs.cache-hit != 'true'
+        with:
+          path: |
+            airport-mobile/build/libbox/libbox.aar
+            airport-mobile/build/libbox/libbox.aar.sha256
+            airport-mobile/build/libbox/android-build.json
+            airport-mobile/build/libbox/android-build.properties
+          key: ${{ steps.libbox.outputs.cache-primary-key }}
+      # A key made for this run only, so the packages install. They are not for release, and one
+      # run's package cannot be installed over another's.
+      - name: Test signing key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass ci-test-only -keypass ci-test-only \
+            -alias ci -keyalg RSA -keysize 2048 -validity 30 -dname "CN=ClashNova CI test"
+          printf 'storeFile=%s\nstorePassword=ci-test-only\nkeyAlias=ci\nkeyPassword=ci-test-only\n' "$RUNNER_TEMP/ci.jks" \
+            > airport-client/app/android/key.properties
+      - name: Package
+        run: ABIS="arm64-v8a armeabi-v7a x86_64" airport-client/app/scripts/build_android.sh assembleRelease -Psplit-per-abi=true
+      # The x86_64 package is only of use to emulators.
+      - name: Collect packages
+        run: |
+          mkdir nsh-artifacts
+          for abi in arm64-v8a armeabi-v7a; do
+            cp airport-client/app/android/app/build/outputs/apk/release/app-$abi-release.apk nsh-artifacts/ClashNova-nsh-Android-$abi-testkey.apk
+          done
+          ls -l nsh-artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClashNova-nsh-Android
+          path: nsh-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    if: inputs.only == 'all' || inputs.only == 'ios'
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: airport-mobile/native/go.sum
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.0"
+          cache: true
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11.0"
+      - name: NSH embed SDK
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -O https://github.com/longbridge/nsh/releases/download/v0.11.0/nsh-embed-ios.zip
+          echo "3f0803d82c8cc8b9d795c52a884b7a3de4a7d8b7dfe9e7292c8c60e2edc9ecf2  nsh-embed-ios.zip" | shasum -a 256 -c -
+          unzip -q nsh-embed-ios.zip -d nsh-embed
+          echo "NSH_EMBED_DIR=$RUNNER_TEMP/nsh-embed/nsh-embed-ios" >> "$GITHUB_ENV"
+          echo "NSH_BIN=$(command -v nsh)" >> "$GITHUB_ENV"
+      - run: gem list -i xcodeproj > /dev/null || gem install --no-document xcodeproj
+      - run: corepack enable
+      - run: corepack prepare pnpm@10.30.3 --activate
+      - run: pnpm install --frozen-lockfile
+        working-directory: airport-client
+      - run: flutter pub get
+        working-directory: airport-mobile
+      - uses: actions/cache/restore@v4
+        id: libbox
+        with:
+          path: |
+            airport-mobile/third_party/sing_box/ios/sing_box/Frameworks
+            airport-mobile/build/libbox/apple-build.json
+            airport-mobile/build/libbox/apple-build.properties
+          key: libbox-apple-xcode26-${{ hashFiles('airport-mobile/native/**', 'airport-mobile/scripts/prepare-libbox.py', 'airport-mobile/third_party/sing_box/scripts/**') }}
+      - name: Core library
+        if: steps.libbox.outputs.cache-hit != 'true'
+        run: python3 scripts/prepare-libbox.py apple
+        working-directory: airport-mobile
+      - uses: actions/cache/save@v4
+        if: steps.libbox.outputs.cache-hit != 'true'
+        with:
+          path: |
+            airport-mobile/third_party/sing_box/ios/sing_box/Frameworks
+            airport-mobile/build/libbox/apple-build.json
+            airport-mobile/build/libbox/apple-build.properties
+          key: ${{ steps.libbox.outputs.cache-primary-key }}
+      # Signing needs the Apple team's certificate and the Network Extension profiles, which this
+      # workflow does not hold: the package is for re-signing.
+      - name: Package
+        run: >-
+          airport-client/app/scripts/build_ios.sh -sdk iphoneos -destination 'generic/platform=iOS'
+          -configuration Release -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO build
+      - name: Collect packages
+        run: |
+          mkdir -p nsh-artifacts "$RUNNER_TEMP/ipa/Payload"
+          app="$RUNNER_TEMP/ios/Build/Products/Release-iphoneos/ClashNova.app"
+          test -d "$app/PlugIns/PacketTunnel.appex"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/nsh-artifacts/ClashNova-nsh-iOS-unsigned.ipa" Payload)
+          ls -l nsh-artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClashNova-nsh-iOS
+          path: nsh-artifacts/
+          if-no-files-found: error
+          retention-days: 7

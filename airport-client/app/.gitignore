@@ -1,0 +1,19 @@
+.nsh/
+target/
+
+# The phone hosts (android/, ios/): build outputs and copies made by the build scripts.
+ios/nsh/
+ios/Frameworks/
+ios/build/
+ios/**/xcuserdata/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/libs/
+android/app/src/main/assets/nsh/
+android/app/src/main/jniLibs/
+android/local.properties
+android/key.properties
+
+# Compiled from airport-mobile/lib/core by scripts/build_core.dart.
+mobile/core/core.gen.js

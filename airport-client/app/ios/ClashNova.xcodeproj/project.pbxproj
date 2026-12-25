@@ -1,0 +1,681 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		03E4189B811E835A88C98F18428DC1A3 /* SingBoxKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CF8FF329919C38B738885439E706A6 /* SingBoxKeys.swift */; };
+		11F68CA1540B6CD413CE19C972339B6C /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B56ADAA9C0374BA605DBEEF590D555A6 /* UIKit.framework */; };
+		23BD0FA6B505A5ED30D919FC0A8F8C97 /* Libbox.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 69D13CA2ED3057F8842DB3CE605C4E35 /* Libbox.xcframework */; };
+		23F34605A37B98407A325D81B228C76D /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FF24AB1F9884AF231019D0573ACF31C8 /* Foundation.framework */; };
+		259260B1022B9805A01360AD1E21789F /* LibboxConverters.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B28CE33087FE12C2649E7E3B8097C8 /* LibboxConverters.swift */; };
+		2AD67707CD125C5F59B7CE9F6882CEDC /* SingBoxLibbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D19135E467560E184A92861E394D96F9 /* SingBoxLibbox.swift */; };
+		2CCD732FA5D2C57841AE2E6F7D1FF237 /* TunnelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787A82D4F8CA6D884AB3CB8FF1F0DFC4 /* TunnelController.swift */; };
+		3390D1C334CAB2748D4D9F97E78B2C20 /* CoreFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8B50E42CFA65A056C69772F802B0E76 /* CoreFiles.swift */; };
+		371F2B6485BBFC0183F5F66422A59DC6 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 05981C674E51F63967A15C4E1A017113 /* Assets.xcassets */; };
+		38A7F39311B0384A6AA06CC9F0DDE9D3 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB6B80DC1D5769469CD4732F032AE03 /* SceneDelegate.swift */; };
+		4F375A2F6E7C21F17D4CAE7F1FE3C385 /* CommandStreamHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5361367F2A1779F31593C67B4ECC7671 /* CommandStreamHandler.swift */; };
+		50D0EBDF4A2C857D85D521DB2EE6FDE6 /* ScanViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B9D3BF7D55C6BA277771065AC360740 /* ScanViewController.swift */; };
+		50D9C58F4826085C9BB8865E61AD352F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DD4885EE642D97D0B9BA1612024F7371 /* PrivacyInfo.xcprivacy */; };
+		52AFED456D178A112EF801A8213B0B81 /* LogEventBuffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0CD136EB00909DEC56798E892A978F /* LogEventBuffer.swift */; };
+		62C9E23362860788A9B032AD170857A4 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B56ADAA9C0374BA605DBEEF590D555A6 /* UIKit.framework */; };
+		64F58CC89493C41150899479FB08D421 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 270C95CB42B3C75C7E4B4A11BC459AE8 /* NetworkExtension.framework */; };
+		6D0A2B664C001A40CEA5121C700551F2 /* LanBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04EE4D2F855E4B04B884A5620275037E /* LanBridge.swift */; };
+		6E1A14D980FC4B59F557FE20611A64C3 /* PluginError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FBCA0B2D1EFA210B7A5340460BB3D37 /* PluginError.swift */; };
+		73625886914D4C173C569E9F82D7E65B /* SecureStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97D4A33D7E144167591CAE5726EF9525 /* SecureStore.swift */; };
+		7A3FD6EF5ECA5112289FC1B933F5AF11 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC3FE6EAAD6AC69561DC9A948F4D1F58 /* AppDelegate.swift */; };
+		7A8B063924303D1B0F3A1C5AB595F13D /* TcpPing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80F2EA57FE7FC94A66BEF51B41B07CA5 /* TcpPing.swift */; };
+		7C453A7254D2E03C88E5F2111CB8F027 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C68A1CC0E12D1AAC8CCCCAA9844F071D /* UserNotifications.framework */; };
+		8373790F7DB024936E50EFFEDDAFA081 /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 9688C9F5711F06634D4B8EE8E01F264C /* libresolv.tbd */; };
+		9E4B434D9717B233F0D54DFBC7E65906 /* SingBoxPacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4859B4717B60F6493AACB30E13103F /* SingBoxPacketTunnelProvider.swift */; };
+		A56DEEEE67B33218D0DCC9EC97F84C92 /* HostArgument.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B908914B5DDA9D4CE4023619DE1C765 /* HostArgument.swift */; };
+		A5AF593C71719DE1FFA8B224A22EB53C /* ScreenStateObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8E6CE489E2983EF213F81AA4FCF91C7 /* ScreenStateObserver.swift */; };
+		B38FAE7BA46489FB589E6EFDD66A005F /* RunBlocking.swift in Sources */ = {isa = PBXBuildFile; fileRef = B41450DC5ED74C72B9C3D4256F1F0030 /* RunBlocking.swift */; };
+		B85BF0558D4AC36A08B589ECC49A7B4F /* SingBoxPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0B1768266D3288DDEFD4A418C4C7CD /* SingBoxPaths.swift */; };
+		BA165A043B20BA84E7BF3CC0731F1AB1 /* AppViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1FABE109889D91A05081448D4DD3C91 /* AppViewController.swift */; };
+		C36C85A19949DD4C47E81D4AD462E11F /* SingBoxLibbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = D19135E467560E184A92861E394D96F9 /* SingBoxLibbox.swift */; };
+		CD73573D919DC979E3C3EB9227981D45 /* SingBoxPlatformInterface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A5EC2E98AB9FFCBE246EBBE18B0B885 /* SingBoxPlatformInterface.swift */; };
+		D119859C8EEEC171833839F7247B7260 /* NetworkExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 270C95CB42B3C75C7E4B4A11BC459AE8 /* NetworkExtension.framework */; };
+		D35FAE341054D63B8EB73BDB4450D341 /* Libbox.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 69D13CA2ED3057F8842DB3CE605C4E35 /* Libbox.xcframework */; };
+		D5671E019C3B202C12DC4EAA8843B77B /* PacketTunnel.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 25573B7BBABEF24EB773FB287A3BB201 /* PacketTunnel.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		DB649C81FA319F924FE98E1633B7385B /* nsh in Resources */ = {isa = PBXBuildFile; fileRef = 5EA3BAB3A5EF1C872DA39E42BB17A323 /* nsh */; };
+		DBAE8C9CB0AB274BEAB847C7964A4D7F /* VpnBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED62656FC8CA45E0039DF3FE56DC8CB /* VpnBridge.swift */; };
+		DFBE9CA90CF2CE09E9891C1F24DFC69E /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 7F3135DBD789D2F9DC683FDEC103C266 /* LaunchScreen.storyboard */; };
+		E6E2EC09E83A1FDA463CBB34F056633D /* PacketTunnelProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A8F1B3DE8BAE6677DDB29A9D9618200 /* PacketTunnelProvider.swift */; };
+		E72C8A1A02DAE9F7622093ED5FCB0D66 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FF24AB1F9884AF231019D0573ACF31C8 /* Foundation.framework */; };
+		F05CBDE5162C3446F05810F666344EDF /* libresolv.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 9688C9F5711F06634D4B8EE8E01F264C /* libresolv.tbd */; };
+		F0FA897F76F7B61641309D8021A3421F /* SingBoxPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0B1768266D3288DDEFD4A418C4C7CD /* SingBoxPaths.swift */; };
+		F5A20416891348BF89F7F1F4C7726D2D /* SingBoxKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9CF8FF329919C38B738885439E706A6 /* SingBoxKeys.swift */; };
+		FBB30C27563D686C1B3C9FEA88A01FA9 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C68A1CC0E12D1AAC8CCCCAA9844F071D /* UserNotifications.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		C32A33041779B8E8667F286D2B39C6A8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5F0C54E4BE7FCBDF827138F1D2A6D9FA /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CF49552337E49CFD3BD8FA6C5E4CDAE5;
+			remoteInfo = PacketTunnel;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		6E9D2B89B941D2EAD83DCC742C5C3448 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D5671E019C3B202C12DC4EAA8843B77B /* PacketTunnel.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		04EE4D2F855E4B04B884A5620275037E /* LanBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LanBridge.swift; path = App/LanBridge.swift; sourceTree = "<group>"; };
+		05981C674E51F63967A15C4E1A017113 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = App/Assets.xcassets; sourceTree = "<group>"; };
+		0B908914B5DDA9D4CE4023619DE1C765 /* HostArgument.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HostArgument.swift; path = App/HostArgument.swift; sourceTree = "<group>"; };
+		1B9D3BF7D55C6BA277771065AC360740 /* ScanViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScanViewController.swift; path = App/ScanViewController.swift; sourceTree = "<group>"; };
+		25573B7BBABEF24EB773FB287A3BB201 /* PacketTunnel.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PacketTunnel.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		270C95CB42B3C75C7E4B4A11BC459AE8 /* NetworkExtension.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = NetworkExtension.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/NetworkExtension.framework; sourceTree = DEVELOPER_DIR; };
+		2A5EC2E98AB9FFCBE246EBBE18B0B885 /* SingBoxPlatformInterface.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SingBoxPlatformInterface.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/SingBoxTunnel/SingBoxPlatformInterface.swift"; sourceTree = "<group>"; };
+		5361367F2A1779F31593C67B4ECC7671 /* CommandStreamHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CommandStreamHandler.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/sing_box/CommandStreamHandler.swift"; sourceTree = "<group>"; };
+		5EA3BAB3A5EF1C872DA39E42BB17A323 /* nsh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; path = nsh; sourceTree = "<group>"; };
+		69D13CA2ED3057F8842DB3CE605C4E35 /* Libbox.xcframework */ = {isa = PBXFileReference; includeInIndex = 1; name = Libbox.xcframework; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Frameworks/Libbox.xcframework"; sourceTree = "<group>"; };
+		6FBCA0B2D1EFA210B7A5340460BB3D37 /* PluginError.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PluginError.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/sing_box/PluginError.swift"; sourceTree = "<group>"; };
+		787A82D4F8CA6D884AB3CB8FF1F0DFC4 /* TunnelController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TunnelController.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/sing_box/TunnelController.swift"; sourceTree = "<group>"; };
+		7A8F1B3DE8BAE6677DDB29A9D9618200 /* PacketTunnelProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PacketTunnelProvider.swift; path = PacketTunnel/PacketTunnelProvider.swift; sourceTree = "<group>"; };
+		7F3135DBD789D2F9DC683FDEC103C266 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = App/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		80F2EA57FE7FC94A66BEF51B41B07CA5 /* TcpPing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TcpPing.swift; path = App/TcpPing.swift; sourceTree = "<group>"; };
+		9688C9F5711F06634D4B8EE8E01F264C /* libresolv.tbd */ = {isa = PBXFileReference; includeInIndex = 1; name = libresolv.tbd; path = usr/lib/libresolv.tbd; sourceTree = SDKROOT; };
+		97D4A33D7E144167591CAE5726EF9525 /* SecureStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SecureStore.swift; path = App/SecureStore.swift; sourceTree = "<group>"; };
+		9ED62656FC8CA45E0039DF3FE56DC8CB /* VpnBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VpnBridge.swift; path = App/VpnBridge.swift; sourceTree = "<group>"; };
+		A0B28CE33087FE12C2649E7E3B8097C8 /* LibboxConverters.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LibboxConverters.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/sing_box/LibboxConverters.swift"; sourceTree = "<group>"; };
+		AA0B1768266D3288DDEFD4A418C4C7CD /* SingBoxPaths.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SingBoxPaths.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/SingBoxShared/SingBoxPaths.swift"; sourceTree = "<group>"; };
+		AC3FE6EAAD6AC69561DC9A948F4D1F58 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = App/AppDelegate.swift; sourceTree = "<group>"; };
+		B41450DC5ED74C72B9C3D4256F1F0030 /* RunBlocking.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RunBlocking.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/SingBoxTunnel/RunBlocking.swift"; sourceTree = "<group>"; };
+		B56ADAA9C0374BA605DBEEF590D555A6 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/UIKit.framework; sourceTree = DEVELOPER_DIR; };
+		C68A1CC0E12D1AAC8CCCCAA9844F071D /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/UserNotifications.framework; sourceTree = DEVELOPER_DIR; };
+		C8E6CE489E2983EF213F81AA4FCF91C7 /* ScreenStateObserver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ScreenStateObserver.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/SingBoxTunnel/ScreenStateObserver.swift"; sourceTree = "<group>"; };
+		CA4859B4717B60F6493AACB30E13103F /* SingBoxPacketTunnelProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SingBoxPacketTunnelProvider.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/SingBoxTunnel/SingBoxPacketTunnelProvider.swift"; sourceTree = "<group>"; };
+		CCB6B80DC1D5769469CD4732F032AE03 /* SceneDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = App/SceneDelegate.swift; sourceTree = "<group>"; };
+		D19135E467560E184A92861E394D96F9 /* SingBoxLibbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SingBoxLibbox.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/SingBoxShared/SingBoxLibbox.swift"; sourceTree = "<group>"; };
+		DD4885EE642D97D0B9BA1612024F7371 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/SingBoxTunnel/PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		EC0CD136EB00909DEC56798E892A978F /* LogEventBuffer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LogEventBuffer.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/sing_box/LogEventBuffer.swift"; sourceTree = "<group>"; };
+		F1FABE109889D91A05081448D4DD3C91 /* AppViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppViewController.swift; path = App/AppViewController.swift; sourceTree = "<group>"; };
+		F740A494F78883E707EEB83192BCC74D /* ClashNova.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClashNova.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F8B50E42CFA65A056C69772F802B0E76 /* CoreFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoreFiles.swift; path = App/CoreFiles.swift; sourceTree = "<group>"; };
+		F9CF8FF329919C38B738885439E706A6 /* SingBoxKeys.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SingBoxKeys.swift; path = "../../../airport-mobile/third_party/sing_box/ios/sing_box/Sources/SingBoxShared/SingBoxKeys.swift"; sourceTree = "<group>"; };
+		FF24AB1F9884AF231019D0573ACF31C8 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		17C809B744F7B768E203FD44E74F728A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				23F34605A37B98407A325D81B228C76D /* Foundation.framework in Frameworks */,
+				23BD0FA6B505A5ED30D919FC0A8F8C97 /* Libbox.xcframework in Frameworks */,
+				64F58CC89493C41150899479FB08D421 /* NetworkExtension.framework in Frameworks */,
+				FBB30C27563D686C1B3C9FEA88A01FA9 /* UserNotifications.framework in Frameworks */,
+				11F68CA1540B6CD413CE19C972339B6C /* UIKit.framework in Frameworks */,
+				8373790F7DB024936E50EFFEDDAFA081 /* libresolv.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DC3ABDDC45EBE5A36E23C9574FC397DC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E72C8A1A02DAE9F7622093ED5FCB0D66 /* Foundation.framework in Frameworks */,
+				D35FAE341054D63B8EB73BDB4450D341 /* Libbox.xcframework in Frameworks */,
+				D119859C8EEEC171833839F7247B7260 /* NetworkExtension.framework in Frameworks */,
+				7C453A7254D2E03C88E5F2111CB8F027 /* UserNotifications.framework in Frameworks */,
+				62C9E23362860788A9B032AD170857A4 /* UIKit.framework in Frameworks */,
+				F05CBDE5162C3446F05810F666344EDF /* libresolv.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		035568EBA20F69D32E35C5284F51EB8C /* SingBoxTunnel */ = {
+			isa = PBXGroup;
+			children = (
+				B41450DC5ED74C72B9C3D4256F1F0030 /* RunBlocking.swift */,
+				C8E6CE489E2983EF213F81AA4FCF91C7 /* ScreenStateObserver.swift */,
+				CA4859B4717B60F6493AACB30E13103F /* SingBoxPacketTunnelProvider.swift */,
+				2A5EC2E98AB9FFCBE246EBBE18B0B885 /* SingBoxPlatformInterface.swift */,
+				DD4885EE642D97D0B9BA1612024F7371 /* PrivacyInfo.xcprivacy */,
+			);
+			name = SingBoxTunnel;
+			sourceTree = "<group>";
+		};
+		28888B43013DD3901954700A770ED6CC /* PacketTunnel */ = {
+			isa = PBXGroup;
+			children = (
+				7A8F1B3DE8BAE6677DDB29A9D9618200 /* PacketTunnelProvider.swift */,
+			);
+			name = PacketTunnel;
+			sourceTree = "<group>";
+		};
+		51B63424D22A202AC60BA0DBE4796D54 /* SingBoxController */ = {
+			isa = PBXGroup;
+			children = (
+				787A82D4F8CA6D884AB3CB8FF1F0DFC4 /* TunnelController.swift */,
+				5361367F2A1779F31593C67B4ECC7671 /* CommandStreamHandler.swift */,
+				A0B28CE33087FE12C2649E7E3B8097C8 /* LibboxConverters.swift */,
+				EC0CD136EB00909DEC56798E892A978F /* LogEventBuffer.swift */,
+				6FBCA0B2D1EFA210B7A5340460BB3D37 /* PluginError.swift */,
+			);
+			name = SingBoxController;
+			sourceTree = "<group>";
+		};
+		52EDF932BC69C8AC1D8507306AF83B1A = {
+			isa = PBXGroup;
+			children = (
+				9D2C584C96E0109AF0CDDBD8E3F01E2B /* Products */,
+				B44EE8556FA64910A45DCDCE5EA4FB5E /* Frameworks */,
+				9F680798C1A66E0EB7558A4E4073D377 /* SingBoxShared */,
+				FC7A16C5971CCA30A5B473A946923ACA /* App */,
+				51B63424D22A202AC60BA0DBE4796D54 /* SingBoxController */,
+				035568EBA20F69D32E35C5284F51EB8C /* SingBoxTunnel */,
+				28888B43013DD3901954700A770ED6CC /* PacketTunnel */,
+				5EA3BAB3A5EF1C872DA39E42BB17A323 /* nsh */,
+			);
+			sourceTree = "<group>";
+		};
+		9D2C584C96E0109AF0CDDBD8E3F01E2B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				F740A494F78883E707EEB83192BCC74D /* ClashNova.app */,
+				25573B7BBABEF24EB773FB287A3BB201 /* PacketTunnel.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9F680798C1A66E0EB7558A4E4073D377 /* SingBoxShared */ = {
+			isa = PBXGroup;
+			children = (
+				F9CF8FF329919C38B738885439E706A6 /* SingBoxKeys.swift */,
+				D19135E467560E184A92861E394D96F9 /* SingBoxLibbox.swift */,
+				AA0B1768266D3288DDEFD4A418C4C7CD /* SingBoxPaths.swift */,
+			);
+			name = SingBoxShared;
+			sourceTree = "<group>";
+		};
+		A7C73CC03CD4177EDEE8BE5FA9AFE9F6 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				FF24AB1F9884AF231019D0573ACF31C8 /* Foundation.framework */,
+				270C95CB42B3C75C7E4B4A11BC459AE8 /* NetworkExtension.framework */,
+				C68A1CC0E12D1AAC8CCCCAA9844F071D /* UserNotifications.framework */,
+				B56ADAA9C0374BA605DBEEF590D555A6 /* UIKit.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		B44EE8556FA64910A45DCDCE5EA4FB5E /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A7C73CC03CD4177EDEE8BE5FA9AFE9F6 /* iOS */,
+				69D13CA2ED3057F8842DB3CE605C4E35 /* Libbox.xcframework */,
+				9688C9F5711F06634D4B8EE8E01F264C /* libresolv.tbd */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		FC7A16C5971CCA30A5B473A946923ACA /* App */ = {
+			isa = PBXGroup;
+			children = (
+				AC3FE6EAAD6AC69561DC9A948F4D1F58 /* AppDelegate.swift */,
+				F1FABE109889D91A05081448D4DD3C91 /* AppViewController.swift */,
+				F8B50E42CFA65A056C69772F802B0E76 /* CoreFiles.swift */,
+				0B908914B5DDA9D4CE4023619DE1C765 /* HostArgument.swift */,
+				04EE4D2F855E4B04B884A5620275037E /* LanBridge.swift */,
+				1B9D3BF7D55C6BA277771065AC360740 /* ScanViewController.swift */,
+				CCB6B80DC1D5769469CD4732F032AE03 /* SceneDelegate.swift */,
+				97D4A33D7E144167591CAE5726EF9525 /* SecureStore.swift */,
+				80F2EA57FE7FC94A66BEF51B41B07CA5 /* TcpPing.swift */,
+				9ED62656FC8CA45E0039DF3FE56DC8CB /* VpnBridge.swift */,
+				05981C674E51F63967A15C4E1A017113 /* Assets.xcassets */,
+				7F3135DBD789D2F9DC683FDEC103C266 /* LaunchScreen.storyboard */,
+			);
+			name = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0B158549C5938063C0EC2B42DBF29A01 /* ClashNova */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B353ADD8AB8BCF4D32F4290884085052 /* Build configuration list for PBXNativeTarget "ClashNova" */;
+			buildPhases = (
+				0E4F8F0024FF20BEF6F16680C3701625 /* Sources */,
+				DC3ABDDC45EBE5A36E23C9574FC397DC /* Frameworks */,
+				14E9AA579BFB7AB2B30A5C02D7883953 /* Resources */,
+				6E9D2B89B941D2EAD83DCC742C5C3448 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				74972E51FE75304E320211B53F616198 /* PBXTargetDependency */,
+			);
+			name = ClashNova;
+			productName = ClashNova;
+			productReference = F740A494F78883E707EEB83192BCC74D /* ClashNova.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CF49552337E49CFD3BD8FA6C5E4CDAE5 /* PacketTunnel */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7EDAEE5615AF9D6C7EB980B454BC0E4D /* Build configuration list for PBXNativeTarget "PacketTunnel" */;
+			buildPhases = (
+				3A4A19B0E1ADAD7E3A8D28A1D4CB3318 /* Sources */,
+				17C809B744F7B768E203FD44E74F728A /* Frameworks */,
+				85BE7099B7650E508AC21268681E3AD5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PacketTunnel;
+			productName = PacketTunnel;
+			productReference = 25573B7BBABEF24EB773FB287A3BB201 /* PacketTunnel.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5F0C54E4BE7FCBDF827138F1D2A6D9FA /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 29E66C0F927172EFC5AEB3854711D089 /* Build configuration list for PBXProject "ClashNova" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 52EDF932BC69C8AC1D8507306AF83B1A;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 9D2C584C96E0109AF0CDDBD8E3F01E2B /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0B158549C5938063C0EC2B42DBF29A01 /* ClashNova */,
+				CF49552337E49CFD3BD8FA6C5E4CDAE5 /* PacketTunnel */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		14E9AA579BFB7AB2B30A5C02D7883953 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				371F2B6485BBFC0183F5F66422A59DC6 /* Assets.xcassets in Resources */,
+				DFBE9CA90CF2CE09E9891C1F24DFC69E /* LaunchScreen.storyboard in Resources */,
+				DB649C81FA319F924FE98E1633B7385B /* nsh in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		85BE7099B7650E508AC21268681E3AD5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50D9C58F4826085C9BB8865E61AD352F /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0E4F8F0024FF20BEF6F16680C3701625 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7A3FD6EF5ECA5112289FC1B933F5AF11 /* AppDelegate.swift in Sources */,
+				BA165A043B20BA84E7BF3CC0731F1AB1 /* AppViewController.swift in Sources */,
+				3390D1C334CAB2748D4D9F97E78B2C20 /* CoreFiles.swift in Sources */,
+				A56DEEEE67B33218D0DCC9EC97F84C92 /* HostArgument.swift in Sources */,
+				6D0A2B664C001A40CEA5121C700551F2 /* LanBridge.swift in Sources */,
+				50D0EBDF4A2C857D85D521DB2EE6FDE6 /* ScanViewController.swift in Sources */,
+				38A7F39311B0384A6AA06CC9F0DDE9D3 /* SceneDelegate.swift in Sources */,
+				73625886914D4C173C569E9F82D7E65B /* SecureStore.swift in Sources */,
+				7A8B063924303D1B0F3A1C5AB595F13D /* TcpPing.swift in Sources */,
+				DBAE8C9CB0AB274BEAB847C7964A4D7F /* VpnBridge.swift in Sources */,
+				F5A20416891348BF89F7F1F4C7726D2D /* SingBoxKeys.swift in Sources */,
+				2AD67707CD125C5F59B7CE9F6882CEDC /* SingBoxLibbox.swift in Sources */,
+				F0FA897F76F7B61641309D8021A3421F /* SingBoxPaths.swift in Sources */,
+				2CCD732FA5D2C57841AE2E6F7D1FF237 /* TunnelController.swift in Sources */,
+				4F375A2F6E7C21F17D4CAE7F1FE3C385 /* CommandStreamHandler.swift in Sources */,
+				259260B1022B9805A01360AD1E21789F /* LibboxConverters.swift in Sources */,
+				52AFED456D178A112EF801A8213B0B81 /* LogEventBuffer.swift in Sources */,
+				6E1A14D980FC4B59F557FE20611A64C3 /* PluginError.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3A4A19B0E1ADAD7E3A8D28A1D4CB3318 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				03E4189B811E835A88C98F18428DC1A3 /* SingBoxKeys.swift in Sources */,
+				C36C85A19949DD4C47E81D4AD462E11F /* SingBoxLibbox.swift in Sources */,
+				B85BF0558D4AC36A08B589ECC49A7B4F /* SingBoxPaths.swift in Sources */,
+				B38FAE7BA46489FB589E6EFDD66A005F /* RunBlocking.swift in Sources */,
+				A5AF593C71719DE1FFA8B224A22EB53C /* ScreenStateObserver.swift in Sources */,
+				9E4B434D9717B233F0D54DFBC7E65906 /* SingBoxPacketTunnelProvider.swift in Sources */,
+				CD73573D919DC979E3C3EB9227981D45 /* SingBoxPlatformInterface.swift in Sources */,
+				E6E2EC09E83A1FDA463CBB34F056633D /* PacketTunnelProvider.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		74972E51FE75304E320211B53F616198 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = PacketTunnel;
+			target = CF49552337E49CFD3BD8FA6C5E4CDAE5 /* PacketTunnel */;
+			targetProxy = C32A33041779B8E8667F286D2B39C6A8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		10CA555C89BBDD6422C55BA281BEECBE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 11;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 2RZ6ST42DB;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 0.1.15;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		26CB677F7F7E8DA6A61A8FA0DC8562A0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/Frameworks/NativeShell.xcframework/ios-arm64",
+				);
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/Frameworks/NativeShell.xcframework/ios-arm64-simulator",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../../lan-ffi/include",
+				);
+				INFOPLIST_FILE = App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../../lan-ffi/target/aarch64-apple-ios/release",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../../lan-ffi/target/aarch64-apple-ios-sim/release",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					NativeShell,
+					"-lnova_lan",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.airport.airportMobile.nsh;
+				PRODUCT_NAME = ClashNova;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/ClashNova-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		2BE8120E22DEB1734C8AE2F73D4684F5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 11;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 2RZ6ST42DB;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MARKETING_VERSION = 0.1.15;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		53AABE60E1AB2EFE059EE85AF213FB2A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = PacketTunnel/PacketTunnel.entitlements;
+				INFOPLIST_FILE = PacketTunnel/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.airport.airportMobile.nsh.PacketTunnel;
+				PRODUCT_NAME = PacketTunnel;
+				SDKROOT = iphoneos;
+				SING_BOX_APP_GROUP = group.dev.airport.airportMobile.nsh;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		C308572FEFF8B1989506058C1E39F0C3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/Frameworks/NativeShellDev.xcframework/ios-arm64",
+				);
+				"FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/Frameworks/NativeShellDev.xcframework/ios-arm64-simulator",
+				);
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../../lan-ffi/include",
+				);
+				INFOPLIST_FILE = App/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../../lan-ffi/target/aarch64-apple-ios/release",
+				);
+				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = (
+					"$(inherited)",
+					"$(SRCROOT)/../../lan-ffi/target/aarch64-apple-ios-sim/release",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					NativeShell,
+					"-lnova_lan",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.airport.airportMobile.nsh;
+				PRODUCT_NAME = ClashNova;
+				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = "App/ClashNova-Bridging-Header.h";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EF44C47A3089BE3E0A6DE2B4DCF8A599 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = PacketTunnel/PacketTunnel.entitlements;
+				INFOPLIST_FILE = PacketTunnel/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.airport.airportMobile.nsh.PacketTunnel;
+				PRODUCT_NAME = PacketTunnel;
+				SDKROOT = iphoneos;
+				SING_BOX_APP_GROUP = group.dev.airport.airportMobile.nsh;
+				SKIP_INSTALL = YES;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		29E66C0F927172EFC5AEB3854711D089 /* Build configuration list for PBXProject "ClashNova" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10CA555C89BBDD6422C55BA281BEECBE /* Debug */,
+				2BE8120E22DEB1734C8AE2F73D4684F5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7EDAEE5615AF9D6C7EB980B454BC0E4D /* Build configuration list for PBXNativeTarget "PacketTunnel" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EF44C47A3089BE3E0A6DE2B4DCF8A599 /* Release */,
+				53AABE60E1AB2EFE059EE85AF213FB2A /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B353ADD8AB8BCF4D32F4290884085052 /* Build configuration list for PBXNativeTarget "ClashNova" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				26CB677F7F7E8DA6A61A8FA0DC8562A0 /* Release */,
+				C308572FEFF8B1989506058C1E39F0C3 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 5F0C54E4BE7FCBDF827138F1D2A6D9FA /* Project object */;
+}
